@@ -1,0 +1,90 @@
+import logging
+from sqlalchemy.orm import Session
+from app.database import engine, SessionLocal, Base
+from app.models.role import Role, RoleEnum
+from app.models.user import User
+from app.core.security import get_password_hash
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+
+def init_db(db: Session) -> None:
+    # Create tables
+    Base.metadata.create_all(bind=engine)
+
+    # Seed Roles
+    default_roles = [
+        (RoleEnum.ADMIN, "Full administrative privileges across platform"),
+        (RoleEnum.LECTURER, "Upload documents, manage courses, create quizzes"),
+        (RoleEnum.STUDENT, "Enrolled learner, queries documents, takes quizzes"),
+    ]
+
+    for role_name, description in default_roles:
+        role = db.query(Role).filter(Role.name == role_name.value).first()
+        if not role:
+            role = Role(name=role_name.value, description=description)
+            db.add(role)
+            logger.info(f"Seeded role: {role_name.value}")
+    db.commit()
+
+    # Seed Default Admin
+    admin_role = db.query(Role).filter(Role.name == RoleEnum.ADMIN.value).first()
+    admin_email = "admin@smartstudy.edu.vn"
+    admin_user = db.query(User).filter(User.email == admin_email).first()
+    if not admin_user and admin_role:
+        admin_user = User(
+            email=admin_email,
+            full_name="System Administrator",
+            hashed_password=get_password_hash("Admin@123456"),
+            role_id=admin_role.id,
+            is_active=True
+        )
+        db.add(admin_user)
+        logger.info(f"Seeded default admin user: {admin_email}")
+
+    # Seed Default Student
+    student_role = db.query(Role).filter(Role.name == RoleEnum.STUDENT.value).first()
+    student_email = "student1@duytan.edu.vn"
+    student_user = db.query(User).filter(User.email == student_email).first()
+    if not student_user and student_role:
+        student_user = User(
+            email=student_email,
+            full_name="Lê Thanh Tâm (Sinh viên)",
+            hashed_password=get_password_hash("Password@123"),
+            role_id=student_role.id,
+            is_active=True
+        )
+        db.add(student_user)
+        logger.info(f"Seeded default student user: {student_email}")
+
+    # Seed Default Lecturer
+    lecturer_role = db.query(Role).filter(Role.name == RoleEnum.LECTURER.value).first()
+    lecturer_email = "lecturer1@duytan.edu.vn"
+    lecturer_user = db.query(User).filter(User.email == lecturer_email).first()
+    if not lecturer_user and lecturer_role:
+        lecturer_user = User(
+            email=lecturer_email,
+            full_name="TS. Hong Soon Goo (Giảng viên)",
+            hashed_password=get_password_hash("Password@123"),
+            role_id=lecturer_role.id,
+            is_active=True
+        )
+        db.add(lecturer_user)
+        logger.info(f"Seeded default lecturer user: {lecturer_email}")
+
+    db.commit()
+
+
+def main() -> None:
+    logger.info("Initializing database schema and seed data...")
+    db = SessionLocal()
+    try:
+        init_db(db)
+        logger.info("Database initialization completed successfully.")
+    finally:
+        db.close()
+
+
+if __name__ == "__main__":
+    main()

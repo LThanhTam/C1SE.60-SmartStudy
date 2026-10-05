@@ -1,0 +1,1 @@
+invalid type: string "- Repository / Data Access Layer: Tương tác với PostgreSQL thông qua SQLAlchemy ORM.\n- Database Layer: Quản lý tính toàn vẹn dữ liệu quan hệ ACID.\n3. Nguyên tắc bảo mật RBAC (Role-Based Access Control)\nQuyền hạn truy cập các API endpoints được gán dựa trên vai trò của người dùng (Student, Lecturer, Admin). Mi", expected a boo
