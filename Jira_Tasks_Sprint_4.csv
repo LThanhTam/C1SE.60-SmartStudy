@@ -1,0 +1,111 @@
+﻿Issue Type,Summary,Description,Labels,Assignee,Priority,Story Points,Sprint
+Task,"Mở rộng Database Schema PostgreSQL cho Course, Enrollment, Document","*Ước lượng thời gian:* 14 giờ (3 Story Points)
+
+Thiết kế và chạy migration cho các bảng: `courses`, `course_enrollments`, `documents`, `document_chunks` liên kết foreign keys và đánh chỉ mục tối ưu.
+
+*Parent Story/Epic:* PB03 - Course Creation & Management
+
+*Acceptance Criteria:*
+- Khóa ngoại giữa `documents` và `courses` có ràng buộc toàn vẹn.
+- Bảng `documents` lưu trữ file_name, file_path, file_size, mime_type, status ('UPLOADED', 'INDEXING', 'READY', 'FAILED').
+- Migration chạy mượt mà bằng Alembic.",Database,Le Van Nghia,High,3,Sprint 4 (06/10 - 19/10/2026)
+Story,"Phát triển REST API Quản lý Môn học (CRUD Course, sinh mã tham gia)","*Ước lượng thời gian:* 22 giờ (5 Story Points)
+
+Xây dựng các endpoints: POST `/api/v1/courses`, GET `/api/v1/courses`, GET `/api/v1/courses/{id}`, PUT `/api/v1/courses/{id}`, DELETE `/api/v1/courses/{id}` dành cho Giảng viên.
+
+*Parent Story/Epic:* PB03 - Course Creation & Management
+
+*Acceptance Criteria:*
+- Tự động sinh mã mời duy nhất (6 ký tự alphanumeric) khi tạo course.
+- Giảng viên chỉ có quyền chỉnh sửa/xóa môn học do chính mình tạo ra.
+- Trả về danh sách môn học kèm theo tổng số sinh viên và tài liệu.",Backend,Le Van Nghia,Highest,5,Sprint 4 (06/10 - 19/10/2026)
+Story,"Phát triển REST API Tham gia Môn học (Join course by code, sinh viên môn học)","*Ước lượng thời gian:* 16 giờ (3 Story Points)
+
+Xây dựng endpoints: POST `/api/v1/courses/enroll` (sinh viên nhập mã code để ghi danh), GET `/api/v1/courses/{id}/students` (giảng viên xem danh sách sinh viên).
+
+*Parent Story/Epic:* PB04 - Course Enrollment & Document Viewer
+
+*Acceptance Criteria:*
+- Kiểm tra mã mời hợp lệ; trả về lỗi nếu mã sai hoặc sinh viên đã tham gia rồi.
+- Ghi nhận thời gian sinh viên tham gia (`enrolled_at`).
+- Sinh viên có thể xem danh sách các khóa học mình đã đăng ký.",Backend,Le Van Nghia,High,3,Sprint 4 (06/10 - 19/10/2026)
+Story,"Thiết kế UI Course Dashboard (Thẻ môn học, Modal tạo môn, Bộ lọc)","*Ước lượng thời gian:* 20 giờ (5 Story Points)
+
+Thiết kế và code giao diện Dashboard hiển thị danh sách môn học dạng lưới (Grid cards), có thanh tìm kiếm môn học, nút tạo môn học mới (cho GV) và nút tham gia môn (cho SV).
+
+*Parent Story/Epic:* PB03 - Course Creation & Management
+
+*Acceptance Criteria:*
+- Thẻ môn học hiển thị tiêu đề, tên giảng viên, số lượng tài liệu, mã môn.
+- Modal tạo môn học có validation tên môn, mô tả và học kỳ.
+- Trực quan, dễ sử dụng trên cả máy tính và máy tính bảng.",Frontend,Le Thi Diem Trinh,High,5,Sprint 4 (06/10 - 19/10/2026)
+Story,Lập trình Giao diện Quản lý Chi tiết Môn học cho Giảng viên,"*Ước lượng thời gian:* 18 giờ (5 Story Points)
+
+Xây dựng giao diện trang chi tiết môn học cho Giảng viên gồm các tabs: Tài liệu (Documents), Sinh viên (Students), Cài đặt môn học (Settings).
+
+*Parent Story/Epic:* PB03 - Course Creation & Management
+
+*Acceptance Criteria:*
+- Tab Students hiển thị danh sách sinh viên tham gia kèm ngày tham gia.
+- Giảng viên có thể sao chép nhanh mã tham gia khóa học (Copy to Clipboard).
+- Cho phép giảng viên cập nhật thông tin giới thiệu môn học.",Frontend,Le Thi Thanh Nguyet,High,5,Sprint 4 (06/10 - 19/10/2026)
+Story,Lập trình Giao diện Khóa học & Modal nhập mã tham gia cho Sinh viên,"*Ước lượng thời gian:* 16 giờ (3 Story Points)
+
+Xây dựng màn hình xem chi tiết môn học cho sinh viên và modal nhập mã 6 ký tự để gia nhập lớp học nhanh chóng.
+
+*Parent Story/Epic:* PB04 - Course Enrollment & Document Viewer
+
+*Acceptance Criteria:*
+- Modal nhập mã code có auto-uppercase và tự động focus.
+- Hiển thị toast thông báo thành công và chuyển ngay vào môn học vừa tham gia.
+- Sinh viên chỉ xem được tài liệu của các môn học mình đã enroll.",Frontend,Kieu Minh Thu,High,3,Sprint 4 (06/10 - 19/10/2026)
+Story,Xây dựng REST API Upload file PDF tài liệu môn học,"*Ước lượng thời gian:* 20 giờ (5 Story Points)
+
+Phát triển endpoint POST `/api/v1/courses/{id}/documents` nhận multipart/form-data, kiểm tra MIME type application/pdf, giới hạn kích thước tối đa 50MB và lưu file vào thư mục lưu trữ an toàn.
+
+*Parent Story/Epic:* PB05 - Course Document Upload & Ingestion
+
+*Acceptance Criteria:*
+- Chỉ Giảng viên sở hữu môn học mới có quyền upload tài liệu.
+- Chặn upload các định dạng nguy hại (exe, sh, js); kiểm tra file magic number.
+- Tạo bản ghi trong database với trạng thái ban đầu là `UPLOADED`.",Backend,Le Thanh Tam,Highest,5,Sprint 4 (06/10 - 19/10/2026)
+Task,"Tích hợp Background Worker kích hoạt Ingestion Pipeline (Extract, Chunk, Vectorize)","*Ước lượng thời gian:* 24 giờ (8 Story Points)
+
+Kết nối hàm Ingestion từ Sprint 1 vào luồng xử lý nền (FastAPI BackgroundTasks), tự động cập nhật trạng thái `INDEXING`, trích xuất text, chia chunks, sinh embeddings và nạp vào vector store.
+
+*Parent Story/Epic:* PB05 - Course Document Upload & Ingestion
+
+*Acceptance Criteria:*
+- Upload API trả về response 200 ngay lập tức, việc trích xuất và vectorize chạy ngầm không gây block request.
+- Trạng thái tài liệu chuyển sang `READY` khi hoàn thành, hoặc `FAILED` kèm error message nếu gặp lỗi.
+- Lưu số lượng chunks và số trang vào metadata của document.",AI-RAG,Le Thanh Tam,Highest,8,Sprint 4 (06/10 - 19/10/2026)
+Story,Lập trình Giao diện Quản lý Tài liệu & Tiến độ Ingestion (Drag-and-Drop),"*Ước lượng thời gian:* 18 giờ (5 Story Points)
+
+Xây dựng khu vực tải file kéo thả (Drag and Drop) đẹp mắt, danh sách tài liệu hiển thị dung lượng, ngày đăng, badge trạng thái (Ready/Processing/Failed) và nút xóa tài liệu.
+
+*Parent Story/Epic:* PB05 - Course Document Upload & Ingestion
+
+*Acceptance Criteria:*
+- Kéo thả file PDF hiển thị thanh tiến độ upload (progress bar).
+- Tự động polling hoặc nhận event cập nhật trạng thái Ingestion từ backend.
+- Modal cảnh báo xác nhận trước khi xóa tài liệu.",Frontend,Le Thi Diem Trinh,High,5,Sprint 4 (06/10 - 19/10/2026)
+Story,Tích hợp Trình xem tài liệu PDF (PDF Viewer) trong web có điều hướng trang,"*Ước lượng thời gian:* 14 giờ (3 Story Points)
+
+Tích hợp thư viện hiển thị PDF (react-pdf hoặc PDF.js) vào giao diện môn học, hỗ trợ xem trước bài giảng, phóng to/thu nhỏ và nhảy tới số trang cụ thể.
+
+*Parent Story/Epic:* PB04 - Course Enrollment & Document Viewer
+
+*Acceptance Criteria:*
+- Người dùng có thể đọc trực tiếp PDF trên trình duyệt mà không cần tải về máy.
+- Hỗ trợ truyền prop `initialPage` để tự động cuộn đến trang chỉ định (phục vụ tính năng Citation sau này).
+- Tốc độ tải trang nhanh, mượt mà.",Frontend,Kieu Minh Thu,Medium,3,Sprint 4 (06/10 - 19/10/2026)
+Task,Viết Test Cases & Kiểm thử chức năng Quản lý Môn học & Ingestion,"*Ước lượng thời gian:* 18 giờ (5 Story Points)
+
+Kiểm thử các tình huống tải file PDF dung lượng lớn (40-50MB), file PDF có mật khẩu, file định dạng sai và kiểm thử quyền bảo mật (sinh viên không thể xóa môn học hoặc upload tài liệu).
+
+*Parent Story/Epic:* PB05 - Course Document Upload & Ingestion
+
+*Acceptance Criteria:*
+- Bộ test case chi tiết được cập nhật đầy đủ.
+- Báo cáo kết quả kiểm thử tải 10 file tài liệu khác nhau vào hệ thống.
+- Xác nhận luồng Background Task xử lý trích xuất ổn định 100% không crash server.",QA-Testing,Le Thi Thanh Nguyet,High,5,Sprint 4 (06/10 - 19/10/2026)
