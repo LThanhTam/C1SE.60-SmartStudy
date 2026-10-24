@@ -15,6 +15,10 @@ ENV/
 data/chroma_db/
 data/eval_test_chroma*
 data/uploaded_pdfs/*
+backend/data/chroma_db/
+backend/data/eval_test_chroma*
+backend/data/uploaded_pdfs/*
+!backend/data/sample_pdfs/
 !data/sample_pdfs/
 
 # Node & Frontend

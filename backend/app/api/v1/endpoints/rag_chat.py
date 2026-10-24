@@ -1,11 +1,13 @@
 from typing import List
 from fastapi import APIRouter, Depends, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.user import User
 from app.schemas.chat import (
     ChatSessionCreate,
+    ChatSessionUpdate,
     ChatSessionResponse,
     ChatMessageResponse,
     ChatQueryRequest,
@@ -75,4 +77,66 @@ def ask_question_rag(
         session_id=session_id,
         query_req=query_req,
         user=current_user,
+    )
+
+
+@router.patch("/chat-sessions/{session_id}", response_model=ChatSessionResponse)
+def update_session(
+    session_id: str,
+    session_in: ChatSessionUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """
+    Rename/update chat session title.
+    """
+    return ChatService.update_session_title(
+        db=db,
+        session_id=session_id,
+        title=session_in.title,
+        user=current_user,
+    )
+
+
+@router.delete("/chat-sessions/{session_id}")
+def delete_session(
+    session_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """
+    Delete a chat session and its conversation history.
+    """
+    return ChatService.delete_session(
+        db=db,
+        session_id=session_id,
+        user=current_user,
+    )
+
+
+@router.post("/chat-sessions/{session_id}/query/stream")
+def ask_question_rag_stream(
+    session_id: str,
+    query_req: ChatQueryRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """
+    Submit query to RAG Pipeline with Server-Sent Events (SSE) streaming output.
+    Streams token-by-token and concludes with citations and source verification.
+    """
+    stream_gen = ChatService.stream_query_rag(
+        db=db,
+        session_id=session_id,
+        query_req=query_req,
+        user=current_user,
+    )
+    return StreamingResponse(
+        stream_gen,
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
     )

@@ -1,4 +1,6 @@
-from typing import List, Optional
+import json
+import time
+from typing import List, Optional, Generator
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -124,3 +126,117 @@ class ChatService:
         db.refresh(assistant_msg)
 
         return ChatMessageResponse.model_validate(assistant_msg)
+
+    @staticmethod
+    def update_session_title(
+        db: Session,
+        session_id: str,
+        title: str,
+        user: User,
+    ) -> ChatSessionResponse:
+        session = db.query(ChatSession).filter(ChatSession.id == session_id).first()
+        if not session:
+            raise HTTPException(status_code=404, detail="Không tìm thấy phiên trò chuyện.")
+
+        if session.user_id != user.id and (not user.role or user.role.name != "ADMIN"):
+            raise HTTPException(status_code=403, detail="Bạn không có quyền chỉnh sửa phiên trò chuyện này.")
+
+        session.title = title.strip()
+        db.commit()
+        db.refresh(session)
+        return ChatSessionResponse.model_validate(session)
+
+    @staticmethod
+    def delete_session(
+        db: Session,
+        session_id: str,
+        user: User,
+    ) -> dict:
+        session = db.query(ChatSession).filter(ChatSession.id == session_id).first()
+        if not session:
+            raise HTTPException(status_code=404, detail="Không tìm thấy phiên trò chuyện.")
+
+        if session.user_id != user.id and (not user.role or user.role.name != "ADMIN"):
+            raise HTTPException(status_code=403, detail="Bạn không có quyền xóa phiên trò chuyện này.")
+
+        db.delete(session)
+        db.commit()
+        return {"status": "success", "message": "Đã xóa phiên trò chuyện thành công."}
+
+    @staticmethod
+    def stream_query_rag(
+        db: Session,
+        session_id: str,
+        query_req: ChatQueryRequest,
+        user: User,
+    ) -> Generator[str, None, None]:
+        session = db.query(ChatSession).filter(ChatSession.id == session_id).first()
+        if not session:
+            raise HTTPException(status_code=404, detail="Không tìm thấy phiên trò chuyện.")
+
+        if session.user_id != user.id and (not user.role or user.role.name != "ADMIN"):
+            raise HTTPException(status_code=403, detail="Bạn không có quyền truy cập phiên trò chuyện này.")
+
+        # 1. Record User Message
+        user_msg = ChatMessage(
+            session_id=session.id,
+            role="user",
+            content=query_req.query.strip(),
+            citations=[],
+            has_insufficient_info=False,
+        )
+        db.add(user_msg)
+
+        if session.title == "Cuộc trò chuyện mới":
+            words = query_req.query.strip().split()
+            session.title = " ".join(words[:6]) + ("..." if len(words) > 6 else "")
+
+        db.commit()
+
+        # 2. Retrieve Top-K course-scoped chunks
+        retriever = CourseScopedRetriever()
+        chunks = retriever.retrieve(
+            query=query_req.query,
+            course_id=session.course_id,
+            top_k=query_req.top_k,
+        )
+
+        # 3. Generate Grounded Answer & Citations
+        generator = GroundedAnswerGenerator()
+        res = generator.generate(query=query_req.query, chunks=chunks)
+
+        # 4. Save Assistant Message in DB
+        assistant_msg = ChatMessage(
+            session_id=session.id,
+            role="assistant",
+            content=res["text"],
+            citations=res["citations"],
+            has_insufficient_info=res["has_insufficient_info"],
+        )
+        db.add(assistant_msg)
+        db.commit()
+        db.refresh(assistant_msg)
+
+        # 5. Generator yields Server-Sent Events (SSE)
+        # Event: start
+        start_payload = json.dumps({"session_id": session.id, "query": query_req.query}, ensure_ascii=False)
+        yield f"event: start\ndata: {start_payload}\n\n"
+
+        # Event: token (stream words)
+        words = res["text"].split(" ")
+        for idx, w in enumerate(words):
+            token = w + (" " if idx < len(words) - 1 else "")
+            token_payload = json.dumps({"token": token}, ensure_ascii=False)
+            yield f"event: token\ndata: {token_payload}\n\n"
+
+        # Event: done (full message metadata & citations)
+        done_payload = json.dumps({
+            "id": assistant_msg.id,
+            "session_id": session.id,
+            "role": "assistant",
+            "content": assistant_msg.content,
+            "citations": assistant_msg.citations,
+            "has_insufficient_info": assistant_msg.has_insufficient_info,
+            "created_at": assistant_msg.created_at.isoformat(),
+        }, ensure_ascii=False)
+        yield f"event: done\ndata: {done_payload}\n\n"

@@ -146,6 +146,14 @@ export const chatApi = {
     const res = await apiClient.post(`/chat-sessions/${sessionId}/query`, { query, top_k: 4 });
     return res.data;
   },
+  updateSession: async (sessionId: string, title: string): Promise<any> => {
+    const res = await apiClient.patch(`/chat-sessions/${sessionId}`, { title });
+    return res.data;
+  },
+  deleteSession: async (sessionId: string): Promise<any> => {
+    const res = await apiClient.delete(`/chat-sessions/${sessionId}`);
+    return res.data;
+  },
 };
 
 export const quizApi = {

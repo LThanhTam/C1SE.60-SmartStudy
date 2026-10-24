@@ -31,6 +31,10 @@ class ChatSessionCreate(BaseModel):
     title: Optional[str] = "Cuộc trò chuyện mới"
 
 
+class ChatSessionUpdate(BaseModel):
+    title: str = Field(..., min_length=1, max_length=255)
+
+
 class ChatSessionResponse(BaseModel):
     id: str
     course_id: int

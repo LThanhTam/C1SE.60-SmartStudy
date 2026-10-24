@@ -1,7 +1,21 @@
-import React, { useState, useEffect } from 'react';
-import type { ChatMessage, Citation } from '../types/auth';
+import React, { useState, useEffect, useRef } from 'react';
+import type { ChatMessage, Citation, ChatSession } from '../types/auth';
 import { chatApi } from '../services/api';
-import { X, Send, Bot, User, BookOpen, AlertTriangle, FileText } from 'lucide-react';
+import {
+  X,
+  Send,
+  Bot,
+  User,
+  BookOpen,
+  AlertTriangle,
+  FileText,
+  Plus,
+  Trash2,
+  MessageSquare,
+  Copy,
+  Check,
+  Sparkles,
+} from 'lucide-react';
 
 interface ChatModalProps {
   courseId: number;
@@ -9,44 +23,189 @@ interface ChatModalProps {
   onClose: () => void;
 }
 
+// Markdown & Math Formatter Component (Task 5.7: Le Thi Diem Trinh & Kieu Minh Thu)
+const FormattedContent: React.FC<{ content: string; isUser: boolean }> = ({ content, isUser }) => {
+  const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
+
+  const handleCopy = (codeText: string, idx: number) => {
+    navigator.clipboard.writeText(codeText);
+    setCopiedIdx(idx);
+    setTimeout(() => setCopiedIdx(null), 2000);
+  };
+
+  if (isUser) {
+    return <div className="msg-text">{content}</div>;
+  }
+
+  // Split code blocks
+  const parts = content.split(/(```[\s\S]*?```)/g);
+
+  return (
+    <div className="markdown-formatted-text">
+      {parts.map((part, pIdx) => {
+        if (part.startsWith('```') && part.endsWith('```')) {
+          const lines = part.slice(3, -3).trim().split('\n');
+          const lang = lines[0].match(/^[a-zA-Z0-9_-]+$/) ? lines[0] : 'code';
+          const codeText = lang === lines[0] ? lines.slice(1).join('\n') : lines.join('\n');
+
+          return (
+            <div key={pIdx} className="code-block-wrapper">
+              <div className="code-block-header">
+                <span>{lang}</span>
+                <button
+                  type="button"
+                  className="code-copy-btn"
+                  onClick={() => handleCopy(codeText, pIdx)}
+                >
+                  {copiedIdx === pIdx ? <Check size={12} /> : <Copy size={12} />}
+                  <span>{copiedIdx === pIdx ? 'Đã sao chép' : 'Sao chép'}</span>
+                </button>
+              </div>
+              <pre className="code-block-content">
+                <code>{codeText}</code>
+              </pre>
+            </div>
+          );
+        }
+
+        // Parse paragraphs, bold, inline code, and math ($...$)
+        const paragraphs = part.split('\n\n').filter((p) => p.trim());
+        return paragraphs.map((para, paraIdx) => {
+          const lines = para.split('\n');
+          return (
+            <p key={`${pIdx}-${paraIdx}`}>
+              {lines.map((line, lIdx) => {
+                const tokens = line.split(/(`[^`]+`|\$[^$]+\$)/g);
+
+                return (
+                  <React.Fragment key={lIdx}>
+                    {tokens.map((token, tIdx) => {
+                      if (token.startsWith('`') && token.endsWith('`') && token.length > 2) {
+                        return (
+                          <code key={tIdx} className="inline-code-snippet">
+                            {token.slice(1, -1)}
+                          </code>
+                        );
+                      }
+                      if (token.startsWith('$') && token.endsWith('$') && token.length > 2) {
+                        return (
+                          <span key={tIdx} className="math-formula-badge">
+                            {token.slice(1, -1)}
+                          </span>
+                        );
+                      }
+                      // Handle **bold** text
+                      const boldParts = token.split(/(\*\*[^*]+\*\*)/g);
+                      return boldParts.map((bp, bIdx) => {
+                        if (bp.startsWith('**') && bp.endsWith('**')) {
+                          return <strong key={bIdx}>{bp.slice(2, -2)}</strong>;
+                        }
+                        return bp;
+                      });
+                    })}
+                    {lIdx < lines.length - 1 && <br />}
+                  </React.Fragment>
+                );
+              })}
+            </p>
+          );
+        });
+      })}
+    </div>
+  );
+};
+
 export const ChatModal: React.FC<ChatModalProps> = ({ courseId, courseTitle, onClose }) => {
-  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [sessions, setSessions] = useState<ChatSession[]>([]);
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputQuery, setInputQuery] = useState('');
   const [isSending, setIsSending] = useState(false);
+  const [streamingText, setStreamingText] = useState<string | null>(null);
   const [selectedCitation, setSelectedCitation] = useState<Citation | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const scrollToBottom = () => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
 
   useEffect(() => {
-    const initSession = async () => {
-      try {
-        const sessions = await chatApi.getSessions(courseId);
-        if (sessions.length > 0) {
-          const current = sessions[0];
-          setSessionId(current.id);
-          const history = await chatApi.getMessages(current.id);
-          setMessages(history);
-        } else {
-          const newSession = await chatApi.createSession(courseId, 'Trợ lý học tập AI');
-          setSessionId(newSession.id);
-        }
-      } catch (err) {
-        console.error('Failed to init chat session', err);
+    scrollToBottom();
+  }, [messages, streamingText]);
+
+  // Load Sessions for current course
+  const loadSessions = async () => {
+    try {
+      const data = await chatApi.getSessions(courseId);
+      setSessions(data);
+      if (data.length > 0 && !activeSessionId) {
+        selectSession(data[0].id);
+      } else if (data.length === 0) {
+        createNewSession();
       }
-    };
-    initSession();
+    } catch (err) {
+      console.error('Failed to load sessions', err);
+    }
+  };
+
+  useEffect(() => {
+    loadSessions();
   }, [courseId]);
 
+  const selectSession = async (sId: string) => {
+    setActiveSessionId(sId);
+    setStreamingText(null);
+    try {
+      const msgs = await chatApi.getMessages(sId);
+      setMessages(msgs);
+    } catch (err) {
+      console.error('Failed to get session messages', err);
+    }
+  };
+
+  const createNewSession = async () => {
+    try {
+      const newSession = await chatApi.createSession(courseId, 'Cuộc trò chuyện mới');
+      setSessions((prev) => [newSession, ...prev]);
+      setActiveSessionId(newSession.id);
+      setMessages([]);
+      setStreamingText(null);
+    } catch (err) {
+      console.error('Failed to create session', err);
+    }
+  };
+
+  const handleDeleteSession = async (e: React.MouseEvent, sId: string) => {
+    e.stopPropagation();
+    if (!confirm('Bạn có chắc muốn xóa phiên trò chuyện này?')) return;
+    try {
+      await chatApi.deleteSession(sId);
+      const remaining = sessions.filter((s) => s.id !== sId);
+      setSessions(remaining);
+      if (activeSessionId === sId) {
+        if (remaining.length > 0) {
+          selectSession(remaining[0].id);
+        } else {
+          createNewSession();
+        }
+      }
+    } catch (err) {
+      console.error('Failed to delete session', err);
+    }
+  };
+
+  // Send Message with SSE streaming & fallback (Task 5.3 & Task 5.9: Le Thanh Tam & Le Thi Thanh Nguyet)
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!inputQuery.trim() || !sessionId || isSending) return;
+    if (!inputQuery.trim() || !activeSessionId || isSending) return;
 
     const userText = inputQuery.trim();
     setInputQuery('');
-    
+
     // Optimistic UI for user message
     const tempUserMsg: ChatMessage = {
       id: `temp-${Date.now()}`,
-      session_id: sessionId,
+      session_id: activeSessionId,
       role: 'user',
       content: userText,
       citations: [],
@@ -55,14 +214,90 @@ export const ChatModal: React.FC<ChatModalProps> = ({ courseId, courseTitle, onC
     };
     setMessages((prev) => [...prev, tempUserMsg]);
     setIsSending(true);
+    setStreamingText('');
 
     try {
-      const assistantMsg = await chatApi.sendQuery(sessionId, userText);
-      setMessages((prev) => [...prev, assistantMsg]);
+      const token = localStorage.getItem('smartstudy_token');
+      const response = await fetch(`http://127.0.0.1:8000/api/v1/chat-sessions/${activeSessionId}/query/stream`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ query: userText, top_k: 4 }),
+      });
+
+      if (!response.ok || !response.body) {
+        const fallbackMsg = await chatApi.sendQuery(activeSessionId, userText);
+        setMessages((prev) => [...prev, fallbackMsg]);
+        setStreamingText(null);
+        setIsSending(false);
+        loadSessions();
+        return;
+      }
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let accumulated = '';
+      let doneMessage: ChatMessage | null = null;
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value, { stream: true });
+        const lines = chunk.split('\n');
+
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i].trim();
+          if (line.startsWith('data:')) {
+            const dataStr = line.replace('data:', '').trim();
+            if (!dataStr) continue;
+
+            try {
+              const parsed = JSON.parse(dataStr);
+              if (parsed.token) {
+                accumulated += parsed.token;
+                setStreamingText(accumulated);
+              } else if (parsed.content && parsed.id) {
+                doneMessage = parsed;
+              }
+            } catch (pErr) {
+              // ignore partial chunk json errors
+            }
+          }
+        }
+      }
+
+      if (doneMessage) {
+        setMessages((prev) => [...prev, doneMessage!]);
+      } else if (accumulated) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `stream-${Date.now()}`,
+            session_id: activeSessionId,
+            role: 'assistant',
+            content: accumulated,
+            citations: [],
+            has_insufficient_info: false,
+            created_at: new Date().toISOString(),
+          },
+        ]);
+      }
+
+      loadSessions();
     } catch (err) {
-      console.error('Failed to send query', err);
+      console.warn('Streaming failed, fallback to standard query', err);
+      try {
+        const fallbackMsg = await chatApi.sendQuery(activeSessionId, userText);
+        setMessages((prev) => [...prev, fallbackMsg]);
+      } catch (fErr) {
+        console.error('Failed to send query fallback', fErr);
+      }
     } finally {
       setIsSending(false);
+      setStreamingText(null);
     }
   };
 
@@ -85,10 +320,43 @@ export const ChatModal: React.FC<ChatModalProps> = ({ courseId, courseTitle, onC
           </button>
         </div>
 
-        {/* Chat Body & Citation Drawer */}
+        {/* Chat Body: Sidebar + Messages Stream + Citation Drawer */}
         <div className="chat-modal-body">
+          {/* History Sessions Sidebar (Task 5.6: Le Thi Diem Trinh) */}
+          <div className="chat-sessions-sidebar">
+            <div className="chat-sidebar-header">
+              <span>Lịch sử chat</span>
+              <button className="btn-new-chat" onClick={createNewSession}>
+                <Plus size={12} />
+                <span>Mới</span>
+              </button>
+            </div>
+            <div className="chat-sessions-list">
+              {sessions.map((s) => (
+                <div
+                  key={s.id}
+                  className={`session-item ${s.id === activeSessionId ? 'active' : ''}`}
+                  onClick={() => selectSession(s.id)}
+                >
+                  <MessageSquare size={13} style={{ marginRight: 6, flexShrink: 0 }} />
+                  <span className="session-title-text" title={s.title}>
+                    {s.title}
+                  </span>
+                  <button
+                    className="session-delete-btn"
+                    title="Xóa phiên"
+                    onClick={(e) => handleDeleteSession(e, s.id)}
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Main Messages Stream */}
           <div className="messages-stream">
-            {messages.length === 0 ? (
+            {messages.length === 0 && !streamingText ? (
               <div className="chat-empty-state">
                 <BookOpen size={36} color="#818cf8" />
                 <p>Hãy đặt bất kỳ câu hỏi nào về nội dung tài liệu bài giảng của môn học này!</p>
@@ -99,6 +367,9 @@ export const ChatModal: React.FC<ChatModalProps> = ({ courseId, courseTitle, onC
                   <button onClick={() => setInputQuery('Các vai trò cốt lõi trong Scrum là gì?')}>
                     Các vai trò trong Scrum?
                   </button>
+                  <button onClick={() => setInputQuery('Thời gian Sprint thường kéo dài bao lâu?')}>
+                    Thời gian Sprint trong Agile?
+                  </button>
                 </div>
               </div>
             ) : (
@@ -108,9 +379,9 @@ export const ChatModal: React.FC<ChatModalProps> = ({ courseId, courseTitle, onC
                     {m.role === 'user' ? <User size={16} /> : <Bot size={16} />}
                   </div>
                   <div className="msg-bubble">
-                    <div className="msg-text">{m.content}</div>
+                    <FormattedContent content={m.content} isUser={m.role === 'user'} />
 
-                    {/* Insufficient Info Warning */}
+                    {/* Insufficient Info Warning (Task 5.5: Le Thanh Tam) */}
                     {m.has_insufficient_info && (
                       <div className="insufficient-badge">
                         <AlertTriangle size={14} />
@@ -118,7 +389,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({ courseId, courseTitle, onC
                       </div>
                     )}
 
-                    {/* Citations List */}
+                    {/* Citations List (Task 5.8: Le Thi Diem Trinh) */}
                     {m.citations && m.citations.length > 0 && (
                       <div className="citations-container">
                         <span className="cit-label">Nguồn trích dẫn:</span>
@@ -142,19 +413,29 @@ export const ChatModal: React.FC<ChatModalProps> = ({ courseId, courseTitle, onC
                 </div>
               ))
             )}
-            {isSending && (
+
+            {/* Live Streaming Assistant Message (Task 5.3 & Task 5.9) */}
+            {streamingText !== null && (
               <div className="message-row assistant">
                 <div className="msg-avatar">
                   <Bot size={16} />
                 </div>
-                <div className="msg-bubble typing">
-                  <span>Trợ lý AI đang tra cứu bài giảng và suy luận...</span>
+                <div className="msg-bubble">
+                  {streamingText ? (
+                    <FormattedContent content={streamingText} isUser={false} />
+                  ) : (
+                    <div className="typing">
+                      <Sparkles size={14} style={{ display: 'inline', marginRight: 6 }} />
+                      <span>Trợ lý AI đang tra cứu giáo trình và đối soát trích dẫn...</span>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
+            <div ref={messagesEndRef} />
           </div>
 
-          {/* Citation Preview Drawer */}
+          {/* Citation Preview Drawer (Task 5.8: Le Thi Diem Trinh) */}
           {selectedCitation && (
             <div className="citation-preview-drawer">
               <div className="drawer-header">
@@ -172,7 +453,7 @@ export const ChatModal: React.FC<ChatModalProps> = ({ courseId, courseTitle, onC
                 </div>
                 {selectedCitation.similarity_score && (
                   <div className="drawer-meta">
-                    <strong>Độ tương đồng (Cosine):</strong> {(selectedCitation.similarity_score * 100).toFixed(1)}%
+                    <strong>Độ tương đồng:</strong> {(selectedCitation.similarity_score * 100).toFixed(1)}%
                   </div>
                 )}
                 <div className="drawer-snippet-box">
