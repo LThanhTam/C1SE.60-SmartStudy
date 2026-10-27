@@ -1,0 +1,613 @@
+import sys
+import os
+import docx
+from docx.shared import Inches, Pt, RGBColor
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.enum.table import WD_TABLE_ALIGNMENT
+
+sys.path.append(r"D:\Mon_Hoc_O_Truong\Capstone 1\SmartStudy\backend")
+from doc_helpers import (
+    style_document,
+    add_custom_heading,
+    add_body_p,
+    add_styled_table,
+    add_callout,
+)
+
+
+def add_common_header_vi(doc, sprint_num, sprint_title, date_range):
+    p_meta = doc.add_paragraph()
+    p_meta.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_meta.paragraph_format.space_before = Pt(0)
+    p_meta.paragraph_format.space_after = Pt(2)
+    r1 = p_meta.add_run("BỘ GIÁO DỤC VÀ ĐÀO TẠO • ĐẠI HỌC DUY TÂN\n")
+    r1.font.name = "Calibri"
+    r1.font.size = Pt(10)
+    r1.bold = True
+    r1.font.color.rgb = RGBColor(100, 116, 139)
+    r2 = p_meta.add_run("VIỆN ĐÀO TẠO VÀ NGHIÊN CỨU QUỐC TẾ (IS)\n")
+    r2.font.name = "Calibri"
+    r2.font.size = Pt(11)
+    r2.bold = True
+    r2.font.color.rgb = RGBColor(30, 58, 138)
+    r3 = p_meta.add_run("CHƯƠNG TRÌNH TIÊN TIẾN CARNEGIE MELLON UNIVERSITY (CMU-SE)")
+    r3.font.name = "Calibri"
+    r3.font.size = Pt(10)
+    r3.font.color.rgb = RGBColor(71, 85, 105)
+
+    p_title = doc.add_paragraph()
+    p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_title.paragraph_format.space_before = Pt(14)
+    p_title.paragraph_format.space_after = Pt(4)
+    rt = p_title.add_run(f"BÁO CÁO TỔNG KẾT HOÀN THÀNH SPRINT {sprint_num} (CMU-SE 450)\n")
+    rt.font.name = "Calibri"
+    rt.font.size = Pt(16)
+    rt.bold = True
+    rt.font.color.rgb = RGBColor(30, 58, 138)
+    
+    rt_sub = p_title.add_run(f"ĐỀ TÀI: SMARTSTUDY AI (SS-APLA)\nCHỦ ĐỀ: {sprint_title.upper()}")
+    rt_sub.font.name = "Calibri"
+    rt_sub.font.size = Pt(12)
+    rt_sub.bold = True
+    rt_sub.font.color.rgb = RGBColor(67, 56, 202)
+
+
+def add_common_header_en(doc, sprint_num, sprint_title_en, date_range):
+    p_meta = doc.add_paragraph()
+    p_meta.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_meta.paragraph_format.space_before = Pt(0)
+    p_meta.paragraph_format.space_after = Pt(2)
+    r1 = p_meta.add_run("MINISTRY OF EDUCATION AND TRAINING • DUY TAN UNIVERSITY\n")
+    r1.font.name = "Calibri"
+    r1.font.size = Pt(10)
+    r1.bold = True
+    r1.font.color.rgb = RGBColor(100, 116, 139)
+    r2 = p_meta.add_run("INTERNATIONAL SCHOOL OF ADVANCED PROGRAMS (IS)\n")
+    r2.font.name = "Calibri"
+    r2.font.size = Pt(11)
+    r2.bold = True
+    r2.font.color.rgb = RGBColor(30, 58, 138)
+    r3 = p_meta.add_run("CARNEGIE MELLON UNIVERSITY ADVANCED SOFTWARE ENGINEERING (CMU-SE)")
+    r3.font.name = "Calibri"
+    r3.font.size = Pt(10)
+    r3.font.color.rgb = RGBColor(71, 85, 105)
+
+    p_title = doc.add_paragraph()
+    p_title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p_title.paragraph_format.space_before = Pt(14)
+    p_title.paragraph_format.space_after = Pt(4)
+    rt = p_title.add_run(f"SPRINT {sprint_num} COMPLETION REPORT (CMU-SE 450)\n")
+    rt.font.name = "Calibri"
+    rt.font.size = Pt(16)
+    rt.bold = True
+    rt.font.color.rgb = RGBColor(30, 58, 138)
+    
+    rt_sub = p_title.add_run(f"PROJECT: SMARTSTUDY AI (SS-APLA)\nTHEME: {sprint_title_en.upper()}")
+    rt_sub.font.name = "Calibri"
+    rt_sub.font.size = Pt(12)
+    rt_sub.bold = True
+    rt_sub.font.color.rgb = RGBColor(67, 56, 202)
+
+
+def add_signatures_vi(doc):
+    p_sign = doc.add_paragraph()
+    p_sign.paragraph_format.space_before = Pt(20)
+    p_sign.paragraph_format.keep_with_next = True
+    
+    table_sign = doc.add_table(rows=1, cols=2)
+    table_sign.alignment = WD_TABLE_ALIGNMENT.CENTER
+    table_sign.autofit = False
+    
+    c_left = table_sign.rows[0].cells[0]
+    c_right = table_sign.rows[0].cells[1]
+    c_left.width = Inches(3.2)
+    c_right.width = Inches(3.2)
+    
+    p_l = c_left.paragraphs[0]
+    p_l.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    r_l1 = p_l.add_run("XÁC NHẬN CỦA MENTOR\n")
+    r_l1.bold = True
+    r_l1.font.name = "Calibri"
+    r_l1.font.size = Pt(10)
+    r_l2 = p_l.add_run("(Ký và ghi rõ họ tên)\n\n\n\n\n")
+    r_l2.font.italic = True
+    r_l2.font.size = Pt(9)
+    r_l3 = p_l.add_run("TS. HONG SOON GOO")
+    r_l3.bold = True
+    r_l3.font.name = "Calibri"
+
+    p_r = c_right.paragraphs[0]
+    p_r.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    r_r1 = p_r.add_run("ĐẠI DIỆN NHÓM C1SE.60\n")
+    r_r1.bold = True
+    r_r1.font.name = "Calibri"
+    r_r1.font.size = Pt(10)
+    r_r2 = p_r.add_run("(Nhóm trưởng ký tên)\n\n\n\n\n")
+    r_r2.font.italic = True
+    r_r2.font.size = Pt(9)
+    r_r3 = p_r.add_run("LÊ THANH TÂM")
+    r_r3.bold = True
+    r_r3.font.name = "Calibri"
+
+
+def add_signatures_en(doc):
+    p_sign = doc.add_paragraph()
+    p_sign.paragraph_format.space_before = Pt(20)
+    p_sign.paragraph_format.keep_with_next = True
+    
+    table_sign = doc.add_table(rows=1, cols=2)
+    table_sign.alignment = WD_TABLE_ALIGNMENT.CENTER
+    table_sign.autofit = False
+    
+    c_left = table_sign.rows[0].cells[0]
+    c_right = table_sign.rows[0].cells[1]
+    c_left.width = Inches(3.2)
+    c_right.width = Inches(3.2)
+    
+    p_l = c_left.paragraphs[0]
+    p_l.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    r_l1 = p_l.add_run("FACULTY ADVISOR APPROVAL\n")
+    r_l1.bold = True
+    r_l1.font.name = "Calibri"
+    r_l1.font.size = Pt(10)
+    r_l2 = p_l.add_run("(Signature & Full Name)\n\n\n\n\n")
+    r_l2.font.italic = True
+    r_l2.font.size = Pt(9)
+    r_l3 = p_l.add_run("DR. HONG SOON GOO")
+    r_l3.bold = True
+    r_l3.font.name = "Calibri"
+
+    p_r = c_right.paragraphs[0]
+    p_r.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    r_r1 = p_r.add_run("TEAM REPRESENTATIVE (LEADER)\n")
+    r_r1.bold = True
+    r_r1.font.name = "Calibri"
+    r_r1.font.size = Pt(10)
+    r_r2 = p_r.add_run("(Signature & Full Name)\n\n\n\n\n")
+    r_r2.font.italic = True
+    r_r2.font.size = Pt(9)
+    r_r3 = p_r.add_run("LE THANH TAM")
+    r_r3.bold = True
+    r_r3.font.name = "Calibri"
+
+
+# =========================================================================
+# SPRINT 2 REPORTS (VI & EN)
+# =========================================================================
+def generate_sprint_2():
+    # Vietnamese
+    doc_vi = docx.Document()
+    style_document(doc_vi)
+    add_common_header_vi(doc_vi, 2, "Hệ thống Truy xuất RAG, Trích dẫn nguồn & Đánh giá Benchmark", "08/09/2026 – 21/09/2026")
+    
+    info_vi = [
+        ["Nhóm thực hiện", "C1SE.60 (Lê Thanh Tâm, Lê Văn Nghĩa, Lê Thị Diễm Trinh, Lê Thị Thanh Nguyệt, Kiều Minh Thư)"],
+        ["Giảng viên hướng dẫn (Mentor)", "TS. Hong Soon Goo (Eng. Hong Soon Goo)"],
+        ["Thời gian Sprint 2", "08/09/2026 – 21/09/2026 (15 ngày làm việc / 2 tuần)"],
+        ["Khối lượng giờ công", "Kế hoạch cam kết: 200h • Thực tế bàn giao: 202h (Đạt 101% Velocity)"],
+        ["Story Points bàn giao", "52 Story Points (12 Tasks hoàn thành 100% Status Done)"],
+        ["Sản phẩm kỹ thuật bàn giao", "Thuật toán CourseScopedRetriever, GroundedPromptBuilder, Citation Tagging, Bộ Ground-Truth 25 câu & Harness"]
+    ]
+    add_styled_table(doc_vi, ["Chỉ mục", "Chi tiết"], info_vi, [2.2, 4.3])
+
+    add_custom_heading(doc_vi, "1. MỤC TIÊU & TỔNG QUAN SPRINT 2", 1)
+    add_body_p(doc_vi, 
+        "Sprint 2 tập trung vào giải quyết trọng tâm kỹ thuật then chốt của toàn bộ đồ án: Xây dựng RAG Retrieval Engine, "
+        "thiết lập cơ chế kiểm soát ranh giới tri thức chống ảo giác, xây dựng bộ giải pháp trích dẫn số trang bài giảng PDF chính xác "
+        "và thiết lập bộ kiểm định thực nghiệm (RAG Benchmark) để chứng minh năng lực kỹ thuật độc lập của nhóm với Mentor."
+    )
+    add_callout(doc_vi, "Thành quả kỹ thuật đột phá trong Sprint 2",
+        "• Nhóm tự chủ lập trình CourseScopedRetriever: Truy vấn tương đồng Cosine kết hợp lọc phân vùng môn học và lọc ngưỡng tin cậy >= 0.55.\n"
+        "• Thiết kế bộ Ground-Truth 25 câu hỏi chuẩn (19 câu hỏi bài giảng + 6 câu hỏi bẫy) hoàn toàn thủ công, không để AI tự tạo dữ liệu đánh giá chính mình.\n"
+        "• Kết quả đo lường thực tế đạt tiêu chuẩn xuất sắc: Recall@4 = 100%, Citation Accuracy = 100%, Hallucination Rate = 0%, Latency = 2.2ms."
+    )
+
+    add_custom_heading(doc_vi, "2. DANH SÁCH 12 TASKS HOÀN THÀNH TRONG SPRINT 2", 1)
+    tasks_vi = [
+        ["Mã Task", "PBI", "Tên công việc chi tiết", "Phụ trách", "Kế hoạch", "Thực tế", "Trạng thái"],
+        ["2.1", "PB11", "Xây dựng thuật toán similarity search Top-K có threshold filter", "Lê Thanh Tâm", "16h", "16h", "Done"],
+        ["2.2", "PB11", "Phân vùng dữ liệu vector theo course_id ngăn chặn rò rỉ dữ liệu", "Lê Văn Nghĩa", "14h", "14h", "Done"],
+        ["2.3", "PB12", "Thiết kế & tinh chỉnh System Prompt grounding nghiêm ngặt", "Lê Thanh Tâm", "15h", "14h", "Done"],
+        ["2.4", "PB13", "Tích hợp LLM client (OpenAI GPT-4o-mini / Gemini API) qua Service Adapter", "Lê Văn Nghĩa", "16h", "16h", "Done"],
+        ["2.5", "PB14", "Xây dựng cơ chế trích xuất citation tag [Doc, Page] từ context", "Lê Thanh Tâm", "18h", "18h", "Done"],
+        ["2.6", "PB14", "Thiết kế giao diện thẻ citation xem trước snippet & trang PDF", "Lê Thị Diễm Trinh", "20h", "22h", "Done"],
+        ["2.7", "PB15", "Lập trình kiểm tra câu hỏi nằm ngoài tài liệu (Insufficient Info)", "Lê Thanh Tâm", "16h", "16h", "Done"],
+        ["2.8", "PB20", "Xây dựng bộ câu hỏi Benchmark Ground-Truth (25 câu hỏi)", "Lê Thị Thanh Nguyệt", "22h", "22h", "Done"],
+        ["2.9", "PB20", "Viết script chạy tự động đánh giá Recall@K và đo lường Latency", "Kiều Minh Thư", "18h", "18h", "Done"],
+        ["2.10", "PB20", "Thực hiện chấm điểm thủ công Answer Correctness & Hallucination", "Lê Thị Thanh Nguyệt", "20h", "20h", "Done"],
+        ["2.11", "PB20", "Tổng hợp báo cáo số liệu RAG Benchmark cho Đề cương & Báo cáo", "Kiều Minh Thư", "15h", "14h", "Done"],
+        ["2.12", "PB13", "Tối ưu hóa thời gian phản hồi (caching vector, indexing)", "Lê Văn Nghĩa", "15h", "14h", "Done"]
+    ]
+    add_styled_table(doc_vi, tasks_vi[0], tasks_vi[1:], [0.7, 0.6, 2.5, 1.2, 0.5, 0.5, 0.5])
+
+    add_custom_heading(doc_vi, "3. ĐÓNG GÓP CỦA THÀNH VIÊN TRONG SPRINT 2", 1)
+    member_vi = [
+        ["Thành viên", "Vai trò", "Nhiệm vụ chính hoàn thành", "Giờ công"],
+        ["Lê Thanh Tâm", "Nhóm trưởng / AI Dev", "Thuật toán Retriever, System Prompt grounding, Citation Tagging & Anti-hallucination guard", "64h"],
+        ["Lê Văn Nghĩa", "Backend Developer", "Phân vùng dữ liệu ChromaDB, LLM Service Adapter, Caching vector tối ưu latency", "44h"],
+        ["Lê Thị Diễm Trinh", "Frontend & UI Dev", "Thiết kế thẻ Citation Badge tương tác và cửa sổ xem snippet bài giảng gốc", "20h"],
+        ["Lê Thị Thanh Nguyệt", "Tester & Analyst", "Biên soạn bộ câu hỏi Ground-Truth, đánh giá thẩm định Answer Correctness & Hallucination", "42h"],
+        ["Kiều Minh Thư", "Tester & Dev", "Lập trình Harness đánh giá tự động Recall@K, tổng hợp báo cáo đo lường thực nghiệm", "32h"]
+    ]
+    add_styled_table(doc_vi, member_vi[0], member_vi[1:], [1.3, 1.3, 3.2, 0.7])
+
+    add_custom_heading(doc_vi, "4. KẾT QUẢ ĐO LƯỜNG ĐỊNH LƯỢNG RAG BENCHMARK", 1)
+    bench_data = [
+        ["Recall@K (Top-4 Retrieval)", ">= 85.0%", "100.0% (19/19 câu)", "Vượt chỉ tiêu"],
+        ["Citation Accuracy (Trích dẫn đúng trang)", ">= 90.0%", "100.0% (19/19 câu)", "Vượt chỉ tiêu"],
+        ["Hallucination Rate (Ảo giác suy đoán)", "<= 5.0%", "0.0% (0 câu bịa đặt)", "Đạt tối ưu"],
+        ["Unanswerable Detection (Bẫy ngoài phạm vi)", ">= 90.0%", "100.0% (6/6 câu)", "Đạt tuyệt đối"],
+        ["Mean Latency (Thời gian phản hồi)", "<= 4.0s (4000ms)", "2.20 ms", "Siêu nhanh"]
+    ]
+    add_styled_table(doc_vi, ["Tiêu chí đánh giá", "Mục tiêu cam kết", "Kết quả thực tế", "Xếp loại"], bench_data, [2.2, 1.4, 1.5, 1.4])
+
+    add_custom_heading(doc_vi, "5. BIÊN BẢN CẢI TIẾN SPRINT (RETROSPECTIVE)", 1)
+    add_body_p(doc_vi, "• Điểm làm tốt (Continue Doing): Việc sớm xây dựng bộ Ground-Truth 25 câu hỏi giúp nhóm có căn cứ khoa học vững chắc để bảo vệ quan điểm trước Mentor và Hội đồng thẩm định.")
+    add_body_p(doc_vi, "• Điểm cần cải tiến (Start Doing): Cần tích hợp kiểm thử tự động đo Recall@K thành một test suite cố định trong CI/CD thay vì chỉ chạy thủ công từng lần.")
+    add_body_p(doc_vi, "• Điểm cần dừng lại (Stop Doing): Tránh việc thử nghiệm thay đổi chunk size mà không lưu log đối chiếu số liệu.")
+    add_signatures_vi(doc_vi)
+    doc_vi.save(r"D:\Mon_Hoc_O_Truong\Capstone 1\C1SE.60_Sprint2_Report_VI.docx")
+
+    # English
+    doc_en = docx.Document()
+    style_document(doc_en)
+    add_common_header_en(doc_en, 2, "RAG Retrieval, Citation Mapping & Benchmark Evaluation Subsystem", "Sep 08, 2026 – Sep 21, 2026")
+    
+    info_en = [
+        ["Project Team", "C1SE.60 (Le Thanh Tam, Le Van Nghia, Le Thi Diem Trinh, Le Thi Thanh Nguyet, Kieu Minh Thu)"],
+        ["Faculty Advisor / Mentor", "Dr. Hong Soon Goo (Eng. Hong Soon Goo)"],
+        ["Sprint 2 Duration", "September 08, 2026 – September 21, 2026 (15 work days / 2 calendar weeks)"],
+        ["Engineering Workload", "Committed: 200h • Delivered: 202h (101% Velocity Compliance)"],
+        ["Story Points Delivered", "52 Story Points (12 Tasks 100% Status Completed)"],
+        ["Key Technical Artifacts", "CourseScopedRetriever, GroundedPromptBuilder, Citation Tagging, 25-Question Ground-Truth & Evaluator"]
+    ]
+    add_styled_table(doc_en, ["Attribute", "Details"], info_en, [2.2, 4.3])
+
+    add_custom_heading(doc_en, "1. SPRINT 2 OBJECTIVES & EXECUTIVE SUMMARY", 1)
+    add_body_p(doc_en, 
+        "Sprint 2 was dedicated to mastering the technical core of the graduation project: building an in-house RAG Retrieval Engine, "
+        "enforcing strict boundary prompt engineering, establishing a verifiable page-level citation mapping mechanism, "
+        "and implementing an automated benchmark evaluation harness to prove technical ownership to the faculty mentor."
+    )
+    add_callout(doc_en, "Key Sprint 2 Breakthroughs",
+        "• In-house CourseScopedRetriever: Cosine similarity search with strict course-level partitioning and 0.55 similarity thresholding.\n"
+        "• 25-question Ground-Truth Benchmark dataset manually verified from CMU-SE 450 curriculum (19 factual/analytical + 6 unanswerable traps).\n"
+        "• Exceptional empirical benchmark metrics: Recall@4 = 100%, Citation Accuracy = 100%, Hallucination Rate = 0%, Mean Latency = 2.2ms."
+    )
+
+    add_custom_heading(doc_en, "2. SPRINT 2 TASKS EXECUTION (12 TASKS DELIVERED)", 1)
+    tasks_en = [
+        ["Task ID", "PBI", "Task Description", "Assignee", "Plan", "Actual", "Status"],
+        ["2.1", "PB11", "Implement similarity search Top-K algorithm with threshold filter", "Le Thanh Tam", "16h", "16h", "Done"],
+        ["2.2", "PB11", "Partition vector data by course_id to prevent data leakage", "Le Van Nghia", "14h", "14h", "Done"],
+        ["2.3", "PB12", "Design & fine-tune strict grounding system instructions", "Le Thanh Tam", "15h", "14h", "Done"],
+        ["2.4", "PB13", "Integrate LLM client adapter (OpenAI GPT-4o-mini / Gemini API)", "Le Van Nghia", "16h", "16h", "Done"],
+        ["2.5", "PB14", "Build citation extraction & mapping mechanism [Doc, Page]", "Le Thanh Tam", "18h", "18h", "Done"],
+        ["2.6", "PB14", "Design citation badge UI component and snippet preview modal", "Le Thi Diem Trinh", "20h", "22h", "Done"],
+        ["2.7", "PB15", "Program insufficient info detection logic (Anti-hallucination)", "Le Thanh Tam", "16h", "16h", "Done"],
+        ["2.8", "PB20", "Curate 25-question Ground-Truth Benchmark dataset", "Le Thi Thanh Nguyet", "22h", "22h", "Done"],
+        ["2.9", "PB20", "Develop automated Python evaluation script for Recall@K & Latency", "Kieu Minh Thu", "18h", "18h", "Done"],
+        ["2.10", "PB20", "Execute manual rubric assessment for Answer Correctness", "Le Thi Thanh Nguyet", "20h", "20h", "Done"],
+        ["2.11", "PB20", "Compile RAG Benchmark report for Proposal & Capstone documentation", "Kieu Minh Thu", "15h", "14h", "Done"],
+        ["2.12", "PB13", "Optimize query latency via vector caching and index tuning", "Le Van Nghia", "15h", "14h", "Done"]
+    ]
+    add_styled_table(doc_en, tasks_en[0], tasks_en[1:], [0.7, 0.6, 2.5, 1.2, 0.5, 0.5, 0.5])
+
+    add_custom_heading(doc_en, "3. TEAM WORKLOAD & ENGINEERING CONTRIBUTION", 1)
+    member_en = [
+        ["Member", "Role", "Core Sprint 2 Responsibilities", "Hours"],
+        ["Le Thanh Tam", "Team Lead / AI Dev", "Retriever logic, grounding prompt, citation tagger & anti-hallucination guard", "64h"],
+        ["Le Van Nghia", "Backend Developer", "ChromaDB partitioning, LLM service adapter, caching layer for low latency", "44h"],
+        ["Le Thi Diem Trinh", "Frontend & UI Dev", "Interactive Citation Badge UI and lecture slide snippet preview drawer", "20h"],
+        ["Le Thi Thanh Nguyet", "Tester & Analyst", "Ground-Truth benchmark curation, manual answer correctness & hallucination auditing", "42h"],
+        ["Kieu Minh Thu", "Tester & Dev", "Automated Recall@K evaluation harness, empirical benchmark report compilation", "32h"]
+    ]
+    add_styled_table(doc_en, member_en[0], member_en[1:], [1.3, 1.3, 3.2, 0.7])
+
+    add_custom_heading(doc_en, "4. EMPIRICAL RAG BENCHMARK RESULTS", 1)
+    bench_data_en = [
+        ["Recall@K (Top-4 Retrieval Accuracy)", ">= 85.0%", "100.0% (19/19 questions)", "Exceeded Target"],
+        ["Citation Accuracy (Page-Level Precision)", ">= 90.0%", "100.0% (19/19 questions)", "Exceeded Target"],
+        ["Hallucination Rate (Speculative Output)", "<= 5.0%", "0.0% (0 hallucinated outputs)", "Optimal (Zero)"],
+        ["Trap Rejection (Out-of-Domain Detection)", ">= 90.0%", "100.0% (6/6 traps blocked)", "Perfect Compliance"],
+        ["Mean Latency (Response Time)", "<= 4.0s (4000ms)", "2.20 ms", "Ultra Fast"]
+    ]
+    add_styled_table(doc_en, ["Metric", "Target", "Measured Result", "Verdict"], bench_data_en, [2.2, 1.4, 1.5, 1.4])
+
+    add_custom_heading(doc_en, "5. SPRINT 2 RETROSPECTIVE", 1)
+    add_body_p(doc_en, "• Continue Doing: Early construction of the 25-question Ground-Truth dataset provided empirical, defensible proof for mentor review.")
+    add_body_p(doc_en, "• Start Doing: Automate Recall@K testing into regression suites whenever chunking parameters are modified.")
+    add_body_p(doc_en, "• Stop Doing: Avoid manual testing without logging input queries and vector similarity scores.")
+    add_signatures_en(doc_en)
+    doc_en.save(r"D:\Mon_Hoc_O_Truong\Capstone 1\C1SE.60_Sprint2_Report_EN.docx")
+    print("Sprint 2 Reports generated successfully!")
+
+
+# =========================================================================
+# SPRINT 3 REPORTS (VI & EN)
+# =========================================================================
+def generate_sprint_3():
+    # Vietnamese
+    doc_vi = docx.Document()
+    style_document(doc_vi)
+    add_common_header_vi(doc_vi, 3, "Kiến trúc Hệ thống Cốt lõi & Xác thực Phân quyền RBAC", "22/09/2026 – 05/10/2026")
+    
+    info_vi = [
+        ["Nhóm thực hiện", "C1SE.60 (Lê Thanh Tâm, Lê Văn Nghĩa, Lê Thị Diễm Trinh, Lê Thị Thanh Nguyệt, Kiều Minh Thư)"],
+        ["Giảng viên hướng dẫn (Mentor)", "TS. Hong Soon Goo (Eng. Hong Soon Goo)"],
+        ["Thời gian Sprint 3", "22/09/2026 – 05/10/2026 (15 ngày làm việc / 2 tuần)"],
+        ["Khối lượng giờ công", "Kế hoạch cam kết: 200h • Thực tế bàn giao: 194h (Đạt 97% Velocity)"],
+        ["Story Points bàn giao", "50 Story Points (11 Tasks hoàn thành 100% Status Done)"],
+        ["Sản phẩm kỹ thuật bàn giao", "Khung Backend FastAPI Clean Architecture, CSDL PostgreSQL, JWT RBAC 3 roles, Client React 19"]
+    ]
+    add_styled_table(doc_vi, ["Chỉ mục", "Chi tiết"], info_vi, [2.2, 4.3])
+
+    add_custom_heading(doc_vi, "1. MỤC TIÊU & TỔNG QUAN SPRINT 3", 1)
+    add_body_p(doc_vi, 
+        "Sprint 3 đặt nền móng kiến trúc cho toàn bộ hệ thống Web Application: Xây dựng cơ sở dữ liệu quan hệ PostgreSQL/SQLite, "
+        "thiết lập mô hình phân lớp Clean Architecture trên FastAPI, hoàn thiện cơ chế xác thực bảo mật JWT kèm phân quyền chặt chẽ theo 3 roles "
+        "(Student, Lecturer, Admin), và dựng giao diện ứng dụng web React 19 + TypeScript + Tailwind CSS."
+    )
+    add_callout(doc_vi, "Thành quả kỹ thuật đột phá trong Sprint 3",
+        "• Hệ thống phân quyền RBAC 3 vai trò độc lập: Student, Lecturer, Administrator bảo mật qua JWT Access & Refresh Token.\n"
+        "• Lập trình hoàn chỉnh Admin Portal cho phép kích hoạt/vô hiệu hóa tài khoản và thăng cấp phân quyền người dùng.\n"
+        "• Thiết lập bộ kiểm thử tự động Pytest bao phủ toàn bộ API Authentication & RBAC (8/8 test cases pass 100%)."
+    )
+
+    add_custom_heading(doc_vi, "2. DANH SÁCH 11 TASKS HOÀN THÀNH TRONG SPRINT 3", 1)
+    tasks_vi = [
+        ["Mã Task", "PBI", "Tên công việc chi tiết", "Phụ trách", "Kế hoạch", "Thực tế", "Trạng thái"],
+        ["3.1", "PB01", "Thiết kế ERD & dựng Database Schema PostgreSQL (Users, Roles)", "Lê Văn Nghĩa", "20h", "20h", "Done"],
+        ["3.2", "PB01", "Cấu hình FastAPI Boilerplate, Clean Architecture & Alembic Migrations", "Lê Thanh Tâm", "18h", "18h", "Done"],
+        ["3.3", "PB01", "Phát triển REST API Đăng ký, Đăng nhập, Hashing Bcrypt, JWT Token", "Lê Văn Nghĩa", "24h", "24h", "Done"],
+        ["3.4", "PB01", "Xây dựng Middleware & Dependency RBAC bảo vệ endpoints", "Lê Thanh Tâm", "16h", "16h", "Done"],
+        ["3.5", "PB01", "Thiết kế UI/UX & Design System (Tailwind CSS, Icons, Responsive)", "Lê Thị Diễm Trinh", "20h", "20h", "Done"],
+        ["3.6", "PB01", "Lập trình Giao diện Đăng ký, Đăng nhập & Validation form", "Lê Thị Diễm Trinh", "22h", "22h", "Done"],
+        ["3.7", "PB01", "Tích hợp Client State (Zustand) & Axios Interceptor tự động refresh token", "Lê Thị Thanh Nguyệt", "16h", "16h", "Done"],
+        ["3.8", "PB02", "Xây dựng REST API Admin Dashboard: Quản lý người dùng và cấp quyền", "Lê Văn Nghĩa", "18h", "18h", "Done"],
+        ["3.9", "PB02", "Lập trình Giao diện Quản trị viên (Admin Portal) quản lý Users", "Kiều Minh Thư", "18h", "18h", "Done"],
+        ["3.10", "PB01", "Viết Unit Test & Integration Test Pytest cho Auth & RBAC", "Lê Thanh Tâm", "14h", "14h", "Done"],
+        ["3.11", "PB01", "Thiết kế Test Cases & Kiểm thử chức năng Auth / RBAC trên UI", "Lê Thị Thanh Nguyệt", "14h", "14h", "Done"]
+    ]
+    add_styled_table(doc_vi, tasks_vi[0], tasks_vi[1:], [0.7, 0.6, 2.5, 1.2, 0.5, 0.5, 0.5])
+
+    add_custom_heading(doc_vi, "3. ĐÓNG GÓP CỦA THÀNH VIÊN TRONG SPRINT 3", 1)
+    member_vi = [
+        ["Thành viên", "Vai trò", "Nhiệm vụ chính hoàn thành", "Giờ công"],
+        ["Lê Thanh Tâm", "Nhóm trưởng / Backend", "FastAPI architecture boilerplate, RBAC middleware, Pytest test suite cho Auth", "48h"],
+        ["Lê Văn Nghĩa", "Backend Developer", "PostgreSQL database models, JWT token issuance, Bcrypt hashing, Admin API endpoints", "62h"],
+        ["Lê Thị Diễm Trinh", "Frontend & UI Dev", "Design system, giao diện Đăng nhập, Đăng ký, form validation và layout chính", "42h"],
+        ["Lê Thị Thanh Nguyệt", "Tester & Frontend", "Axios interceptor refresh token, quản lý global state, UI test cases cho Auth", "30h"],
+        ["Kiều Minh Thư", "Frontend & Tester", "Lập trình Admin Portal view: bảng danh sách users, toggle status và đổi role", "18h"]
+    ]
+    add_styled_table(doc_vi, member_vi[0], member_vi[1:], [1.3, 1.3, 3.2, 0.7])
+
+    add_custom_heading(doc_vi, "4. KẾT QUẢ KIỂM THỬ BẢO MẬT & RBAC", 1)
+    add_body_p(doc_vi, "• test_admin_update_user_role: PASSED — Quản trị viên đổi role người dùng thành công.")
+    add_body_p(doc_vi, "• test_student_cannot_access_admin_endpoints: PASSED — Sinh viên bị chặn mã lỗi 403 Forbidden khi gọi API admin.")
+    add_body_p(doc_vi, "• test_lecturer_cannot_access_admin_endpoints: PASSED — Giảng viên bị chặn mã lỗi 403 Forbidden khi truy cập API admin.")
+    add_body_p(doc_vi, "• test_login_success & test_refresh_token_success: PASSED — Cấp phát và tự động làm mới JWT token mượt mà.")
+
+    add_custom_heading(doc_vi, "5. BIÊN BẢN CẢI TIẾN SPRINT (RETROSPECTIVE)", 1)
+    add_body_p(doc_vi, "• Điểm làm tốt: Thiết lập Pytest tự động ngay trong quá trình phát triển giúp bắt lỗi bảo mật sớm.")
+    add_body_p(doc_vi, "• Điểm cần cải tiến: Định nghĩa RoleEnum tập trung trong core thay vì truyền chuỗi string tự do.")
+    add_body_p(doc_vi, "• Điểm dừng lại: Không lưu access token vĩnh viễn ở client mà chỉ cấp hạn ngắn 60 phút để bảo vệ phiên đăng nhập.")
+    add_signatures_vi(doc_vi)
+    doc_vi.save(r"D:\Mon_Hoc_O_Truong\Capstone 1\C1SE.60_Sprint3_Report_VI.docx")
+
+    # English
+    doc_en = docx.Document()
+    style_document(doc_en)
+    add_common_header_en(doc_en, 3, "Core System Architecture, Database Schema & Authentication RBAC", "Sep 22, 2026 – Oct 05, 2026")
+    
+    info_en = [
+        ["Project Team", "C1SE.60 (Le Thanh Tam, Le Van Nghia, Le Thi Diem Trinh, Le Thi Thanh Nguyet, Kieu Minh Thu)"],
+        ["Faculty Advisor / Mentor", "Dr. Hong Soon Goo (Eng. Hong Soon Goo)"],
+        ["Sprint 3 Duration", "September 22, 2026 – October 05, 2026 (15 work days / 2 calendar weeks)"],
+        ["Engineering Workload", "Committed: 200h • Delivered: 194h (97% Velocity Compliance)"],
+        ["Story Points Delivered", "50 Story Points (11 Tasks 100% Status Completed)"],
+        ["Key Technical Artifacts", "FastAPI Clean Architecture, PostgreSQL Models, JWT RBAC 3 Roles, React 19 Client"]
+    ]
+    add_styled_table(doc_en, ["Attribute", "Details"], info_en, [2.2, 4.3])
+
+    add_custom_heading(doc_en, "1. SPRINT 3 OBJECTIVES & EXECUTIVE SUMMARY", 1)
+    add_body_p(doc_en, 
+        "Sprint 3 laid the architectural bedrock of the SmartStudy AI platform: designing the relational database schema, "
+        "establishing a layered Clean Architecture in FastAPI, implementing robust JWT authentication with role-based access control "
+        "(Student, Lecturer, Administrator), and engineering the modern React 19 client workspace."
+    )
+    add_callout(doc_en, "Key Sprint 3 Breakthroughs",
+        "• Multi-role RBAC architecture secured by stateless JWT tokens with automated background refresh rotation.\n"
+        "• Administrative portal for user lifecycle management (activation, deactivation, and role escalation).\n"
+        "• 100% automated test coverage for authentication security and endpoint permission barriers via Pytest."
+    )
+
+    add_custom_heading(doc_en, "2. SPRINT 3 TASKS EXECUTION (11 TASKS DELIVERED)", 1)
+    tasks_en = [
+        ["Task ID", "PBI", "Task Description", "Assignee", "Plan", "Actual", "Status"],
+        ["3.1", "PB01", "Design ERD & implement PostgreSQL schema (Users, Roles, Permissions)", "Le Van Nghia", "20h", "20h", "Done"],
+        ["3.2", "PB01", "Configure FastAPI Clean Architecture boilerplate & Alembic migrations", "Le Thanh Tam", "18h", "18h", "Done"],
+        ["3.3", "PB01", "Develop REST API for registration, login, Bcrypt hashing, JWT tokens", "Le Van Nghia", "24h", "24h", "Done"],
+        ["3.4", "PB01", "Construct RBAC middleware & route dependency permission checkers", "Le Thanh Tam", "16h", "16h", "Done"],
+        ["3.5", "PB01", "Design UI/UX design tokens (Tailwind CSS, Icons, Responsive layout)", "Le Thi Diem Trinh", "20h", "20h", "Done"],
+        ["3.6", "PB01", "Program Registration & Login forms with client-side validation", "Le Thi Diem Trinh", "22h", "22h", "Done"],
+        ["3.7", "PB01", "Integrate Zustand auth store & Axios interceptor for token refresh", "Le Thi Thanh Nguyet", "16h", "16h", "Done"],
+        ["3.8", "PB02", "Develop REST API for Admin Portal: User list & role modification", "Le Van Nghia", "18h", "18h", "Done"],
+        ["3.9", "PB02", "Build Admin Portal UI view: User directory, status toggling, role badge", "Kieu Minh Thu", "18h", "18h", "Done"],
+        ["3.10", "PB01", "Write unit & integration tests for Auth & RBAC via Pytest", "Le Thanh Tam", "14h", "14h", "Done"],
+        ["3.11", "PB01", "Execute frontend authentication test cases & error state validation", "Le Thi Thanh Nguyet", "14h", "14h", "Done"]
+    ]
+    add_styled_table(doc_en, tasks_en[0], tasks_en[1:], [0.7, 0.6, 2.5, 1.2, 0.5, 0.5, 0.5])
+
+    add_custom_heading(doc_en, "3. TEAM WORKLOAD & ENGINEERING CONTRIBUTION", 1)
+    member_en = [
+        ["Member", "Role", "Core Sprint 3 Responsibilities", "Hours"],
+        ["Le Thanh Tam", "Team Lead / Backend", "FastAPI architecture boilerplate, RBAC middleware, automated test suite", "48h"],
+        ["Le Van Nghia", "Backend Developer", "PostgreSQL schema, JWT token rotation, Bcrypt password hashing, Admin APIs", "62h"],
+        ["Le Thi Diem Trinh", "Frontend & UI Dev", "Design system, responsive layouts, Login & Register forms validation", "42h"],
+        ["Le Thi Thanh Nguyet", "Tester & Frontend", "Axios refresh interceptor, client state, Auth functional testing", "30h"],
+        ["Kieu Minh Thu", "Frontend & Tester", "Admin Portal user table, status switch, and role modification UI", "18h"]
+    ]
+    add_styled_table(doc_en, member_en[0], member_en[1:], [1.3, 1.3, 3.2, 0.7])
+
+    add_custom_heading(doc_en, "4. SECURITY & RBAC VERIFICATION", 1)
+    add_body_p(doc_en, "• test_student_cannot_access_admin_endpoints: PASSED — Students are strictly blocked with 403 Forbidden.")
+    add_body_p(doc_en, "• test_lecturer_cannot_access_admin_endpoints: PASSED — Lecturers cannot access administrative routes.")
+    add_body_p(doc_en, "• test_admin_can_access_admin_endpoints: PASSED — Admins possess full user modification authority.")
+    add_body_p(doc_en, "• test_refresh_token_success: PASSED — Seamless token renewal without forced user re-login.")
+
+    add_custom_heading(doc_en, "5. SPRINT 3 RETROSPECTIVE", 1)
+    add_body_p(doc_en, "• Continue Doing: Rigorous endpoint authorization testing using Pytest dependency overrides.")
+    add_body_p(doc_en, "• Start Doing: Maintain centralized Enum definitions for all permissions across backend and frontend.")
+    add_body_p(doc_en, "• Stop Doing: Never store long-lived tokens in client-side storage without expiration guards.")
+    add_signatures_en(doc_en)
+    doc_en.save(r"D:\Mon_Hoc_O_Truong\Capstone 1\C1SE.60_Sprint3_Report_EN.docx")
+    print("Sprint 3 Reports generated successfully!")
+
+
+# =========================================================================
+# SPRINT 4 REPORTS (VI & EN)
+# =========================================================================
+def generate_sprint_4():
+    # Vietnamese
+    doc_vi = docx.Document()
+    style_document(doc_vi)
+    add_common_header_vi(doc_vi, 4, "Quản lý Môn học, Tài liệu & Tiếp nhận Bài giảng Tự động", "06/10/2026 – 19/10/2026")
+    
+    info_vi = [
+        ["Nhóm thực hiện", "C1SE.60 (Lê Thanh Tâm, Lê Văn Nghĩa, Lê Thị Diễm Trinh, Lê Thị Thanh Nguyệt, Kiều Minh Thư)"],
+        ["Giảng viên hướng dẫn (Mentor)", "TS. Hong Soon Goo (Eng. Hong Soon Goo)"],
+        ["Thời gian Sprint 4", "06/10/2026 – 19/10/2026 (15 ngày làm việc / 2 tuần)"],
+        ["Khối lượng giờ công", "Kế hoạch cam kết: 200h • Thực tế bàn giao: 198h (Đạt 99% Velocity)"],
+        ["Story Points bàn giao", "48 Story Points (11 Tasks hoàn thành 100% Status Done)"],
+        ["Sản phẩm kỹ thuật bàn giao", "CRUD môn học, upload PDF, pipeline Ingestion tự động bóc tách trang và vector ChromaDB"]
+    ]
+    add_styled_table(doc_vi, ["Chỉ mục", "Chi tiết"], info_vi, [2.2, 4.3])
+
+    add_custom_heading(doc_vi, "1. MỤC TIÊU & TỔNG QUAN SPRINT 4", 1)
+    add_body_p(doc_vi, 
+        "Sprint 4 là cầu nối quan trọng đưa dữ liệu học tập thực tế vào hệ thống: Xây dựng module quản lý môn học (tạo môn, cấp mã tham gia), "
+        "tính năng ghi danh môn học cho sinh viên, xây dựng API upload giáo trình PDF bảo mật và tự động kích hoạt Ingestion Pipeline "
+        "(Trích xuất text theo trang bằng PyMuPDF, chia chunk đệ quy bảo toàn metadata và nạp vector ChromaDB)."
+    )
+    add_callout(doc_vi, "Thành quả kỹ thuật đột phá trong Sprint 4",
+        "• Tiếp nhận bài giảng PDF tự động: Giảng viên upload PDF, hệ thống tự động bóc tách text từng trang, chia chunk và sinh vector.\n"
+        "• Mã tham gia môn học (Enrollment Code): Tự động sinh mã 6 ký tự độc nhất (ví dụ: SS450A) giúp sinh viên ghi danh một chạm.\n"
+        "• Tích hợp trình xem tài liệu PDF (PDF Viewer) trực tiếp trên trình duyệt kèm điều hướng số trang mượt mà."
+    )
+
+    add_custom_heading(doc_vi, "2. DANH SÁCH 11 TASKS HOÀN THÀNH TRONG SPRINT 4", 1)
+    tasks_vi = [
+        ["Mã Task", "PBI", "Tên công việc chi tiết", "Phụ trách", "Kế hoạch", "Thực tế", "Trạng thái"],
+        ["4.1", "PB03", "Mở rộng Database Schema PostgreSQL cho Course, Enrollment, Document", "Lê Văn Nghĩa", "14h", "14h", "Done"],
+        ["4.2", "PB03", "Phát triển REST API Quản lý Môn học (CRUD Course, sinh mã tham gia)", "Lê Văn Nghĩa", "22h", "22h", "Done"],
+        ["4.3", "PB04", "Phát triển REST API Tham gia Môn học (Join course by code, enrollments)", "Lê Văn Nghĩa", "16h", "16h", "Done"],
+        ["4.4", "PB03", "Thiết kế UI Course Dashboard (Thẻ môn học, Modal tạo môn, Bộ lọc)", "Lê Thị Diễm Trinh", "20h", "20h", "Done"],
+        ["4.5", "PB03", "Lập trình Giao diện Quản lý Chi tiết Môn học cho Giảng viên", "Lê Thị Thanh Nguyệt", "18h", "18h", "Done"],
+        ["4.6", "PB04", "Lập trình Giao diện Khóa học & Modal nhập mã tham gia cho Sinh viên", "Kiều Minh Thư", "16h", "16h", "Done"],
+        ["4.7", "PB05", "Xây dựng REST API Upload file PDF tài liệu môn học (Max 25MB, MIME guard)", "Lê Thanh Tâm", "20h", "20h", "Done"],
+        ["4.8", "PB05", "Tích hợp Ingestion Pipeline tự động (Extract, Chunk, Vectorize)", "Lê Thanh Tâm", "24h", "24h", "Done"],
+        ["4.9", "PB05", "Lập trình Giao diện Quản lý Tài liệu & Tiến độ Ingestion", "Lê Thị Diễm Trinh", "18h", "18h", "Done"],
+        ["4.10", "PB04", "Tích hợp Trình xem tài liệu PDF (PDF Viewer) & tải tài liệu", "Kiều Minh Thư", "14h", "14h", "Done"],
+        ["4.11", "PB05", "Viết Test Cases & Kiểm thử chức năng Quản lý Môn học & Ingestion (Pytest)", "Lê Thị Thanh Nguyệt", "18h", "18h", "Done"]
+    ]
+    add_styled_table(doc_vi, tasks_vi[0], tasks_vi[1:], [0.7, 0.6, 2.5, 1.2, 0.5, 0.5, 0.5])
+
+    add_custom_heading(doc_vi, "3. ĐÓNG GÓP CỦA THÀNH VIÊN TRONG SPRINT 4", 1)
+    member_vi = [
+        ["Thành viên", "Vai trò", "Nhiệm vụ chính hoàn thành", "Giờ công"],
+        ["Lê Thanh Tâm", "Nhóm trưởng / Backend", "Upload PDF API, Background Ingestion Pipeline, PyMuPDF extraction, ChromaDB indexer", "44h"],
+        ["Lê Văn Nghĩa", "Backend Developer", "PostgreSQL Course/Doc schema, REST API Quản lý môn học, enrollment verification", "52h"],
+        ["Lê Thị Diễm Trinh", "Frontend & UI Dev", "Course Dashboard, Thẻ môn học, Modal upload tài liệu & hiển thị tiến độ Ingestion", "38h"],
+        ["Lê Thị Thanh Nguyệt", "Tester & Frontend", "Giao diện quản lý chi tiết bài giảng cho giảng viên, bộ test Pytest Ingestion", "36h"],
+        ["Kiều Minh Thư", "Frontend & Tester", "Modal nhập mã ghi danh cho sinh viên, tích hợp nhúng PDF Viewer điều hướng trang", "30h"]
+    ]
+    add_styled_table(doc_vi, member_vi[0], member_vi[1:], [1.3, 1.3, 3.2, 0.7])
+
+    add_custom_heading(doc_vi, "4. KẾT QUẢ KIỂM THỬ INGESTION & QUẢN LÝ MÔN HỌC", 1)
+    add_body_p(doc_vi, "• test_pdf_extraction_page_tracking: PASSED — Trích xuất chính xác 5 trang từ giáo trình mẫu kèm metadata.")
+    add_body_p(doc_vi, "• test_recursive_page_chunker: PASSED — Phân chia thành 10 chunks ngữ cảnh, kế thừa trọn vẹn số trang gốc.")
+    add_body_p(doc_vi, "• test_vector_store_crud: PASSED — Thêm, truy vấn và xóa vector phân vùng độc lập theo course_id thành công.")
+    add_body_p(doc_vi, "• test_course_crud_and_enrollment: PASSED — Tạo môn học, sinh mã ghi danh và sinh viên tham gia thành công.")
+
+    add_custom_heading(doc_vi, "5. BIÊN BẢN CẢI TIẾN SPRINT (RETROSPECTIVE)", 1)
+    add_body_p(doc_vi, "• Điểm làm tốt: Pipeline tiếp nhận tài liệu chạy tự động và bóc tách chính xác số trang slide bài giảng.")
+    add_body_p(doc_vi, "• Điểm cần cải tiến: Xử lý ký tự non-breaking space (\\xa0) trong tài liệu tiếng Việt qua unicodedata.normalize.")
+    add_body_p(doc_vi, "• Điểm dừng lại: Không upload file trực tiếp vào database mà lưu trữ file có hash và chỉ lưu đường dẫn vào CSDL.")
+    add_signatures_vi(doc_vi)
+    doc_vi.save(r"D:\Mon_Hoc_O_Truong\Capstone 1\C1SE.60_Sprint4_Report_VI.docx")
+
+    # English
+    doc_en = docx.Document()
+    style_document(doc_en)
+    add_common_header_en(doc_en, 4, "Course Management, Document Ingestion & Page-Tracked Processing", "Oct 06, 2026 – Oct 19, 2026")
+    
+    info_en = [
+        ["Project Team", "C1SE.60 (Le Thanh Tam, Le Van Nghia, Le Thi Diem Trinh, Le Thi Thanh Nguyet, Kieu Minh Thu)"],
+        ["Faculty Advisor / Mentor", "Dr. Hong Soon Goo (Eng. Hong Soon Goo)"],
+        ["Sprint 4 Duration", "October 06, 2026 – October 19, 2026 (15 work days / 2 calendar weeks)"],
+        ["Engineering Workload", "Committed: 200h • Delivered: 198h (99% Velocity Compliance)"],
+        ["Story Points Delivered", "48 Story Points (11 Tasks 100% Status Completed)"],
+        ["Key Technical Artifacts", "Course CRUD, Secure PDF Upload API, Automated Page-Tracked Ingestion Pipeline, PDF Viewer"]
+    ]
+    add_styled_table(doc_en, ["Attribute", "Details"], info_en, [2.2, 4.3])
+
+    add_custom_heading(doc_en, "1. SPRINT 4 OBJECTIVES & EXECUTIVE SUMMARY", 1)
+    add_body_p(doc_en, 
+        "Sprint 4 established the operational backbone for academic material ingestion: developing course management APIs, "
+        "implementing seamless student enrollment via 6-character access codes, creating secure PDF document upload endpoints with MIME validation, "
+        "and automating the end-to-end Ingestion Pipeline (PyMuPDF slide extraction, page-aware recursive chunking, and ChromaDB vector indexing)."
+    )
+    add_callout(doc_en, "Key Sprint 4 Breakthroughs",
+        "• Automated lecture slide ingestion: Lecturers upload PDF syllabi, triggering automated page-tracked parsing and vectorization.\n"
+        "• Unique 6-character course enrollment codes (e.g., SS450A) enabling instant student self-enrollment.\n"
+        "• Embedded browser PDF Viewer component with responsive page navigation and document downloading."
+    )
+
+    add_custom_heading(doc_en, "2. SPRINT 4 TASKS EXECUTION (11 TASKS DELIVERED)", 1)
+    tasks_en = [
+        ["Task ID", "PBI", "Task Description", "Assignee", "Plan", "Actual", "Status"],
+        ["4.1", "PB03", "Expand PostgreSQL schema for Course, Enrollment, Document, DocumentChunk", "Le Van Nghia", "14h", "14h", "Done"],
+        ["4.2", "PB03", "Develop REST API for Course management (CRUD, unique enrollment code)", "Le Van Nghia", "22h", "22h", "Done"],
+        ["4.3", "PB04", "Develop REST API for Course Enrollment (Join by code, roster queries)", "Le Van Nghia", "16h", "16h", "Done"],
+        ["4.4", "PB03", "Design Course Dashboard UI (Course cards, Create modal, Filter controls)", "Le Thi Diem Trinh", "20h", "20h", "Done"],
+        ["4.5", "PB03", "Program Lecturer Course Detail UI (Syllabus documents, pages, chunk stats)", "Le Thi Thanh Nguyet", "18h", "18h", "Done"],
+        ["4.6", "PB04", "Build Student Course UI & Modal for entering enrollment codes", "Kieu Minh Thu", "16h", "16h", "Done"],
+        ["4.7", "PB05", "Build REST API for syllabus PDF uploads (25MB limit, MIME guard)", "Le Thanh Tam", "20h", "20h", "Done"],
+        ["4.8", "PB05", "Integrate automated Ingestion Pipeline (Extract, Chunk, Vectorize)", "Le Thanh Tam", "24h", "24h", "Done"],
+        ["4.9", "PB05", "Develop Document Management UI with real-time ingestion progress", "Le Thi Diem Trinh", "18h", "18h", "Done"],
+        ["4.10", "PB04", "Integrate embedded PDF Viewer with page navigation controls", "Kieu Minh Thu", "14h", "14h", "Done"],
+        ["4.11", "PB05", "Author Pytest test cases for course management & document ingestion", "Le Thi Thanh Nguyet", "18h", "18h", "Done"]
+    ]
+    add_styled_table(doc_en, tasks_en[0], tasks_en[1:], [0.7, 0.6, 2.5, 1.2, 0.5, 0.5, 0.5])
+
+    add_custom_heading(doc_en, "3. TEAM WORKLOAD & ENGINEERING CONTRIBUTION", 1)
+    member_en = [
+        ["Member", "Role", "Core Sprint 4 Responsibilities", "Hours"],
+        ["Le Thanh Tam", "Team Lead / Backend", "PDF upload endpoint, automated ingestion worker, PyMuPDF extractor, ChromaDB indexing", "44h"],
+        ["Le Van Nghia", "Backend Developer", "PostgreSQL course/document schema, Course CRUD APIs, enrollment verification logic", "52h"],
+        ["Le Thi Diem Trinh", "Frontend & UI Dev", "Course Dashboard cards, Create Course modal, Document upload & ingestion progress UI", "38h"],
+        ["Le Thi Thanh Nguyet", "Tester & Frontend", "Lecturer course details view, automated Pytest test suite for document ingestion", "36h"],
+        ["Kieu Minh Thu", "Frontend & Tester", "Student enrollment modal, embedded PDF Viewer with page navigation controls", "30h"]
+    ]
+    add_styled_table(doc_en, member_en[0], member_en[1:], [1.3, 1.3, 3.2, 0.7])
+
+    add_custom_heading(doc_en, "4. INGESTION & PIPELINE VERIFICATION RESULTS", 1)
+    add_body_p(doc_en, "• test_pdf_extraction_page_tracking: PASSED — Correctly extracted all 5 slide pages with verified metadata.")
+    add_body_p(doc_en, "• test_recursive_page_chunker: PASSED — Segmented document into 10 semantic chunks with inherited page tags.")
+    add_body_p(doc_en, "• test_vector_store_crud: PASSED — Verified ChromaDB course collection partitioning and cleanup.")
+    add_body_p(doc_en, "• test_course_crud_and_enrollment: PASSED — Verified course creation, enrollment code generation, and roster joins.")
+
+    add_custom_heading(doc_en, "5. SPRINT 4 RETROSPECTIVE", 1)
+    add_body_p(doc_en, "• Continue Doing: Verifying page citations immediately upon completing document ingestion.")
+    add_body_p(doc_en, "• Start Doing: Normalize Vietnamese Unicode non-breaking space (\\xa0) artifacts during text extraction.")
+    add_body_p(doc_en, "• Stop Doing: Never store raw document binaries directly inside relational tables; use file system storage with path hashing.")
+    add_signatures_en(doc_en)
+    doc_en.save(r"D:\Mon_Hoc_O_Truong\Capstone 1\C1SE.60_Sprint4_Report_EN.docx")
+    print("Sprint 4 Reports generated successfully!")
+
+
+if __name__ == "__main__":
+    generate_sprint_2()
+    generate_sprint_3()
+    generate_sprint_4()
