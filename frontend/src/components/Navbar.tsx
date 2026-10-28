@@ -1,6 +1,6 @@
 import React from 'react';
 import { useAuth } from '../context/AuthContext';
-import { BookOpen, LogOut, ShieldCheck, UserCheck } from 'lucide-react';
+import { LogOut, ShieldCheck, UserCheck } from 'lucide-react';
 
 interface NavbarProps {
   currentTab: 'dashboard' | 'admin';
@@ -14,13 +14,12 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, setCurrentTab }) => 
     <header className="navbar-container">
       <div className="navbar-content">
         <div className="navbar-brand">
-          <div className="brand-icon">
-            <BookOpen size={24} color="#ffffff" />
-          </div>
-          <div className="brand-titles">
-            <span className="brand-name">SmartStudy AI</span>
-            <span className="brand-sub">CMU Capstone 1 (C1SE.60)</span>
-          </div>
+          <span className="hero__logo" style={{ fontSize: '20px', letterSpacing: '0.14em' }}>
+            SMARTSTUDY
+          </span>
+          <span className="portal__chip" style={{ fontSize: '10px', padding: '4px 8px', letterSpacing: '0.14em' }}>
+            [ CMU-SE 450 ]
+          </span>
         </div>
 
         {user && (
@@ -30,7 +29,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, setCurrentTab }) => 
                 className={`nav-tab-btn ${currentTab === 'dashboard' ? 'active' : ''}`}
                 onClick={() => setCurrentTab('dashboard')}
               >
-                Trang học tập
+                WORKSPACE
               </button>
 
               {user.role?.name === 'ADMIN' && (
@@ -38,8 +37,8 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, setCurrentTab }) => 
                   className={`nav-tab-btn ${currentTab === 'admin' ? 'active' : ''}`}
                   onClick={() => setCurrentTab('admin')}
                 >
-                  <ShieldCheck size={16} style={{ display: 'inline', marginRight: 4 }} />
-                  Quản trị hệ thống
+                  <ShieldCheck size={14} style={{ display: 'inline', marginRight: 6 }} />
+                  ADMIN PORTAL
                 </button>
               )}
             </div>
