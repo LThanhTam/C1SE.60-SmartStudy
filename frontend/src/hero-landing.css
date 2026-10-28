@@ -75,8 +75,11 @@ body.menu-open {
 .hero__media {
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: 0;
   background-color: #000000;
+  background-image: url("/assets/hero-poster.png");
+  background-size: cover;
+  background-position: center;
   overflow: hidden;
 }
 
@@ -86,11 +89,16 @@ body.menu-open {
   object-fit: cover;
   object-position: center;
   display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  will-change: transform;
 }
 
 .hero__scrim {
   position: absolute;
   inset: 0;
+  z-index: 1;
   pointer-events: none;
   background:
     linear-gradient(to right, transparent 0%, transparent 45%, rgba(0, 0, 0, 0.45) 72%, rgba(0, 0, 0, 0.72) 100%),
@@ -337,6 +345,8 @@ body.menu-open {
    ROW 2: BODY & PORTAL PANEL
    ═══════════════════════════════════════ */
 .hero__body {
+  position: relative;
+  z-index: 10;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -590,6 +600,7 @@ body.menu-open {
    LEGAL FOOTER (BOTTOM)
    ═══════════════════════════════════════ */
 .hero__footer {
+  position: relative;
   border-top: 1px solid var(--line);
   padding: clamp(18px, 1.7vw, 30px) var(--gutter);
   padding-left: max(var(--gutter), env(safe-area-inset-left));

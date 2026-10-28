@@ -18,6 +18,40 @@ export const HeroLandingPortal: React.FC<HeroLandingPortalProps> = ({ onSwitchTo
   // Mobile Menu State
   const [menuOpen, setMenuOpen] = useState(false);
   const hamburgerRef = useRef<HTMLButtonElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [mouseOffset, setMouseOffset] = useState({ x: 0, y: 0 });
+
+  // Ensure 3D Video Autoplay
+  useEffect(() => {
+    const video = videoRef.current;
+    if (video) {
+      video.defaultMuted = true;
+      video.muted = true;
+      const playPromise = video.play();
+      if (playPromise !== undefined) {
+        playPromise.catch(() => {
+          // Fallback on first user interaction if browser policy blocked silent autoplay
+          const resumeOnInteraction = () => {
+            video.play().catch(() => {});
+            window.removeEventListener('click', resumeOnInteraction);
+            window.removeEventListener('touchstart', resumeOnInteraction);
+            window.removeEventListener('mousemove', resumeOnInteraction);
+          };
+          window.addEventListener('click', resumeOnInteraction, { once: true });
+          window.addEventListener('touchstart', resumeOnInteraction, { once: true });
+          window.addEventListener('mousemove', resumeOnInteraction, { once: true });
+        });
+      }
+    }
+  }, []);
+
+  // Subtle 3D parallax response to mouse cursor
+  const handleMouseMove = (e: React.MouseEvent) => {
+    if (window.innerWidth <= 720) return;
+    const xRatio = (e.clientX / window.innerWidth - 0.5) * 16;
+    const yRatio = (e.clientY / window.innerHeight - 0.5) * 16;
+    setMouseOffset({ x: -xRatio, y: -yRatio });
+  };
   
   // Modals
   const [activeModal, setActiveModal] = useState<
@@ -129,21 +163,28 @@ export const HeroLandingPortal: React.FC<HeroLandingPortalProps> = ({ onSwitchTo
   };
 
   return (
-    <section className="hero">
+    <section className="hero" onMouseMove={handleMouseMove}>
       {/* ═══════════════════════════════════════
           BACKGROUND MEDIA & SCRIM
           ═══════════════════════════════════════ */}
       <div className="hero__media">
         <video
+          ref={videoRef}
           className="hero__video"
-          src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260806_133255_956f653f-5d80-4b06-abd5-0f46c98b60fa.mp4"
-          poster="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260806_132328_5f9029c8-218f-4489-82b6-29ff2849920e.png"
+          poster="/assets/hero-poster.png"
           autoPlay
           muted
           loop
           playsInline
           preload="auto"
-        />
+          style={{
+            transform: `scale(1.04) translate3d(${mouseOffset.x}px, ${mouseOffset.y}px, 0)`,
+            transition: 'transform 0.35s cubic-bezier(0.16, 1, 0.3, 1)'
+          }}
+        >
+          <source src="/assets/hero-bg.mp4" type="video/mp4" />
+          <source src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260806_133255_956f653f-5d80-4b06-abd5-0f46c98b60fa.mp4" type="video/mp4" />
+        </video>
         <div className="hero__scrim" />
       </div>
 
