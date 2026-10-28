@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Navbar } from './components/Navbar';
-import { LoginForm } from './components/LoginForm';
 import { RegisterForm } from './components/RegisterForm';
+import { HeroLandingPortal } from './components/HeroLandingPortal';
 import { DashboardView } from './components/DashboardView';
 import { AdminUsersView } from './components/AdminUsersView';
 
@@ -21,15 +21,14 @@ const MainContent: React.FC = () => {
   }
 
   if (!user) {
-    return (
-      <div className="auth-wrapper">
-        {authMode === 'login' ? (
-          <LoginForm onSwitchToRegister={() => setAuthMode('register')} />
-        ) : (
+    if (authMode === 'register') {
+      return (
+        <div className="auth-wrapper" style={{ background: '#000000', minHeight: '100vh' }}>
           <RegisterForm onSwitchToLogin={() => setAuthMode('login')} />
-        )}
-      </div>
-    );
+        </div>
+      );
+    }
+    return <HeroLandingPortal onSwitchToRegister={() => setAuthMode('register')} />;
   }
 
   return (
