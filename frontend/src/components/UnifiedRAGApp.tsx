@@ -252,7 +252,7 @@ export const UnifiedRAGApp: React.FC = () => {
     chatScrollRef.current?.scrollTo({ top: chatScrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages]);
 
-  // Real-time DTU MSSV validation helper
+  // Real-time DTU MSSV validation helper (Khóa K27 đến K32: đầu từ 27 đến 32)
   const checkMssvValidity = (val: string) => {
     const clean = val.trim();
     if (!clean) return { valid: false, message: '' };
@@ -262,10 +262,10 @@ export const UnifiedRAGApp: React.FC = () => {
     if (clean.length < 10 || clean.length > 11) {
       return { valid: false, message: `Mã số sinh viên trường Đại học Duy Tân phải gồm 10 hoặc 11 chữ số (Hiện tại: ${clean.length} số).` };
     }
-    const validCohorts = ['24', '25', '26', '27', '28', '29'];
+    const validCohorts = ['27', '28', '29', '30', '31', '32'];
     const prefix = clean.substring(0, 2);
     if (!validCohorts.includes(prefix)) {
-      return { valid: false, message: `Mã số sinh viên không thuộc các khóa hợp lệ của Đại học Duy Tân (Bắt đầu bằng K24-K29: ${validCohorts.join(', ')}).` };
+      return { valid: false, message: `Mã số sinh viên không thuộc các khóa K27-K32 của Đại học Duy Tân (Phải có đầu từ 27 đến 32: ${validCohorts.join(', ')}).` };
     }
     return { valid: true, message: `✓ Mã số sinh viên hợp lệ (Sinh viên Đại học Duy Tân - Khóa K${prefix})` };
   };
@@ -981,7 +981,7 @@ export const UnifiedRAGApp: React.FC = () => {
                 Đăng Ký Tài Khoản Sinh Viên
               </h2>
               <p style={{ fontSize: '13px', color: 'var(--text-sub)', margin: 0 }}>
-                Hệ thống chỉ cấp quyền cho sinh viên thuộc Đại học Duy Tân có Mã số sinh viên (MSSV) hợp lệ.
+                Hệ thống chỉ cấp quyền cho sinh viên thuộc Đại học Duy Tân có Mã số sinh viên (MSSV) hợp lệ (Khóa K27 đến K32: đầu từ 27 đến 32).
               </p>
             </div>
 

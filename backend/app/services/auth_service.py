@@ -49,12 +49,12 @@ class AuthService:
     @staticmethod
     def register_student(db: Session, reg_in: StudentRegisterRequest) -> UserResponse:
         clean_mssv = reg_in.mssv.strip()
-        # DTU MSSV validation: 10-11 digits, starts with 24-29
-        valid_cohorts = ("24", "25", "26", "27", "28", "29")
+        # DTU MSSV validation: 10-11 digits, starts with 27-32 (K27 to K32)
+        valid_cohorts = ("27", "28", "29", "30", "31", "32")
         if not (clean_mssv.isdigit() and len(clean_mssv) in (10, 11) and clean_mssv.startswith(valid_cohorts)):
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Mã số sinh viên '{clean_mssv}' không hợp lệ hoặc không thuộc hệ thống Đại học Duy Tân (Phải gồm 10-11 chữ số, ví dụ: 28211101234)."
+                detail=f"Mã số sinh viên '{clean_mssv}' không hợp lệ hoặc không thuộc hệ thống Đại học Duy Tân (Phải gồm 10-11 chữ số, thuộc các khóa K27-K32 có đầu từ 27 đến 32, ví dụ: 28211101234)."
             )
 
         existing_user = db.query(User).filter(User.email == reg_in.email).first()
