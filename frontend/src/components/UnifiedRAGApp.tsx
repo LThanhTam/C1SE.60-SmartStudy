@@ -18,7 +18,15 @@ import {
   LogOut,
   Play,
   Layers,
-  UserCheck
+  UserCheck,
+  Lock,
+  PlusCircle,
+  Users,
+  Search,
+  CheckCircle2,
+  Sliders,
+  Save,
+  Download
 } from 'lucide-react';
 
 // Verification Hub Presets & Benchmark Data
@@ -35,6 +43,24 @@ const COURSES_DATA = [
   { id: 1, code: 'CMU-SE 450', title: 'Đồ án Kỹ thuật phần mềm 1 (Capstone 1)', count: 12, collection: 'course_cmu_se_450' },
   { id: 2, code: 'CMU-SE 403', title: 'Kiến trúc & Thiết kế phần mềm nâng cao', count: 8, collection: 'course_cmu_se_403' },
   { id: 3, code: 'CMU-CS 311', title: 'Trí tuệ nhân tạo & Mô hình ngôn ngữ lớn', count: 15, collection: 'course_cmu_cs_311' }
+];
+
+// Initial Enrolled Students for Lecturer View
+const INITIAL_STUDENTS = [
+  { id: 'st_01', mssv: '28211101234', name: 'Lê Thanh Tâm', email: 'student1@duytan.edu.vn', role: 'Leader / RAG Engineer', date: '05/09/2026', status: 'Đang học' },
+  { id: 'st_02', mssv: '28211102345', name: 'Lê Văn Nghĩa', email: 'nghia.le@duytan.edu.vn', role: 'Backend & Database', date: '05/09/2026', status: 'Đang học' },
+  { id: 'st_03', mssv: '28211103456', name: 'Lê Thị Diễm Trinh', email: 'trinh.le@duytan.edu.vn', role: 'Frontend & UI/UX', date: '05/09/2026', status: 'Đang học' },
+  { id: 'st_04', mssv: '28211104567', name: 'Lê Thị Thanh Nguyệt', email: 'nguyet.le@duytan.edu.vn', role: 'Frontend & API', date: '05/09/2026', status: 'Đang học' },
+  { id: 'st_05', mssv: '28211105678', name: 'Kiều Minh Thư', email: 'thu.kieu@duytan.edu.vn', role: 'AI Prompt & QA Tester', date: '05/09/2026', status: 'Đang học' }
+];
+
+// Initial System Users for Admin View
+const INITIAL_USERS = [
+  { id: 'u1', name: 'Lê Thanh Tâm', email: 'student1@duytan.edu.vn', role: 'STUDENT', active: true, createdAt: '2026-09-01' },
+  { id: 'u2', name: 'TS. Hong Soon Goo', email: 'lecturer1@duytan.edu.vn', role: 'LECTURER', active: true, createdAt: '2026-08-15' },
+  { id: 'u3', name: 'Quản trị viên Hệ thống', email: 'admin@smartstudy.edu.vn', role: 'ADMIN', active: true, createdAt: '2026-08-01' },
+  { id: 'u4', name: 'Lê Văn Nghĩa', email: 'nghia.le@duytan.edu.vn', role: 'STUDENT', active: true, createdAt: '2026-09-02' },
+  { id: 'u5', name: 'Lê Thị Diễm Trinh', email: 'trinh.le@duytan.edu.vn', role: 'STUDENT', active: true, createdAt: '2026-09-02' }
 ];
 
 interface ChatMsg {
@@ -68,27 +94,26 @@ export const UnifiedRAGApp: React.FC = () => {
   const [authError, setAuthError] = useState('');
   const [isAuthenticating, setIsAuthenticating] = useState(false);
 
-  // Demo Fallback User
+  // Active user representation
   const [clientUser, setClientUser] = useState<{ name: string; role: 'STUDENT' | 'LECTURER' | 'ADMIN'; email: string } | null>(null);
 
-  // Effective logged in user
   const activeUser = user ? {
     name: user.full_name,
     role: (user.role?.name || 'STUDENT') as 'STUDENT' | 'LECTURER' | 'ADMIN',
     email: user.email
   } : clientUser;
 
-  // State 3: Workspace State
-  const [activeModule, setActiveModule] = useState<'chat' | 'quiz' | 'ingestion' | 'benchmark'>('chat');
+  // Active module inside Workspace
+  const [activeModule, setActiveModule] = useState<'chat' | 'quiz' | 'docs' | 'ingestion' | 'students' | 'benchmark' | 'admin_users'>('chat');
   const [selectedCourse, setSelectedCourse] = useState(COURSES_DATA[0]);
+
+  // Chat Sessions & Messages
   const [chatSessions, setChatSessions] = useState([
     { id: 's1', title: 'Yêu cầu phi chức năng (NFRs)' },
     { id: 's2', title: 'Kiến trúc hệ thống RAG & Vector' },
     { id: 's3', title: 'Tính toán Burndown trong Scrum' }
   ]);
   const [activeSessionId, setActiveSessionId] = useState('s1');
-
-  // Chat State
   const [chatInput, setChatInput] = useState('');
   const [messages, setMessages] = useState<ChatMsg[]>([
     {
@@ -108,7 +133,7 @@ export const UnifiedRAGApp: React.FC = () => {
   ]);
   const [isGeneratingResponse, setIsGeneratingResponse] = useState(false);
 
-  // PDF Citation Side Drawer State
+  // Citation Side Drawer State
   const [activeCitation, setActiveCitation] = useState<{
     doc: string;
     page: number;
@@ -117,9 +142,28 @@ export const UnifiedRAGApp: React.FC = () => {
     snippet: string;
   } | null>(null);
 
+  // Action Modals State
+  const [showCreateCourseModal, setShowCreateCourseModal] = useState(false);
+  const [newCourseCode, setNewCourseCode] = useState('');
+  const [newCourseTitle, setNewCourseTitle] = useState('');
+  const [showEnrollCourseModal, setShowEnrollCourseModal] = useState(false);
+  const [courseEnrollInput, setCourseEnrollInput] = useState('');
+  const [actionSuccessNotice, setActionSuccessNotice] = useState<string | null>(null);
+
+  // Admin User Management State
+  const [adminUsersList, setAdminUsersList] = useState(INITIAL_USERS);
+  const [userSearchQuery, setUserSearchQuery] = useState('');
+  const [userRoleFilter, setUserRoleFilter] = useState('');
+
+  // Admin RAG Engine Parameters State
+  const [ragThreshold, setRagThreshold] = useState(0.55);
+  const [ragTopK, setRagTopK] = useState(4);
+  const [ragChunkSize, setRagChunkSize] = useState(400);
+
   // Quiz State
   const [quizScore, setQuizScore] = useState<number | null>(null);
   const [quizAnswers, setQuizAnswers] = useState<Record<number, number>>({});
+  const [isAiGeneratingQuiz, setIsAiGeneratingQuiz] = useState(false);
   const [quizQuestions] = useState([
     {
       id: 1,
@@ -187,7 +231,27 @@ export const UnifiedRAGApp: React.FC = () => {
     chatScrollRef.current?.scrollTo({ top: chatScrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages]);
 
-  // Handle Quick Role Switch in Modal
+  // Adjust active module when switching roles
+  const handleQuickSwitchRole = (targetRole: 'STUDENT' | 'LECTURER' | 'ADMIN') => {
+    const roleMap = {
+      STUDENT: { name: 'Lê Thanh Tâm (Sinh viên)', email: 'student1@duytan.edu.vn' },
+      LECTURER: { name: 'TS. Hong Soon Goo (Giảng viên)', email: 'lecturer1@duytan.edu.vn' },
+      ADMIN: { name: 'Quản trị viên Hệ thống', email: 'admin@smartstudy.edu.vn' }
+    };
+    setClientUser({
+      role: targetRole,
+      name: roleMap[targetRole].name,
+      email: roleMap[targetRole].email
+    });
+
+    if (targetRole === 'STUDENT' && (activeModule === 'ingestion' || activeModule === 'students' || activeModule === 'admin_users')) {
+      setActiveModule('chat');
+    } else if (targetRole === 'ADMIN' && activeModule === 'students') {
+      setActiveModule('admin_users');
+    }
+  };
+
+  // Quick Role selection in login modal
   const handleSelectRoleTab = (role: 'student' | 'lecturer' | 'admin') => {
     setAuthRoleTab(role);
     if (role === 'student') {
@@ -202,7 +266,7 @@ export const UnifiedRAGApp: React.FC = () => {
     }
   };
 
-  // Authenticate submission
+  // Auth submission
   const handleAuthSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     setAuthError('');
@@ -212,7 +276,6 @@ export const UnifiedRAGApp: React.FC = () => {
       await login({ email: authEmail.trim(), password: authPassword.trim() });
       setShowAuthModal(false);
     } catch {
-      // Fallback for seamless demo presentation
       const roleMap: Record<string, 'STUDENT' | 'LECTURER' | 'ADMIN'> = {
         student: 'STUDENT',
         lecturer: 'LECTURER',
@@ -255,10 +318,8 @@ export const UnifiedRAGApp: React.FC = () => {
     setMessages((prev) => [...prev, userMsg]);
     setIsGeneratingResponse(true);
 
-    // Determine if question is in-scope or trap
     const lower = query.toLowerCase();
     const isTrap = lower.includes('stock') || lower.includes('apple') || lower.includes('thời tiết') || lower.includes('giá cổ phiếu') || lower.includes('thủ đô');
-
     const assistantMsgId = `asst_${Date.now()}`;
 
     let fullAnswer = '';
@@ -301,7 +362,6 @@ export const UnifiedRAGApp: React.FC = () => {
       ];
     }
 
-    // Initialize streaming message
     setMessages((prev) => [
       ...prev,
       {
@@ -313,7 +373,6 @@ export const UnifiedRAGApp: React.FC = () => {
       }
     ]);
 
-    // Stream token by token (Simulated SSE effect)
     const tokens = fullAnswer.split(' ');
     let currentIdx = 0;
 
@@ -335,7 +394,7 @@ export const UnifiedRAGApp: React.FC = () => {
         );
         setIsGeneratingResponse(false);
       }
-    }, 40);
+    }, 35);
   };
 
   // Run Benchmark Test Simulation
@@ -358,12 +417,13 @@ export const UnifiedRAGApp: React.FC = () => {
         if (idx === steps.length - 1) {
           setIsTestingBenchmark(false);
         }
-      }, (idx + 1) * 600);
+      }, (idx + 1) * 550);
     });
   };
 
-  // Simulate PDF Ingestion Upload
+  // Simulate PDF Ingestion Upload (Lecturer & Admin)
   const handleSimulateUpload = () => {
+    if (activeUser?.role === 'STUDENT') return;
     setUploadProgress(10);
     setUploadStatusText('Đang bóc tách từng trang bằng PyMuPDF...');
     setTimeout(() => {
@@ -384,6 +444,30 @@ export const UnifiedRAGApp: React.FC = () => {
     }, 2200);
   };
 
+  // Lecturer AI Generate Quiz
+  const handleGenerateNewQuiz = () => {
+    setIsAiGeneratingQuiz(true);
+    setTimeout(() => {
+      setIsAiGeneratingQuiz(false);
+      setActionSuccessNotice('Đã sinh đề thi trắc nghiệm mới thành công từ giáo trình bài giảng!');
+      setTimeout(() => setActionSuccessNotice(null), 3500);
+    }, 1500);
+  };
+
+  // Admin Toggle User Status
+  const handleToggleUserStatus = (userId: string) => {
+    setAdminUsersList(prev => prev.map(u => u.id === userId ? { ...u, active: !u.active } : u));
+    setActionSuccessNotice('Đã cập nhật trạng thái kích hoạt tài khoản!');
+    setTimeout(() => setActionSuccessNotice(null), 2500);
+  };
+
+  // Admin Change User Role
+  const handleChangeUserRole = (userId: string, newRole: string) => {
+    setAdminUsersList(prev => prev.map(u => u.id === userId ? { ...u, role: newRole } : u));
+    setActionSuccessNotice(`Đã phân quyền tài khoản thành công sang ${newRole}!`);
+    setTimeout(() => setActionSuccessNotice(null), 2500);
+  };
+
   // Copy code helper
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const handleCopyCode = (codeStr: string, id: string) => {
@@ -391,6 +475,13 @@ export const UnifiedRAGApp: React.FC = () => {
     setCopiedId(id);
     setTimeout(() => setCopiedId(null), 2000);
   };
+
+  // Filtered admin users
+  const filteredUsers = adminUsersList.filter(u => {
+    const matchSearch = u.name.toLowerCase().includes(userSearchQuery.toLowerCase()) || u.email.toLowerCase().includes(userSearchQuery.toLowerCase());
+    const matchRole = userRoleFilter ? u.role === userRoleFilter : true;
+    return matchSearch && matchRole;
+  });
 
   return (
     <div className={`rag-app-container ${activeUser ? 'dashboard-mode' : 'hero-mode'}`}>
@@ -463,7 +554,7 @@ export const UnifiedRAGApp: React.FC = () => {
 
           {/* Center Main Content Grid */}
           <main className="hero-main-content">
-            {/* Left Column: Headline, Copy & CTAs */}
+            {/* Left Column */}
             <div className="hero-left-col">
               <div className="hero-tagline-chip">
                 <Sparkles size={13} />
@@ -511,7 +602,7 @@ export const UnifiedRAGApp: React.FC = () => {
               </div>
             </div>
 
-            {/* Right Column: Dark Glass RAG Verification Firewall Card */}
+            {/* Right Column: RAG Verification Flow Card */}
             <div className="rag-flow-card">
               <div className="rag-card-header">
                 <div className="rag-card-title">
@@ -524,24 +615,15 @@ export const UnifiedRAGApp: React.FC = () => {
               </div>
 
               <div className="rag-card-body-flow">
-                {/* SVG Connectors */}
                 <svg className="flow-connector-svg" preserveAspectRatio="none">
-                  {/* Left Pill 1 -> Center Hub */}
                   <path className="flow-path" d="M 120 40 C 150 40, 150 130, 190 130" />
-                  {/* Left Pill 2 -> Center Hub */}
                   <path className="flow-path" d="M 120 130 L 190 130" />
-                  {/* Left Pill 3 -> Center Hub */}
                   <path className="flow-path" d="M 120 220 C 150 220, 150 130, 190 130" />
-
-                  {/* Center Hub -> Right Pill 1 */}
                   <path className="flow-path-cyan" d="M 254 130 C 290 130, 290 40, 330 40" />
-                  {/* Center Hub -> Right Pill 2 */}
                   <path className="flow-path-cyan" d="M 254 130 L 330 130" />
-                  {/* Center Hub -> Right Pill 3 */}
                   <path className="flow-path-cyan" d="M 254 130 C 290 130, 290 220, 330 220" />
                 </svg>
 
-                {/* Left 3 Grey Input Pills */}
                 <div className="flow-col-inputs">
                   <div className="flow-pill-input">
                     <FileText size={16} color="#38bdf8" />
@@ -560,7 +642,6 @@ export const UnifiedRAGApp: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Central RAG Shield & Citation Hub */}
                 <div className="flow-col-hub">
                   <div className="rag-shield-hub-tile">
                     <div className="hub-pulse-ring" />
@@ -568,7 +649,6 @@ export const UnifiedRAGApp: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Right 3 Cyan Output Pills */}
                 <div className="flow-col-outputs">
                   <div className="flow-pill-output">
                     <CheckCircle size={15} />
@@ -585,7 +665,6 @@ export const UnifiedRAGApp: React.FC = () => {
                 </div>
               </div>
 
-              {/* Stem line down to bottom micro status */}
               <div className="rag-card-stem-line" />
 
               <div className="rag-card-footer-metrics">
@@ -687,7 +766,6 @@ export const UnifiedRAGApp: React.FC = () => {
                 />
               </div>
 
-              {/* Optional Course Enrollment Code Toggle */}
               <div>
                 <button
                   type="button"
@@ -735,7 +813,7 @@ export const UnifiedRAGApp: React.FC = () => {
           {/* A. Left Sidebar */}
           <aside className="workspace-sidebar">
             <div className="sidebar-top-section">
-              {/* Brand Header */}
+              {/* Brand Header & Role Badge */}
               <div className="sidebar-brand-header">
                 <div className="sidebar-logo">
                   <Shield size={18} color="#08CFFE" />
@@ -758,6 +836,56 @@ export const UnifiedRAGApp: React.FC = () => {
                 </span>
               </div>
 
+              {/* Quick 1-Click Role Switcher (For Demo & Capstone Defense) */}
+              <div className="sidebar-role-switcher">
+                <div className="role-switcher-title">
+                  <Sliders size={12} />
+                  <span>Chuyển Nhanh Vai Trò Demo:</span>
+                </div>
+                <div className="role-switcher-grid">
+                  <button
+                    type="button"
+                    className={`role-switch-btn ${activeUser.role === 'STUDENT' ? 'active-student' : ''}`}
+                    onClick={() => handleQuickSwitchRole('STUDENT')}
+                  >
+                    Sinh viên
+                  </button>
+                  <button
+                    type="button"
+                    className={`role-switch-btn ${activeUser.role === 'LECTURER' ? 'active-lecturer' : ''}`}
+                    onClick={() => handleQuickSwitchRole('LECTURER')}
+                  >
+                    Giảng viên
+                  </button>
+                  <button
+                    type="button"
+                    className={`role-switch-btn ${activeUser.role === 'ADMIN' ? 'active-admin' : ''}`}
+                    onClick={() => handleQuickSwitchRole('ADMIN')}
+                  >
+                    Admin
+                  </button>
+                </div>
+              </div>
+
+              {/* Role Permissions Summary Box */}
+              <div className="role-permission-summary">
+                {activeUser.role === 'STUDENT' && (
+                  <div>
+                    <strong>Quyền Sinh Viên:</strong> Tra cứu tài liệu bám sát slide, hỏi đáp RAG, xem căn cứ trích dẫn và làm trắc nghiệm ôn tập.
+                  </div>
+                )}
+                {activeUser.role === 'LECTURER' && (
+                  <div>
+                    <strong>Quyền Giảng Viên:</strong> Upload & xử lý giáo trình PDF, sinh đề thi Quiz AI, tạo môn học và quản lý sinh viên ghi danh.
+                  </div>
+                )}
+                {activeUser.role === 'ADMIN' && (
+                  <div>
+                    <strong>Quyền Quản Trị Viên:</strong> Quản lý danh sách tài khoản toàn trường, phân quyền RBAC, tinh chỉnh tham số RAG Engine.
+                  </div>
+                )}
+              </div>
+
               {/* Course Selector Dropdown (Multi-Tenant Isolation) */}
               <div className="course-selector-box">
                 <label className="course-selector-label">Phân Vùng Môn Học Cách Ly</label>
@@ -777,43 +905,170 @@ export const UnifiedRAGApp: React.FC = () => {
                 </select>
               </div>
 
-              {/* 4 Workspace Modules */}
+              {/* Role-Specific Action Button */}
+              {activeUser.role === 'STUDENT' && (
+                <button
+                  type="button"
+                  className="btn-sidebar-action student-action"
+                  onClick={() => setShowEnrollCourseModal(true)}
+                >
+                  <PlusCircle size={15} />
+                  <span>Tham Gia Môn Học Bằng Mã</span>
+                </button>
+              )}
+              {activeUser.role === 'LECTURER' && (
+                <button
+                  type="button"
+                  className="btn-sidebar-action lecturer-action"
+                  onClick={() => setShowCreateCourseModal(true)}
+                >
+                  <PlusCircle size={15} />
+                  <span>Tạo Môn Học Mới</span>
+                </button>
+              )}
+
+              {/* RBAC Customized Sidebar Navigation Modules */}
               <nav className="sidebar-nav-modules">
-                <button
-                  type="button"
-                  className={`sidebar-tab-btn ${activeModule === 'chat' ? 'active' : ''}`}
-                  onClick={() => setActiveModule('chat')}
-                >
-                  <MessageSquare size={16} />
-                  <span>Trợ lý AI Hỏi đáp (RAG Chat)</span>
-                </button>
+                {/* 1. Student View Navigation */}
+                {activeUser.role === 'STUDENT' && (
+                  <>
+                    <button
+                      type="button"
+                      className={`sidebar-tab-btn ${activeModule === 'chat' ? 'active' : ''}`}
+                      onClick={() => setActiveModule('chat')}
+                    >
+                      <MessageSquare size={16} />
+                      <span>Trợ lý AI Hỏi đáp (RAG Chat)</span>
+                    </button>
 
-                <button
-                  type="button"
-                  className={`sidebar-tab-btn ${activeModule === 'quiz' ? 'active' : ''}`}
-                  onClick={() => setActiveModule('quiz')}
-                >
-                  <HelpCircle size={16} />
-                  <span>Ôn tập Trắc nghiệm Thông minh</span>
-                </button>
+                    <button
+                      type="button"
+                      className={`sidebar-tab-btn ${activeModule === 'quiz' ? 'active' : ''}`}
+                      onClick={() => setActiveModule('quiz')}
+                    >
+                      <HelpCircle size={16} />
+                      <span>Ôn tập Trắc nghiệm Thông minh</span>
+                    </button>
 
-                <button
-                  type="button"
-                  className={`sidebar-tab-btn ${activeModule === 'ingestion' ? 'active' : ''}`}
-                  onClick={() => setActiveModule('ingestion')}
-                >
-                  <Database size={16} />
-                  <span>Quản lý Giáo trình & Ingestion</span>
-                </button>
+                    <button
+                      type="button"
+                      className={`sidebar-tab-btn ${activeModule === 'docs' ? 'active' : ''}`}
+                      onClick={() => setActiveModule('docs')}
+                    >
+                      <FileText size={16} />
+                      <span>Giáo trình Bài giảng (Xem & Tải)</span>
+                    </button>
 
-                <button
-                  type="button"
-                  className={`sidebar-tab-btn ${activeModule === 'benchmark' ? 'active' : ''}`}
-                  onClick={() => setActiveModule('benchmark')}
-                >
-                  <BarChart3 size={16} />
-                  <span>Đánh giá Benchmark & Đo lường</span>
-                </button>
+                    <button
+                      type="button"
+                      className={`sidebar-tab-btn ${activeModule === 'benchmark' ? 'active' : ''}`}
+                      onClick={() => setActiveModule('benchmark')}
+                    >
+                      <BarChart3 size={16} />
+                      <span>Báo cáo Hiệu năng RAG</span>
+                    </button>
+                  </>
+                )}
+
+                {/* 2. Lecturer View Navigation */}
+                {activeUser.role === 'LECTURER' && (
+                  <>
+                    <button
+                      type="button"
+                      className={`sidebar-tab-btn ${activeModule === 'chat' ? 'active' : ''}`}
+                      onClick={() => setActiveModule('chat')}
+                    >
+                      <MessageSquare size={16} />
+                      <span>Trợ lý AI (Kiểm thử bài giảng)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className={`sidebar-tab-btn ${activeModule === 'ingestion' ? 'active' : ''}`}
+                      onClick={() => setActiveModule('ingestion')}
+                    >
+                      <Database size={16} />
+                      <span>Quản lý Giáo trình & Upload PDF</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className={`sidebar-tab-btn ${activeModule === 'quiz' ? 'active' : ''}`}
+                      onClick={() => setActiveModule('quiz')}
+                    >
+                      <HelpCircle size={16} />
+                      <span>Soạn & Sinh Đề thi Quiz AI</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className={`sidebar-tab-btn ${activeModule === 'students' ? 'active' : ''}`}
+                      onClick={() => setActiveModule('students')}
+                    >
+                      <Users size={16} />
+                      <span>Sinh viên Ghi danh ({INITIAL_STUDENTS.length})</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className={`sidebar-tab-btn ${activeModule === 'benchmark' ? 'active' : ''}`}
+                      onClick={() => setActiveModule('benchmark')}
+                    >
+                      <BarChart3 size={16} />
+                      <span>Báo cáo Hiệu năng RAG</span>
+                    </button>
+                  </>
+                )}
+
+                {/* 3. Admin View Navigation */}
+                {activeUser.role === 'ADMIN' && (
+                  <>
+                    <button
+                      type="button"
+                      className={`sidebar-tab-btn ${activeModule === 'admin_users' ? 'active' : ''}`}
+                      onClick={() => setActiveModule('admin_users')}
+                    >
+                      <Shield size={16} />
+                      <span>Quản trị Người dùng & RBAC</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className={`sidebar-tab-btn ${activeModule === 'benchmark' ? 'active' : ''}`}
+                      onClick={() => setActiveModule('benchmark')}
+                    >
+                      <Sliders size={16} />
+                      <span>Cấu hình RAG & Benchmark</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className={`sidebar-tab-btn ${activeModule === 'ingestion' ? 'active' : ''}`}
+                      onClick={() => setActiveModule('ingestion')}
+                    >
+                      <Database size={16} />
+                      <span>Quản lý Giáo trình Toàn trường</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className={`sidebar-tab-btn ${activeModule === 'chat' ? 'active' : ''}`}
+                      onClick={() => setActiveModule('chat')}
+                    >
+                      <MessageSquare size={16} />
+                      <span>Trợ lý AI (Giám sát Hệ thống)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className={`sidebar-tab-btn ${activeModule === 'quiz' ? 'active' : ''}`}
+                      onClick={() => setActiveModule('quiz')}
+                    >
+                      <HelpCircle size={16} />
+                      <span>Ngân hàng Đề thi Trắc nghiệm</span>
+                    </button>
+                  </>
+                )}
               </nav>
 
               {/* Chat Session History List */}
@@ -895,13 +1150,24 @@ export const UnifiedRAGApp: React.FC = () => {
                   Bộ sưu tập: {selectedCourse.collection}
                 </span>
                 <span className="context-mono-pill">
-                  Top-K=4 | Ngưỡng Cosine &ge; 0.55
+                  Top-K={ragTopK} | Ngưỡng Cosine &ge; {ragThreshold}
+                </span>
+                <span className="context-mono-pill" style={{ color: activeUser.role === 'ADMIN' ? '#fb7185' : activeUser.role === 'LECTURER' ? '#38bdf8' : '#34d399' }}>
+                  Vai trò: {activeUser.role}
                 </span>
               </div>
               <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: '#94a3b8' }}>
                 Bám sát Bài giảng • Phòng vệ Ảo giác Kích hoạt
               </div>
             </div>
+
+            {/* Success Action Notification Toast */}
+            {actionSuccessNotice && (
+              <div style={{ background: 'rgba(16,185,129,0.18)', borderBottom: '1px solid #10b981', padding: '10px 24px', color: '#34d399', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <CheckCircle2 size={16} />
+                <span>{actionSuccessNotice}</span>
+              </div>
+            )}
 
             {/* TAB 1: RAG CHAT & CITATION SIDE DRAWER */}
             {activeModule === 'chat' && (
@@ -964,7 +1230,6 @@ export const UnifiedRAGApp: React.FC = () => {
                       >
                         <div>{m.text}</div>
 
-                        {/* Out of scope trap alert */}
                         {m.isTrapAlert && (
                           <div className="trap-guardrail-alert">
                             <AlertTriangle size={18} color="#f59e0b" style={{ flexShrink: 0 }} />
@@ -974,7 +1239,6 @@ export const UnifiedRAGApp: React.FC = () => {
                           </div>
                         )}
 
-                        {/* Traceable Citation Badges */}
                         {m.citations && m.citations.length > 0 && (
                           <div className="citations-footer-box">
                             <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
@@ -1026,7 +1290,7 @@ export const UnifiedRAGApp: React.FC = () => {
                   </form>
                 </div>
 
-                {/* PDF Citation Side Drawer (Right Slide-Over 380px) */}
+                {/* PDF Citation Side Drawer */}
                 {activeCitation && (
                   <div className="citation-side-drawer">
                     <div className="drawer-header">
@@ -1059,7 +1323,6 @@ export const UnifiedRAGApp: React.FC = () => {
                         </div>
                       </div>
 
-                      {/* Cosine Bar */}
                       <div className="cosine-score-bar-container">
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', fontFamily: 'var(--font-mono)' }}>
                           <span style={{ color: 'var(--text-muted)' }}>Điểm tương đồng Cosine:</span>
@@ -1075,7 +1338,6 @@ export const UnifiedRAGApp: React.FC = () => {
                         </div>
                       </div>
 
-                      {/* Verbatim Snippet */}
                       <div className="snippet-quote-box">
                         <span className="snippet-tag">[ NGUYÊN VĂN BÓC TÁCH BỞI PAGETRACKEDEXTRACTOR ]</span>
                         {activeCitation.snippet}
@@ -1097,29 +1359,45 @@ export const UnifiedRAGApp: React.FC = () => {
               </>
             )}
 
-            {/* TAB 2: AI PRACTICE QUIZ GENERATOR */}
+            {/* TAB 2: PRACTICE QUIZ GENERATOR (STUDENT VS LECTURER) */}
             {activeModule === 'quiz' && (
               <div className="quiz-module-container">
                 <div className="quiz-header-banner">
                   <div>
                     <h2 style={{ margin: '0 0 6px 0', fontSize: '20px', color: '#ffffff' }}>
-                      Hệ Thống Sinh Đề Thi Trắc Nghiệm Thông Minh (AI Practice Quiz)
+                      {activeUser.role === 'LECTURER' ? 'Hệ Thống Quản Lý & Sinh Đề Thi Trắc Nghiệm AI' : 'Ôn Tập Trắc Nghiệm Thông Minh (AI Practice Quiz)'}
                     </h2>
                     <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-sub)' }}>
-                      Sinh đề thi trắc nghiệm khách quan từ slide giáo trình bài giảng môn {selectedCourse.code}.
+                      {activeUser.role === 'LECTURER'
+                        ? `Giảng viên có quyền cấu hình và sinh đề thi trắc nghiệm mới từ các slide giáo trình môn ${selectedCourse.code}.`
+                        : `Làm bài thi trắc nghiệm 5 câu có chấm điểm và đối chiếu slide bài giảng môn ${selectedCourse.code}.`}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    className="pill-btn-solid"
-                    onClick={() => {
-                      setQuizAnswers({});
-                      setQuizScore(null);
-                    }}
-                  >
-                    <RotateCcw size={14} />
-                    <span>Làm lại đề</span>
-                  </button>
+                  <div style={{ display: 'flex', gap: '10px' }}>
+                    {activeUser.role !== 'STUDENT' && (
+                      <button
+                        type="button"
+                        className="pill-btn-solid"
+                        onClick={handleGenerateNewQuiz}
+                        disabled={isAiGeneratingQuiz}
+                        style={{ background: 'rgba(8,207,254,0.15)', border: '1px solid var(--accent-cyan)', color: '#08CFFE' }}
+                      >
+                        <Sparkles size={14} />
+                        <span>{isAiGeneratingQuiz ? 'Đang phân tích slide sinh đề...' : 'Sinh Đề Thi Mới Từ Slide'}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="pill-btn-outline"
+                      onClick={() => {
+                        setQuizAnswers({});
+                        setQuizScore(null);
+                      }}
+                    >
+                      <RotateCcw size={14} />
+                      <span>Làm lại đề</span>
+                    </button>
+                  </div>
                 </div>
 
                 {quizQuestions.map((item, idx) => {
@@ -1210,17 +1488,87 @@ export const UnifiedRAGApp: React.FC = () => {
               </div>
             )}
 
-            {/* TAB 3: COURSE DOCUMENTS & INGESTION PIPELINE */}
+            {/* TAB 3A: STUDENT READ-ONLY DOCUMENTS VIEW */}
+            {activeModule === 'docs' && (
+              <div className="ingestion-module-container">
+                <div className="locked-permission-card">
+                  <div className="locked-icon-box">
+                    <Lock size={24} />
+                  </div>
+                  <div className="locked-content">
+                    <h4>Chế Độ Xem Giáo Trình (Quyền Sinh Viên)</h4>
+                    <p>
+                      Sinh viên được quyền tra cứu, đọc và tải về các tài liệu bài giảng đã được Giảng viên phê duyệt.
+                      Quyền tải lên giáo trình PDF mới và nạp vector ChromaDB được bảo vệ và giới hạn riêng cho Giảng viên môn học.
+                    </p>
+                  </div>
+                </div>
+
+                <h3 style={{ fontSize: '16px', color: '#ffffff', marginBottom: '14px' }}>
+                  Giáo trình & Slide bài giảng được phê duyệt ({selectedCourse.code})
+                </h3>
+                <div style={{ background: 'rgba(18,20,26,0.85)', border: '1px solid var(--border-subtle)', borderRadius: '12px', overflow: 'hidden' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                    <thead>
+                      <tr style={{ background: 'rgba(255,255,255,0.04)', textAlign: 'left', borderBottom: '1px solid var(--border-subtle)' }}>
+                        <th style={{ padding: '14px 18px', color: 'var(--text-muted)' }}>TÊN FILE TÀI LIỆU</th>
+                        <th style={{ padding: '14px 18px', color: 'var(--text-muted)' }}>SỐ TRANG</th>
+                        <th style={{ padding: '14px 18px', color: 'var(--text-muted)' }}>SỐ ĐOẠN VECTOR</th>
+                        <th style={{ padding: '14px 18px', color: 'var(--text-muted)' }}>THAO TÁC</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                        <td style={{ padding: '14px 18px', color: '#ffffff' }}>Software_Engineering_Requirements_CMU.pdf</td>
+                        <td style={{ padding: '14px 18px', color: 'var(--text-sub)' }}>5 trang</td>
+                        <td style={{ padding: '14px 18px', color: 'var(--text-sub)' }}>14 chunks</td>
+                        <td style={{ padding: '14px 18px' }}>
+                          <button
+                            type="button"
+                            className="pill-btn-outline"
+                            style={{ padding: '4px 12px', fontSize: '11px' }}
+                            onClick={() => alert('Mở xem tài liệu Software_Engineering_Requirements_CMU.pdf')}
+                          >
+                            <Download size={12} style={{ display: 'inline', marginRight: 4 }} />
+                            Đọc / Tải Về
+                          </button>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td style={{ padding: '14px 18px', color: '#ffffff' }}>C1SE.60_Proposal_v2.0.pdf</td>
+                        <td style={{ padding: '14px 18px', color: 'var(--text-sub)' }}>24 trang</td>
+                        <td style={{ padding: '14px 18px', color: 'var(--text-sub)' }}>68 chunks</td>
+                        <td style={{ padding: '14px 18px' }}>
+                          <button
+                            type="button"
+                            className="pill-btn-outline"
+                            style={{ padding: '4px 12px', fontSize: '11px' }}
+                            onClick={() => alert('Mở xem tài liệu C1SE.60_Proposal_v2.0.pdf')}
+                          >
+                            <Download size={12} style={{ display: 'inline', marginRight: 4 }} />
+                            Đọc / Tải Về
+                          </button>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 3B: LECTURER & ADMIN FULL INGESTION PIPELINE */}
             {activeModule === 'ingestion' && (
               <div className="ingestion-module-container">
-                <h2 style={{ fontSize: '20px', color: '#ffffff', marginBottom: '8px' }}>
-                  Quy Trình Xử Lý & Bóc Tách Giáo Trình 11 Bước (Ingestion Pipeline)
-                </h2>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                  <h2 style={{ fontSize: '20px', color: '#ffffff', margin: 0 }}>
+                    Quy Trình Xử Lý & Bóc Tách Giáo Trình 11 Bước (Ingestion Pipeline)
+                  </h2>
+                  <span className="brand-mono-badge">Quyền: Giảng viên & Admin</span>
+                </div>
                 <p style={{ color: 'var(--text-sub)', fontSize: '13px', marginBottom: '24px' }}>
                   Tự động trích xuất bài giảng theo từng trang, làm sạch font tiếng Việt, cắt đoạn và nạp vector vào ChromaDB.
                 </p>
 
-                {/* 4 Key Stage Cards */}
                 <div className="ingestion-stages-grid">
                   <div className="stage-card">
                     <span className="stage-number">BƯỚC 01</span>
@@ -1244,7 +1592,6 @@ export const UnifiedRAGApp: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Upload Dropzone */}
                 <div className="upload-dropzone-box" onClick={handleSimulateUpload}>
                   <Upload size={36} color="#08CFFE" style={{ margin: '0 auto 12px auto' }} />
                   <h3 style={{ margin: '0 0 6px 0', fontSize: '16px', color: '#ffffff' }}>
@@ -1266,7 +1613,6 @@ export const UnifiedRAGApp: React.FC = () => {
                   )}
                 </div>
 
-                {/* Indexed Documents Table */}
                 <h3 style={{ fontSize: '15px', color: '#ffffff', marginTop: '32px', marginBottom: '14px' }}>
                   Danh sách tài liệu đã lập chỉ mục trong môn học ({selectedCourse.code})
                 </h3>
@@ -1278,6 +1624,7 @@ export const UnifiedRAGApp: React.FC = () => {
                         <th style={{ padding: '12px 16px', color: 'var(--text-muted)' }}>SỐ TRANG</th>
                         <th style={{ padding: '12px 16px', color: 'var(--text-muted)' }}>SỐ CHUNKS</th>
                         <th style={{ padding: '12px 16px', color: 'var(--text-muted)' }}>TRẠNG THÁI</th>
+                        <th style={{ padding: '12px 16px', color: 'var(--text-muted)' }}>HÀNH ĐỘNG</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1285,13 +1632,19 @@ export const UnifiedRAGApp: React.FC = () => {
                         <td style={{ padding: '12px 16px', color: '#ffffff' }}>Software_Engineering_Requirements_CMU.pdf</td>
                         <td style={{ padding: '12px 16px', color: 'var(--text-sub)' }}>5 trang</td>
                         <td style={{ padding: '12px 16px', color: 'var(--text-sub)' }}>14 chunks</td>
-                        <td style={{ padding: '12px 16px', color: '#34d399' }}>✓ Đã lập chỉ mục Vector trong ChromaDB</td>
+                        <td style={{ padding: '12px 16px', color: '#34d399' }}>✓ Đã lập chỉ mục Vector</td>
+                        <td style={{ padding: '12px 16px' }}>
+                          <button type="button" className="code-copy-btn" onClick={() => alert('Đang tái lập chỉ mục Vector')}>Re-index</button>
+                        </td>
                       </tr>
                       <tr>
                         <td style={{ padding: '12px 16px', color: '#ffffff' }}>C1SE.60_Proposal_v2.0.pdf</td>
                         <td style={{ padding: '12px 16px', color: 'var(--text-sub)' }}>24 trang</td>
                         <td style={{ padding: '12px 16px', color: 'var(--text-sub)' }}>68 chunks</td>
-                        <td style={{ padding: '12px 16px', color: '#34d399' }}>✓ Đã lập chỉ mục Vector trong ChromaDB</td>
+                        <td style={{ padding: '12px 16px', color: '#34d399' }}>✓ Đã lập chỉ mục Vector</td>
+                        <td style={{ padding: '12px 16px' }}>
+                          <button type="button" className="code-copy-btn" onClick={() => alert('Đang tái lập chỉ mục Vector')}>Re-index</button>
+                        </td>
                       </tr>
                     </tbody>
                   </table>
@@ -1299,7 +1652,144 @@ export const UnifiedRAGApp: React.FC = () => {
               </div>
             )}
 
-            {/* TAB 4: RAG BENCHMARK & TELEMETRY */}
+            {/* TAB: LECTURER VIEW ENROLLED STUDENTS */}
+            {activeModule === 'students' && (
+              <div className="ingestion-module-container">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                  <h2 style={{ fontSize: '20px', color: '#ffffff', margin: 0 }}>
+                    Danh Sách Sinh Viên Ghi Danh ({selectedCourse.code})
+                  </h2>
+                  <span className="brand-mono-badge">Mã ghi danh: SS450A</span>
+                </div>
+                <p style={{ color: 'var(--text-sub)', fontSize: '13px', marginBottom: '24px' }}>
+                  Danh sách sinh viên đã tham gia lớp học qua mã ghi danh hoặc được phân quyền bởi Giảng viên.
+                </p>
+
+                <div style={{ background: 'rgba(18,20,26,0.85)', border: '1px solid var(--border-subtle)', borderRadius: '12px', overflow: 'hidden' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                    <thead>
+                      <tr style={{ background: 'rgba(255,255,255,0.04)', textAlign: 'left', borderBottom: '1px solid var(--border-subtle)' }}>
+                        <th style={{ padding: '14px 18px', color: 'var(--text-muted)' }}>MÃ SINH VIÊN</th>
+                        <th style={{ padding: '14px 18px', color: 'var(--text-muted)' }}>HỌ VÀ TÊN</th>
+                        <th style={{ padding: '14px 18px', color: 'var(--text-muted)' }}>EMAIL TRƯỜNG</th>
+                        <th style={{ padding: '14px 18px', color: 'var(--text-muted)' }}>VAI TRÒ TRONG NHÓM</th>
+                        <th style={{ padding: '14px 18px', color: 'var(--text-muted)' }}>NGÀY THAM GIA</th>
+                        <th style={{ padding: '14px 18px', color: 'var(--text-muted)' }}>TRẠNG THÁI</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {INITIAL_STUDENTS.map((st) => (
+                        <tr key={st.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                          <td style={{ padding: '14px 18px', fontFamily: 'var(--font-mono)', color: 'var(--accent-cyan)' }}>{st.mssv}</td>
+                          <td style={{ padding: '14px 18px', color: '#ffffff', fontWeight: 500 }}>{st.name}</td>
+                          <td style={{ padding: '14px 18px', color: 'var(--text-sub)' }}>{st.email}</td>
+                          <td style={{ padding: '14px 18px', color: 'var(--text-dim)' }}>{st.role}</td>
+                          <td style={{ padding: '14px 18px', color: 'var(--text-muted)' }}>{st.date}</td>
+                          <td style={{ padding: '14px 18px', color: '#34d399' }}>✓ {st.status}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* TAB: ADMIN USERS MANAGEMENT (RBAC) */}
+            {activeModule === 'admin_users' && (
+              <div className="ingestion-module-container">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                  <h2 style={{ fontSize: '20px', color: '#ffffff', margin: 0 }}>
+                    Quản Trị Người Dùng & Phân Quyền RBAC
+                  </h2>
+                  <span className="brand-mono-badge" style={{ background: 'rgba(244,63,94,0.15)', color: '#fb7185', borderColor: 'rgba(244,63,94,0.4)' }}>
+                    Đặc Quyền Quản Trị Viên
+                  </span>
+                </div>
+                <p style={{ color: 'var(--text-sub)', fontSize: '13px', marginBottom: '24px' }}>
+                  Quản lý danh sách tài khoản, chuyển đổi vai trò (Sinh viên, Giảng viên, Quản trị viên) và kích hoạt hoặc khóa tài khoản toàn hệ thống.
+                </p>
+
+                {/* Filters */}
+                <div style={{ display: 'flex', gap: '16px', marginBottom: '20px' }}>
+                  <div style={{ flex: 1, position: 'relative' }}>
+                    <Search size={16} style={{ position: 'absolute', left: 12, top: 12, color: 'var(--text-muted)' }} />
+                    <input
+                      type="text"
+                      placeholder="Tìm theo email hoặc họ tên..."
+                      className="auth-input-field"
+                      style={{ paddingLeft: '38px', width: '100%' }}
+                      value={userSearchQuery}
+                      onChange={(e) => setUserSearchQuery(e.target.value)}
+                    />
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>Lọc vai trò:</span>
+                    <select
+                      className="course-select-input"
+                      style={{ width: 'auto' }}
+                      value={userRoleFilter}
+                      onChange={(e) => setUserRoleFilter(e.target.value)}
+                    >
+                      <option value="">Tất cả vai trò</option>
+                      <option value="STUDENT">Sinh viên</option>
+                      <option value="LECTURER">Giảng viên</option>
+                      <option value="ADMIN">Quản trị viên</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div style={{ background: 'rgba(18,20,26,0.85)', border: '1px solid var(--border-subtle)', borderRadius: '12px', overflow: 'hidden' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                    <thead>
+                      <tr style={{ background: 'rgba(255,255,255,0.04)', textAlign: 'left', borderBottom: '1px solid var(--border-subtle)' }}>
+                        <th style={{ padding: '14px 18px', color: 'var(--text-muted)' }}>HỌ VÀ TÊN</th>
+                        <th style={{ padding: '14px 18px', color: 'var(--text-muted)' }}>EMAIL TRƯỜNG</th>
+                        <th style={{ padding: '14px 18px', color: 'var(--text-muted)' }}>VAI TRÒ (RBAC)</th>
+                        <th style={{ padding: '14px 18px', color: 'var(--text-muted)' }}>TRẠNG THÁI</th>
+                        <th style={{ padding: '14px 18px', color: 'var(--text-muted)' }}>HÀNH ĐỘNG</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredUsers.map((u) => (
+                        <tr key={u.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                          <td style={{ padding: '14px 18px', color: '#ffffff', fontWeight: 500 }}>{u.name}</td>
+                          <td style={{ padding: '14px 18px', color: 'var(--text-sub)' }}>{u.email}</td>
+                          <td style={{ padding: '14px 18px' }}>
+                            <select
+                              className="course-select-input"
+                              style={{ padding: '4px 8px', fontSize: '11px', width: 'auto' }}
+                              value={u.role}
+                              onChange={(e) => handleChangeUserRole(u.id, e.target.value)}
+                            >
+                              <option value="STUDENT">Sinh viên (STUDENT)</option>
+                              <option value="LECTURER">Giảng viên (LECTURER)</option>
+                              <option value="ADMIN">Quản trị viên (ADMIN)</option>
+                            </select>
+                          </td>
+                          <td style={{ padding: '14px 18px' }}>
+                            <span style={{ color: u.active ? '#34d399' : '#f43f5e', fontSize: '12px', fontWeight: 500 }}>
+                              {u.active ? '● Đang kích hoạt' : '● Đã khóa'}
+                            </span>
+                          </td>
+                          <td style={{ padding: '14px 18px' }}>
+                            <button
+                              type="button"
+                              className="code-copy-btn"
+                              style={{ color: u.active ? '#f87171' : '#34d399' }}
+                              onClick={() => handleToggleUserStatus(u.id)}
+                            >
+                              {u.active ? 'Khóa tài khoản' : 'Kích hoạt'}
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* TAB: RAG BENCHMARK & SYSTEM TELEMETRY */}
             {activeModule === 'benchmark' && (
               <div className="benchmark-module-container">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
@@ -1348,6 +1838,86 @@ export const UnifiedRAGApp: React.FC = () => {
                   </div>
                 </div>
 
+                {/* ADMIN ONLY: RAG ENGINE PARAMETERS TUNING */}
+                {activeUser.role === 'ADMIN' && (
+                  <div className="rag-tuning-panel">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div>
+                        <h3 style={{ margin: '0 0 4px 0', fontSize: '15px', color: '#ffffff' }}>
+                          Bảng Điều Khiển Cấu Hình RAG Engine (Admin Hyperparameters)
+                        </h3>
+                        <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-sub)' }}>
+                          Điều chỉnh trực tiếp các ngưỡng lọc Cosine và phân đoạn vector của bộ máy tìm kiếm ngữ nghĩa.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className="pill-btn-solid"
+                        onClick={() => {
+                          setActionSuccessNotice('Đã lưu và cập nhật cấu hình RAG Engine thành công!');
+                          setTimeout(() => setActionSuccessNotice(null), 2500);
+                        }}
+                      >
+                        <Save size={14} />
+                        <span>Lưu Cấu Hình RAG</span>
+                      </button>
+                    </div>
+
+                    <div className="tuning-grid">
+                      <div className="tuning-item">
+                        <div className="tuning-label">
+                          <span>Ngưỡng Cosine Similarity:</span>
+                          <strong>{ragThreshold}</strong>
+                        </div>
+                        <input
+                          type="range"
+                          min="0.50"
+                          max="0.90"
+                          step="0.05"
+                          className="tuning-slider"
+                          value={ragThreshold}
+                          onChange={(e) => setRagThreshold(parseFloat(e.target.value))}
+                        />
+                        <span style={{ fontSize: '10.5px', color: 'var(--text-muted)' }}>Lọc bỏ các đoạn trích có độ tương đồng thấp hơn ngưỡng này.</span>
+                      </div>
+
+                      <div className="tuning-item">
+                        <div className="tuning-label">
+                          <span>Số đoạn trích xuất (Top-K):</span>
+                          <strong>K = {ragTopK}</strong>
+                        </div>
+                        <input
+                          type="range"
+                          min="1"
+                          max="8"
+                          step="1"
+                          className="tuning-slider"
+                          value={ragTopK}
+                          onChange={(e) => setRagTopK(parseInt(e.target.value))}
+                        />
+                        <span style={{ fontSize: '10.5px', color: 'var(--text-muted)' }}>Số lượng chunk ngữ cảnh tối đa nạp vào Prompt.</span>
+                      </div>
+
+                      <div className="tuning-item">
+                        <div className="tuning-label">
+                          <span>Kích thước Chunk Size:</span>
+                          <strong>{ragChunkSize} ký tự</strong>
+                        </div>
+                        <input
+                          type="range"
+                          min="200"
+                          max="1000"
+                          step="50"
+                          className="tuning-slider"
+                          value={ragChunkSize}
+                          onChange={(e) => setRagChunkSize(parseInt(e.target.value))}
+                        />
+                        <span style={{ fontSize: '10.5px', color: 'var(--text-muted)' }}>Độ dài mỗi đoạn khi bóc tách văn bản trang slide.</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {/* Live Console Output Box */}
                 {benchmarkTestLogs.length > 0 && (
                   <div
@@ -1370,6 +1940,93 @@ export const UnifiedRAGApp: React.FC = () => {
               </div>
             )}
           </main>
+        </div>
+      )}
+
+      {/* ══════════════════════════════════════════════════════════
+          ACTION MODALS: TẠO MÔN HỌC & GHI DANH
+          ══════════════════════════════════════════════════════════ */}
+      {showCreateCourseModal && (
+        <div className="auth-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) setShowCreateCourseModal(false); }}>
+          <div className="auth-modal-dialog">
+            <button type="button" className="auth-modal-close" onClick={() => setShowCreateCourseModal(false)}>
+              <X size={18} />
+            </button>
+            <div className="auth-modal-header">
+              <h2>Tạo Môn Học Mới (Quyền Giảng Viên)</h2>
+              <p>Môn học mới sẽ được tự động cấp mã ghi danh và phân vùng CSDL ChromaDB riêng biệt</p>
+            </div>
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              setShowCreateCourseModal(false);
+              setActionSuccessNotice(`Đã tạo thành công môn học ${newCourseCode} với mã ghi danh tự động: SS${Math.floor(100 + Math.random() * 900)}!`);
+              setTimeout(() => setActionSuccessNotice(null), 3500);
+            }} className="auth-form-body">
+              <div className="auth-input-group">
+                <label>Mã Môn Học (Course Code)</label>
+                <input
+                  type="text"
+                  className="auth-input-field"
+                  placeholder="Ví dụ: CMU-SE 450"
+                  value={newCourseCode}
+                  onChange={(e) => setNewCourseCode(e.target.value.toUpperCase())}
+                  required
+                />
+              </div>
+              <div className="auth-input-group">
+                <label>Tên Môn Học</label>
+                <input
+                  type="text"
+                  className="auth-input-field"
+                  placeholder="Ví dụ: Đồ án Kỹ thuật phần mềm 1"
+                  value={newCourseTitle}
+                  onChange={(e) => setNewCourseTitle(e.target.value)}
+                  required
+                />
+              </div>
+              <button type="submit" className="auth-submit-btn">
+                <span>Tạo Môn Học & Kích Hoạt Phân Vùng Vector</span>
+                <span>↗</span>
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {showEnrollCourseModal && (
+        <div className="auth-modal-backdrop" onClick={(e) => { if (e.target === e.currentTarget) setShowEnrollCourseModal(false); }}>
+          <div className="auth-modal-dialog">
+            <button type="button" className="auth-modal-close" onClick={() => setShowEnrollCourseModal(false)}>
+              <X size={18} />
+            </button>
+            <div className="auth-modal-header">
+              <h2>Tham Gia Môn Học Bằng Mã Ghi Danh</h2>
+              <p>Nhập mã ghi danh 6 ký tự được Giảng viên phụ trách cung cấp</p>
+            </div>
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              setShowEnrollCourseModal(false);
+              setActionSuccessNotice(`Ghi danh thành công vào môn học với mã ${courseEnrollInput}!`);
+              setTimeout(() => setActionSuccessNotice(null), 3500);
+            }} className="auth-form-body">
+              <div className="auth-input-group">
+                <label>Mã Ghi Danh (Enrollment Code)</label>
+                <input
+                  type="text"
+                  className="auth-input-field"
+                  placeholder="Ví dụ: SS450A"
+                  value={courseEnrollInput}
+                  onChange={(e) => setCourseEnrollInput(e.target.value.toUpperCase())}
+                  required
+                  maxLength={10}
+                />
+              </div>
+              <button type="submit" className="auth-submit-btn">
+                <span>Xác Nhận Ghi Danh</span>
+                <span>↗</span>
+              </button>
+            </form>
+          </div>
         </div>
       )}
     </div>

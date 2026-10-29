@@ -4,6 +4,7 @@ import './index.css'
 import './hero-landing.css'
 import './workspace-dark.css'
 import './rag-assistant.css'
+import './rbac-styles.css'
 import App from './App.tsx'
 
 createRoot(document.getElementById('root')!).render(
