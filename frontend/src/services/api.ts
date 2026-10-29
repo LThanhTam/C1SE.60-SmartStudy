@@ -64,6 +64,10 @@ export const authApi = {
     const res = await apiClient.post<User>('/auth/register', payload);
     return res.data;
   },
+  registerStudent: async (payload: any): Promise<User> => {
+    const res = await apiClient.post<User>('/auth/register-student', payload);
+    return res.data;
+  },
   getMe: async (): Promise<User> => {
     const res = await apiClient.get<User>('/auth/me');
     return res.data;

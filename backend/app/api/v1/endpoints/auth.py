@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.user import User
 from app.schemas.auth import Token, TokenRefresh, LoginRequest
-from app.schemas.user import UserCreate, UserResponse
+from app.schemas.user import UserCreate, UserResponse, StudentRegisterRequest
 from app.services.auth_service import AuthService
 from app.core.rbac import get_current_active_user
 
@@ -17,6 +17,14 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)):
     Register a new user (Student or Lecturer).
     """
     return AuthService.register_user(db=db, user_in=user_in)
+
+
+@router.post("/register-student", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
+def register_student(reg_in: StudentRegisterRequest, db: Session = Depends(get_db)):
+    """
+    Register a student requiring verified Duy Tan University Student ID (MSSV).
+    """
+    return AuthService.register_student(db=db, reg_in=reg_in)
 
 
 @router.post("/login", response_model=Token)

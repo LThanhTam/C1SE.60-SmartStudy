@@ -6,7 +6,7 @@ import jwt
 from app.models.user import User
 from app.models.role import Role, RoleEnum
 from app.schemas.auth import Token, LoginRequest
-from app.schemas.user import UserCreate, UserResponse
+from app.schemas.user import UserCreate, UserResponse, StudentRegisterRequest
 from app.core.security import (
     verify_password,
     get_password_hash,
@@ -38,6 +38,43 @@ class AuthService:
             email=user_in.email,
             full_name=user_in.full_name,
             hashed_password=get_password_hash(user_in.password),
+            role_id=role.id,
+            is_active=True,
+        )
+        db.add(new_user)
+        db.commit()
+        db.refresh(new_user)
+        return UserResponse.model_validate(new_user)
+
+    @staticmethod
+    def register_student(db: Session, reg_in: StudentRegisterRequest) -> UserResponse:
+        clean_mssv = reg_in.mssv.strip()
+        # DTU MSSV validation: 10-11 digits, starts with 24-29
+        valid_cohorts = ("24", "25", "26", "27", "28", "29")
+        if not (clean_mssv.isdigit() and len(clean_mssv) in (10, 11) and clean_mssv.startswith(valid_cohorts)):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Mã số sinh viên '{clean_mssv}' không hợp lệ hoặc không thuộc hệ thống Đại học Duy Tân (Phải gồm 10-11 chữ số, ví dụ: 28211101234)."
+            )
+
+        existing_user = db.query(User).filter(User.email == reg_in.email).first()
+        if existing_user:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Email '{reg_in.email}' đã được đăng ký tài khoản trong hệ thống."
+            )
+
+        role = db.query(Role).filter(Role.name == "STUDENT").first()
+        if not role:
+            role = Role(name="STUDENT", description="Student role")
+            db.add(role)
+            db.commit()
+            db.refresh(role)
+
+        new_user = User(
+            email=reg_in.email,
+            full_name=reg_in.full_name,
+            hashed_password=get_password_hash(reg_in.password),
             role_id=role.id,
             is_active=True,
         )

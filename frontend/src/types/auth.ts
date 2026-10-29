@@ -35,6 +35,16 @@ export interface RegisterPayload {
   role_name?: RoleName;
 }
 
+export interface StudentRegisterPayload {
+  email: string;
+  full_name: string;
+  mssv: string;
+  phone?: string;
+  student_class?: string;
+  password: string;
+  enrollment_code?: string;
+}
+
 export interface Course {
   id: number;
   course_code: string;

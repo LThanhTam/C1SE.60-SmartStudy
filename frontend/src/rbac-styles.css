@@ -210,3 +210,72 @@
   background: rgba(244, 63, 94, 0.22);
   border-color: #f43f5e;
 }
+
+/* Student Registration Modal Styles */
+.reg-modal-dialog {
+  background: rgba(16, 18, 24, 0.98);
+  border: 1px solid var(--border-medium);
+  border-radius: 20px;
+  max-width: 620px;
+  width: 100%;
+  padding: 32px;
+  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.95),
+              0 0 50px rgba(8, 207, 254, 0.2);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  max-height: 92vh;
+  overflow-y: auto;
+}
+
+.reg-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+@media (max-width: 600px) {
+  .reg-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.mssv-validation-badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1.4;
+}
+
+.mssv-validation-badge.valid {
+  background: rgba(16, 185, 129, 0.15);
+  border: 1px solid #10b981;
+  color: #34d399;
+}
+
+.mssv-validation-badge.invalid {
+  background: rgba(244, 63, 94, 0.15);
+  border: 1px solid rgba(244, 63, 94, 0.5);
+  color: #fb7185;
+}
+
+.academic-badge-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-cyan);
+  background: rgba(8, 207, 254, 0.1);
+  border: 1px solid var(--border-cyan);
+  padding: 4px 10px;
+  border-radius: 4px;
+  margin-bottom: 8px;
+}
