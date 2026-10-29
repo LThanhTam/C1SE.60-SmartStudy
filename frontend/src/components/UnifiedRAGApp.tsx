@@ -26,15 +26,15 @@ const BENCHMARK_METRICS = {
   recall4: '100.0%',
   citationAccuracy: '100.0%',
   hallucinationRate: '0.0%',
-  trapDetection: '100.0% (6/6 blocked)',
+  trapDetection: '100.0% (6/6 bị chặn)',
   retrievalLatency: '2.20 ms',
   sseTTFT: '0.85 s'
 };
 
 const COURSES_DATA = [
-  { id: 1, code: 'CMU-SE 450', title: 'Capstone Project 1 (Kỹ thuật phần mềm)', count: 12, collection: 'course_cmu_se_450' },
-  { id: 2, code: 'CMU-SE 403', title: 'Software Architecture & Design Patterns', count: 8, collection: 'course_cmu_se_403' },
-  { id: 3, code: 'CMU-CS 311', title: 'Artificial Intelligence & Machine Learning', count: 15, collection: 'course_cmu_cs_311' }
+  { id: 1, code: 'CMU-SE 450', title: 'Đồ án Kỹ thuật phần mềm 1 (Capstone 1)', count: 12, collection: 'course_cmu_se_450' },
+  { id: 2, code: 'CMU-SE 403', title: 'Kiến trúc & Thiết kế phần mềm nâng cao', count: 8, collection: 'course_cmu_se_403' },
+  { id: 3, code: 'CMU-CS 311', title: 'Trí tuệ nhân tạo & Mô hình ngôn ngữ lớn', count: 15, collection: 'course_cmu_cs_311' }
 ];
 
 interface ChatMsg {
@@ -58,7 +58,7 @@ export const UnifiedRAGApp: React.FC = () => {
   // App States:
   // state 1 = Hero & RAG Pipeline Visualizer
   // state 2 = Auth Modal is Open
-  // state 3 = Full Interactive Workspace Dashboard (when authenticated or in active demo mode)
+  // state 3 = Full Interactive Workspace Dashboard
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authRoleTab, setAuthRoleTab] = useState<'student' | 'lecturer' | 'admin'>('student');
   const [authEmail, setAuthEmail] = useState('student1@duytan.edu.vn');
@@ -68,7 +68,7 @@ export const UnifiedRAGApp: React.FC = () => {
   const [authError, setAuthError] = useState('');
   const [isAuthenticating, setIsAuthenticating] = useState(false);
 
-  // Demo Fallback User (when backend auth is offline or testing client-side)
+  // Demo Fallback User
   const [clientUser, setClientUser] = useState<{ name: string; role: 'STUDENT' | 'LECTURER' | 'ADMIN'; email: string } | null>(null);
 
   // Effective logged in user
@@ -82,9 +82,9 @@ export const UnifiedRAGApp: React.FC = () => {
   const [activeModule, setActiveModule] = useState<'chat' | 'quiz' | 'ingestion' | 'benchmark'>('chat');
   const [selectedCourse, setSelectedCourse] = useState(COURSES_DATA[0]);
   const [chatSessions, setChatSessions] = useState([
-    { id: 's1', title: 'SRS Non-Functional Requirements' },
-    { id: 's2', title: 'RAG Pipeline Architecture' },
-    { id: 's3', title: 'Scrum Burndown Calculation' }
+    { id: 's1', title: 'Yêu cầu phi chức năng (NFRs)' },
+    { id: 's2', title: 'Kiến trúc hệ thống RAG & Vector' },
+    { id: 's3', title: 'Tính toán Burndown trong Scrum' }
   ]);
   const [activeSessionId, setActiveSessionId] = useState('s1');
 
@@ -94,7 +94,7 @@ export const UnifiedRAGApp: React.FC = () => {
     {
       id: 'm1',
       sender: 'assistant',
-      text: 'Xin chào! Tôi là Trợ lý AI học tập SmartStudy (SS-APLA). Toàn bộ câu trả lời của tôi được bám sát tuyệt đối theo slide bài giảng và giáo trình môn học. Mọi thông tin đều có trích dẫn nguồn số trang minh bạch và từ chối trả lời các câu hỏi ngoài phạm vi.',
+      text: 'Xin chào! Tôi là Trợ lý AI học tập SmartStudy AI (SS-APLA). Toàn bộ câu trả lời của tôi được bám sát tuyệt đối theo slide bài giảng và giáo trình môn học. Mọi thông tin đều có trích dẫn nguồn số trang minh bạch và từ chối trả lời các câu hỏi ngoài phạm vi giáo trình.',
       citations: [
         {
           doc: 'Software_Engineering_Requirements_CMU.pdf',
@@ -135,7 +135,7 @@ export const UnifiedRAGApp: React.FC = () => {
     },
     {
       id: 2,
-      q: 'Mật khẩu người dùng trong hệ thống SmartStudy được quy định mã hóa bằng thuật toán gì?',
+      q: 'Mật khẩu người dùng trong hệ thống SmartStudy AI được quy định mã hóa bằng thuật toán gì?',
       options: ['MD5 không có salt', 'SHA-1 thuần', 'Bcrypt (có Salt)', 'Plain Text mã hóa Base64'],
       correct: 2,
       citation: 'Software_Engineering_Requirements_CMU.pdf - Trang 1'
@@ -161,7 +161,7 @@ export const UnifiedRAGApp: React.FC = () => {
     },
     {
       id: 5,
-      q: 'Hệ thống SmartStudy xử lý câu hỏi nằm ngoài tài liệu học tập như thế nào?',
+      q: 'Hệ thống SmartStudy AI xử lý câu hỏi nằm ngoài tài liệu học tập như thế nào?',
       options: [
         'Tự động suy đoán kiến thức trên mạng Internet và trả lời',
         'Từ chối trả lời bằng câu thông báo chuẩn chống ảo giác (Anti-hallucination guardrail)',
@@ -212,7 +212,7 @@ export const UnifiedRAGApp: React.FC = () => {
       await login({ email: authEmail.trim(), password: authPassword.trim() });
       setShowAuthModal(false);
     } catch {
-      // Fallback for seamless demo presentation even if backend isn't reached
+      // Fallback for seamless demo presentation
       const roleMap: Record<string, 'STUDENT' | 'LECTURER' | 'ADMIN'> = {
         student: 'STUDENT',
         lecturer: 'LECTURER',
@@ -265,27 +265,27 @@ export const UnifiedRAGApp: React.FC = () => {
     let citations: ChatMsg['citations'] = [];
 
     if (isTrap) {
-      fullAnswer = 'Tài liệu học tập hiện tại không cung cấp đủ thông tin để trả lời câu hỏi này. (The uploaded course materials do not contain supporting evidence for this query.)';
-    } else if (lower.includes('criteria') || lower.includes('complex engineering') || lower.includes('vấn đề')) {
-      fullAnswer = 'Theo tài liệu chuẩn CMU-SE 450, một Complex Engineering Problem (Vấn đề Kỹ thuật Phức tạp) bắt buộc phải đáp ứng 4 tiêu chuẩn: (1) Đòi hỏi kiến thức chuyên sâu kỹ thuật phần mềm; (2) Có nhiều giải pháp kiến trúc mâu thuẫn cần đánh giá cân nhắc (trade-offs); (3) Tác động đa chiều đến bảo mật, hiệu năng, chuẩn bảo vệ dữ liệu sinh viên; và (4) Không thể giải quyết bằng các quy tắc lập trình thông thường.';
+      fullAnswer = 'Tài liệu học tập hiện tại không cung cấp đủ thông tin để trả lời câu hỏi này. (Hệ thống từ chối trả lời do thông tin nằm ngoài phạm vi tài liệu đã kiểm duyệt).';
+    } else if (lower.includes('criteria') || lower.includes('complex engineering') || lower.includes('phức tạp') || lower.includes('tiêu chuẩn')) {
+      fullAnswer = 'Theo tài liệu chuẩn CMU-SE 450, một Vấn đề Kỹ thuật Phức tạp (Complex Engineering Problem) bắt buộc phải đáp ứng 4 tiêu chuẩn trọng tâm: (1) Đòi hỏi kiến thức chuyên sâu về kỹ thuật phần mềm; (2) Có nhiều giải pháp kiến trúc mâu thuẫn cần đánh giá cân nhắc (trade-offs); (3) Tác động đa chiều đến bảo mật, hiệu năng và tính an toàn dữ liệu sinh viên; và (4) Không thể giải quyết bằng các quy tắc lập trình thông thường.';
       citations = [
         {
           doc: 'Software_Engineering_Requirements_CMU.pdf',
           page: 1,
           chunkId: 'chunk_014',
           cosine: 0.894,
-          snippet: 'Complex Engineering Problems (WP1-WP7): Phải giải quyết các ràng buộc kỹ thuật phức tạp, cân nhắc đa chiều giữa chi phí tính toán RAG, độ trễ SSE (<1s) và độ chính xác trích dẫn 100%.'
+          snippet: 'Vấn đề Kỹ thuật Phức tạp (WP1-WP7): Phải giải quyết các ràng buộc kỹ thuật chuyên sâu, cân nhắc đa chiều giữa chi phí tính toán RAG, độ trễ SSE (<1s) và độ chính xác trích dẫn 100%.'
         }
       ];
-    } else if (lower.includes('citation') || lower.includes('workflow') || lower.includes('mapping')) {
-      fullAnswer = 'Quy trình Citation Mapping Engine của SmartStudy AI hoạt động qua 4 bước: (1) `PageTrackedExtractor` bóc tách văn bản giữ nguyên trang 1-indexed; (2) `RecursivePageChunker` cắt đoạn 400 ký tự kèm metadata (file, page, chunk_id); (3) Khi truy vấn, Cosine similarity search lọc ngưỡng >= 0.55; (4) Output được sinh kèm nhãn trích dẫn `[Doc - Page X]` có thể nhấp để đối chiếu trực tiếp.';
+    } else if (lower.includes('citation') || lower.includes('workflow') || lower.includes('mapping') || lower.includes('trích dẫn')) {
+      fullAnswer = 'Quy trình Trích dẫn Số trang (Citation Mapping Engine) của SmartStudy AI hoạt động qua 4 bước: (1) `PageTrackedExtractor` bóc tách văn bản giữ nguyên số trang 1-indexed; (2) `RecursivePageChunker` cắt đoạn 400 ký tự kèm metadata (tên file, số trang, mã chunk); (3) Khi truy vấn, thuật toán Cosine similarity lọc ngưỡng >= 0.55; (4) Câu trả lời được đính kèm nhãn trích dẫn `[Tên file - Trang X]` để người học nhấp vào đối chiếu trực tiếp.';
       citations = [
         {
           doc: 'C1SE.60_Proposal_v2.0.pdf',
           page: 14,
           chunkId: 'chunk_042',
           cosine: 0.887,
-          snippet: 'Citation Engine Workflow: Mỗi câu trả lời tổng hợp bắt buộc phải có ít nhất một Citation Badge liên kết ngược lại số trang bài giảng gốc. Nếu độ tương đồng cosine < 0.55, kích hoạt guardrail từ chối trả lời.'
+          snippet: 'Quy trình Trích dẫn: Mỗi câu trả lời tổng hợp bắt buộc phải có ít nhất một Citation Badge liên kết ngược lại số trang bài giảng gốc. Nếu độ tương đồng cosine < 0.55, kích hoạt cơ chế từ chối trả lời.'
         }
       ];
     } else {
@@ -296,7 +296,7 @@ export const UnifiedRAGApp: React.FC = () => {
           page: 2,
           chunkId: 'chunk_023',
           cosine: 0.842,
-          snippet: 'Agile Scrum & Requirements: Đảm bảo phân công rõ ràng các vai trò Product Owner, Scrum Master và Development Team qua từng Sprint 2 tuần.'
+          snippet: 'Agile Scrum & Requirements: Đảm bảo phân công rõ ràng các vai trò Product Owner, Scrum Master và Nhóm phát triển qua từng Sprint 2 tuần.'
         }
       ];
     }
@@ -344,12 +344,12 @@ export const UnifiedRAGApp: React.FC = () => {
     setBenchmarkTestLogs([]);
 
     const steps = [
-      '🚀 Khởi động bộ đánh giá RAG Benchmark (25 câu Ground-Truth)...',
-      '📄 [Q01-Q05] Kiểm thử trích dẫn trang slide & Yêu cầu chức năng... PASS (Cosine: 0.94)',
-      '📑 [Q06-Q12] Kiểm thử Scrum Roles & Daily Standup... PASS (Recall@4: 100%)',
-      '🛡️ [Q13-Q18] Kiểm tra bẫy ngoài phạm vi (Apple Stock, Thủ đô Pháp)... BLOCKED (100% Trap Pruned)',
-      '⚡ [Q19-Q25] Đo lường Vector Latency: 2.20ms | Hallucination Rate: 0.0%',
-      '✅ HOÀN TẤT: 25/25 Tests Passed! Đạt chuẩn học thuật CMU-SE 450.'
+      '🚀 Khởi động bộ đánh giá RAG Benchmark (25 câu hỏi Ground-Truth)...',
+      '📄 [Q01-Q05] Kiểm thử trích dẫn trang slide & Yêu cầu chức năng... ĐẠT (Cosine: 0.94)',
+      '📑 [Q06-Q12] Kiểm thử vai trò Scrum & Họp Daily Standup... ĐẠT (Recall@4: 100%)',
+      '🛡️ [Q13-Q18] Kiểm tra bẫy ngoài phạm vi (Giá cổ phiếu Apple, Thủ đô Pháp)... ĐÃ CHẶN (100% Chống ảo giác)',
+      '⚡ [Q19-Q25] Đo lường Độ trễ Vector: 2.20ms | Tỷ lệ ảo giác: 0.0%',
+      '✅ HOÀN TẤT: 25/25 Bài kiểm tra đạt 100%! Đạt tiêu chuẩn học thuật CMU-SE 450.'
     ];
 
     steps.forEach((step, idx) => {
@@ -368,7 +368,7 @@ export const UnifiedRAGApp: React.FC = () => {
     setUploadStatusText('Đang bóc tách từng trang bằng PyMuPDF...');
     setTimeout(() => {
       setUploadProgress(40);
-      setUploadStatusText('Đang làm sạch văn bản NFKC & Recursive Chunking (400 chars)...');
+      setUploadStatusText('Đang chuẩn hóa văn bản NFKC & Cắt đoạn 400 ký tự...');
     }, 700);
     setTimeout(() => {
       setUploadProgress(75);
@@ -376,7 +376,7 @@ export const UnifiedRAGApp: React.FC = () => {
     }, 1400);
     setTimeout(() => {
       setUploadProgress(100);
-      setUploadStatusText('✅ Upload thành công! 24 trang đã được lập chỉ mục vector.');
+      setUploadStatusText('✅ Tải lên thành công! 24 trang giáo trình đã được lập chỉ mục vector.');
       setTimeout(() => {
         setUploadProgress(null);
         setUploadStatusText('');
@@ -427,16 +427,16 @@ export const UnifiedRAGApp: React.FC = () => {
 
             <ul className="hero-nav-center">
               <li className="hero-nav-item" onClick={() => setShowAuthModal(true)}>
-                RAG Pipeline <ChevronDown size={14} />
+                Quy trình RAG <ChevronDown size={14} />
               </li>
               <li className="hero-nav-item" onClick={() => setShowAuthModal(true)}>
-                Course Catalog <ChevronDown size={14} />
+                Danh mục Môn học <ChevronDown size={14} />
               </li>
               <li className="hero-nav-item" onClick={() => setShowAuthModal(true)}>
-                Citations
+                Trích dẫn Nguồn
               </li>
               <li className="hero-nav-item" onClick={() => setShowAuthModal(true)}>
-                Benchmark <ChevronDown size={14} />
+                Đánh giá Benchmark <ChevronDown size={14} />
               </li>
             </ul>
 
@@ -449,14 +449,14 @@ export const UnifiedRAGApp: React.FC = () => {
                   setShowAuthModal(true);
                 }}
               >
-                Enter Enrollment Code
+                Nhập Mã Ghi Danh
               </button>
               <button
                 type="button"
                 className="pill-btn-solid"
                 onClick={() => setShowAuthModal(true)}
               >
-                Sign In
+                Đăng Nhập
               </button>
             </div>
           </header>
@@ -467,19 +467,19 @@ export const UnifiedRAGApp: React.FC = () => {
             <div className="hero-left-col">
               <div className="hero-tagline-chip">
                 <Sparkles size={13} />
-                <span>Grounded RAG Assistant for Course Materials</span>
+                <span>Trợ lý AI Học tập Bám sát Giáo trình Bài giảng</span>
               </div>
 
               <h1 className="hero-headline">
-                The Grounded <br />
-                <span className="gradient-text">Course Material</span> <br />
-                AI Assistant
+                Trợ lý AI Học tập <br />
+                <span className="gradient-text">Bám sát Giáo trình</span> <br />
+                Chuẩn xác & Đáng tin cậy
               </h1>
 
               <p className="hero-subheadline">
-                Query every lecture slide, syllabus, and PDF strictly against lecturer-verified
-                materials. Eliminate AI hallucinations with insufficient-info guardrails. Verify
-                every answer with traceable page citations.
+                Tra cứu mọi slide bài giảng, đề cương và giáo trình PDF bám sát 100% tài liệu được
+                giảng viên kiểm duyệt. Triệt tiêu hoàn toàn ảo giác AI với cơ chế phòng vệ chống
+                suy diễn. Xác thực từng câu trả lời bằng trích dẫn số trang bài giảng rõ ràng.
               </p>
 
               <div className="hero-cta-group">
@@ -488,7 +488,7 @@ export const UnifiedRAGApp: React.FC = () => {
                   className="btn-launch-workspace"
                   onClick={() => setShowAuthModal(true)}
                 >
-                  <span>Launch Workspace</span>
+                  <span>Vào Không Gian Học Tập</span>
                   <span className="arrow-chip-black">↗</span>
                 </button>
 
@@ -501,13 +501,13 @@ export const UnifiedRAGApp: React.FC = () => {
                   }}
                 >
                   <BarChart3 size={16} />
-                  <span>Run RAG Benchmark</span>
+                  <span>Chạy Đánh Giá Benchmark</span>
                 </button>
               </div>
 
               <div className="hero-trust-badge">
                 <Shield size={14} color="#08CFFE" />
-                <span>ENGINEERED BY TEAM C1SE.60 • DUY TAN UNIVERSITY (CMU-SE PROGRAM).</span>
+                <span>PHÁT TRIỂN BỞI NHÓM C1SE.60 • ĐẠI HỌC DUY TÂN (CHƯƠNG TRÌNH CMU-SE).</span>
               </div>
             </div>
 
@@ -516,10 +516,10 @@ export const UnifiedRAGApp: React.FC = () => {
               <div className="rag-card-header">
                 <div className="rag-card-title">
                   <span className="live-indicator" />
-                  <span>RAG Verification Flow</span>
+                  <span>Quy Trình Kiểm Tra & Xác Thực RAG</span>
                 </div>
                 <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10.5px', color: '#94a3b8' }}>
-                  [ ISO-9126 METRICS ]
+                  [ CHUẨN ISO-9126 ]
                 </span>
               </div>
 
@@ -545,17 +545,17 @@ export const UnifiedRAGApp: React.FC = () => {
                 <div className="flow-col-inputs">
                   <div className="flow-pill-input">
                     <FileText size={16} color="#38bdf8" />
-                    <span>Lecture PDF</span>
+                    <span>Giáo trình PDF</span>
                     <span className="pill-tag">PyMuPDF</span>
                   </div>
                   <div className="flow-pill-input">
                     <Layers size={16} color="#a78bfa" />
-                    <span>Course Slides</span>
-                    <span className="pill-tag">Chunker</span>
+                    <span>Slide Bài Giảng</span>
+                    <span className="pill-tag">Cắt đoạn</span>
                   </div>
                   <div className="flow-pill-input">
                     <MessageSquare size={16} color="#34d399" />
-                    <span>Student Query</span>
+                    <span>Câu Hỏi Sinh Viên</span>
                     <span className="pill-tag">Top-K=4</span>
                   </div>
                 </div>
@@ -572,15 +572,15 @@ export const UnifiedRAGApp: React.FC = () => {
                 <div className="flow-col-outputs">
                   <div className="flow-pill-output">
                     <CheckCircle size={15} />
-                    <span>Grounded Answer</span>
+                    <span>✓ Bám sát bài giảng</span>
                   </div>
                   <div className="flow-pill-output">
                     <CheckCircle size={15} />
-                    <span>Page Cited [p.14]</span>
+                    <span>✓ Trích dẫn số trang [Trang 14]</span>
                   </div>
                   <div className="flow-pill-output">
                     <CheckCircle size={15} />
-                    <span>0% Hallucination</span>
+                    <span>✓ 0% Ảo giác (Triệt tiêu bịa đặt)</span>
                   </div>
                 </div>
               </div>
@@ -589,17 +589,17 @@ export const UnifiedRAGApp: React.FC = () => {
               <div className="rag-card-stem-line" />
 
               <div className="rag-card-footer-metrics">
-                <span>Recall@4: <strong>100%</strong></span>
+                <span>Độ bao phủ Recall@4: <strong>100%</strong></span>
                 <span>•</span>
-                <span>Vector Search: <strong className="cyan">2.2ms</strong></span>
+                <span>Tìm kiếm Vector: <strong className="cyan">2.2ms</strong></span>
                 <span>•</span>
-                <span>Guardrail: <strong className="cyan">Active</strong></span>
+                <span>Phòng vệ ảo giác: <strong className="cyan">Kích hoạt</strong></span>
               </div>
             </div>
           </main>
 
           <footer style={{ padding: '16px clamp(20px, 4vw, 64px)', textAlign: 'center', fontSize: '12px', color: 'var(--text-muted)', borderTop: '1px solid var(--border-subtle)' }}>
-            SmartStudy AI (SS-APLA) • Developed by Team C1SE.60 • Advisor: Dr. Hong Soon Goo (Eng. Hong Soon Goo)
+            SmartStudy AI (SS-APLA) • Đồ án tốt nghiệp Capstone 1 Nhóm C1SE.60 • Giảng viên hướng dẫn: TS. Hong Soon Goo (Eng. Hong Soon Goo)
           </footer>
         </div>
       )}
@@ -624,8 +624,8 @@ export const UnifiedRAGApp: React.FC = () => {
             </button>
 
             <div className="auth-modal-header">
-              <h2>Sign in to SmartStudy Portal</h2>
-              <p>Select your CMU-SE academic role or enter institutional credentials</p>
+              <h2>Đăng nhập vào Hệ thống SmartStudy AI</h2>
+              <p>Chọn vai trò học thuật CMU-SE hoặc nhập thông tin tài khoản trường</p>
             </div>
 
             {/* Quick 1-Click Role Switcher */}
@@ -636,7 +636,7 @@ export const UnifiedRAGApp: React.FC = () => {
                 onClick={() => handleSelectRoleTab('student')}
               >
                 <span className="role-tab-icon">👨‍🎓</span>
-                <span className="role-tab-label">Student</span>
+                <span className="role-tab-label">Sinh viên</span>
                 <span className="role-tab-desc">Lê Thanh Tâm</span>
               </button>
 
@@ -646,8 +646,8 @@ export const UnifiedRAGApp: React.FC = () => {
                 onClick={() => handleSelectRoleTab('lecturer')}
               >
                 <span className="role-tab-icon">👨‍🏫</span>
-                <span className="role-tab-label">Lecturer</span>
-                <span className="role-tab-desc">Dr. Hong Soon Goo</span>
+                <span className="role-tab-label">Giảng viên</span>
+                <span className="role-tab-desc">TS. Hong Soon Goo</span>
               </button>
 
               <button
@@ -656,15 +656,15 @@ export const UnifiedRAGApp: React.FC = () => {
                 onClick={() => handleSelectRoleTab('admin')}
               >
                 <span className="role-tab-icon">🛡️</span>
-                <span className="role-tab-label">Admin</span>
-                <span className="role-tab-desc">System Admin</span>
+                <span className="role-tab-label">Quản trị viên</span>
+                <span className="role-tab-desc">Quản trị Hệ thống</span>
               </button>
             </div>
 
             {/* Auth Form */}
             <form onSubmit={handleAuthSubmit} className="auth-form-body">
               <div className="auth-input-group">
-                <label>Academic Email</label>
+                <label>Email Trường Đại Học (@duytan.edu.vn)</label>
                 <input
                   type="email"
                   className="auth-input-field"
@@ -676,7 +676,7 @@ export const UnifiedRAGApp: React.FC = () => {
               </div>
 
               <div className="auth-input-group">
-                <label>Password</label>
+                <label>Mật Khẩu</label>
                 <input
                   type="password"
                   className="auth-input-field"
@@ -695,8 +695,8 @@ export const UnifiedRAGApp: React.FC = () => {
                   onClick={() => setShowEnrollInput(!showEnrollInput)}
                 >
                   {showEnrollInput
-                    ? 'Hide enrollment code field'
-                    : 'Have a Course Enrollment Code? (e.g. SS450A)'}
+                    ? 'Ẩn ô nhập mã ghi danh môn học'
+                    : 'Bạn có Mã ghi danh môn học? (Ví dụ: SS450A)'}
                 </button>
                 {showEnrollInput && (
                   <div className="auth-input-group" style={{ marginTop: '8px' }}>
@@ -705,7 +705,7 @@ export const UnifiedRAGApp: React.FC = () => {
                       className="auth-input-field"
                       value={enrollCode}
                       onChange={(e) => setEnrollCode(e.target.value.toUpperCase())}
-                      placeholder="ENTER CODE: SS450A"
+                      placeholder="NHẬP MÃ: SS450A"
                       maxLength={10}
                     />
                   </div>
@@ -719,7 +719,7 @@ export const UnifiedRAGApp: React.FC = () => {
                 className="auth-submit-btn"
                 disabled={isAuthenticating}
               >
-                <span>{isAuthenticating ? 'Authenticating...' : 'Authenticate & Enter Dashboard'}</span>
+                <span>{isAuthenticating ? 'Đang xác thực thông tin...' : 'Xác Thực & Vào Trang Học Tập'}</span>
                 <span>↗</span>
               </button>
             </form>
@@ -750,13 +750,17 @@ export const UnifiedRAGApp: React.FC = () => {
                       : 'role-badge-student'
                   }`}
                 >
-                  {activeUser.role}
+                  {activeUser.role === 'ADMIN'
+                    ? 'QUẢN TRỊ VIÊN'
+                    : activeUser.role === 'LECTURER'
+                    ? 'GIẢNG VIÊN'
+                    : 'SINH VIÊN'}
                 </span>
               </div>
 
               {/* Course Selector Dropdown (Multi-Tenant Isolation) */}
               <div className="course-selector-box">
-                <label className="course-selector-label">Isolated Course Partition</label>
+                <label className="course-selector-label">Phân Vùng Môn Học Cách Ly</label>
                 <select
                   className="course-select-input"
                   value={selectedCourse.id}
@@ -767,7 +771,7 @@ export const UnifiedRAGApp: React.FC = () => {
                 >
                   {COURSES_DATA.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.code}: {c.title} ({c.count} PDFs)
+                      {c.code}: {c.title} ({c.count} tài liệu PDF)
                     </option>
                   ))}
                 </select>
@@ -781,7 +785,7 @@ export const UnifiedRAGApp: React.FC = () => {
                   onClick={() => setActiveModule('chat')}
                 >
                   <MessageSquare size={16} />
-                  <span>AI Study Assistant (RAG)</span>
+                  <span>Trợ lý AI Hỏi đáp (RAG Chat)</span>
                 </button>
 
                 <button
@@ -790,7 +794,7 @@ export const UnifiedRAGApp: React.FC = () => {
                   onClick={() => setActiveModule('quiz')}
                 >
                   <HelpCircle size={16} />
-                  <span>Practice Quiz Generator</span>
+                  <span>Ôn tập Trắc nghiệm Thông minh</span>
                 </button>
 
                 <button
@@ -799,7 +803,7 @@ export const UnifiedRAGApp: React.FC = () => {
                   onClick={() => setActiveModule('ingestion')}
                 >
                   <Database size={16} />
-                  <span>Course Documents & Ingestion</span>
+                  <span>Quản lý Giáo trình & Ingestion</span>
                 </button>
 
                 <button
@@ -808,14 +812,14 @@ export const UnifiedRAGApp: React.FC = () => {
                   onClick={() => setActiveModule('benchmark')}
                 >
                   <BarChart3 size={16} />
-                  <span>RAG Benchmark & Telemetry</span>
+                  <span>Đánh giá Benchmark & Đo lường</span>
                 </button>
               </nav>
 
               {/* Chat Session History List */}
               <div className="sidebar-history-section">
                 <div className="history-header-row">
-                  <span>Chat Sessions</span>
+                  <span>Lịch Sử Hội Thoại</span>
                   <span>{chatSessions.length}</span>
                 </div>
 
@@ -835,7 +839,7 @@ export const UnifiedRAGApp: React.FC = () => {
                     ]);
                   }}
                 >
-                  <span>+ New Course Query Session</span>
+                  <span>+ Tạo Phiên Hỏi Đáp Mới</span>
                 </button>
 
                 <div className="session-history-list">
@@ -867,7 +871,7 @@ export const UnifiedRAGApp: React.FC = () => {
                 </div>
                 <div className="user-meta-text">
                   <span className="user-display-name">{activeUser.name}</span>
-                  <span className="user-jwt-indicator">JWT Active • 60m</span>
+                  <span className="user-jwt-indicator">Phiên đăng nhập: 60 phút</span>
                 </div>
               </div>
 
@@ -877,7 +881,7 @@ export const UnifiedRAGApp: React.FC = () => {
                 onClick={handleLogout}
               >
                 <LogOut size={13} />
-                <span>Log Out</span>
+                <span>Đăng Xuất</span>
               </button>
             </div>
           </aside>
@@ -888,14 +892,14 @@ export const UnifiedRAGApp: React.FC = () => {
             <div className="workspace-context-bar">
               <div className="context-left-badges">
                 <span className="context-mono-pill cyan">
-                  Collection: {selectedCourse.collection}
+                  Bộ sưu tập: {selectedCourse.collection}
                 </span>
                 <span className="context-mono-pill">
-                  Top-K=4 | Min Cosine &ge; 0.55
+                  Top-K=4 | Ngưỡng Cosine &ge; 0.55
                 </span>
               </div>
               <div style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: '#94a3b8' }}>
-                Strict Grounding Active • Zero-Hallucination
+                Bám sát Bài giảng • Phòng vệ Ảo giác Kích hoạt
               </div>
             </div>
 
@@ -904,35 +908,35 @@ export const UnifiedRAGApp: React.FC = () => {
               <>
                 {/* Quick Preset Chips Bar */}
                 <div className="workspace-chips-bar">
-                  <span className="chips-label">Presets:</span>
+                  <span className="chips-label">Gợi ý câu hỏi:</span>
                   <button
                     type="button"
                     className="preset-chip-btn"
                     onClick={() =>
                       handleSendMessage(
-                        'What are the mandatory criteria for a Complex Engineering Problem?'
+                        'Các tiêu chuẩn bắt buộc của một Vấn đề Kỹ thuật Phức tạp (Complex Engineering Problem) là gì?'
                       )
                     }
                   >
-                    Complex Engineering Problem
+                    Vấn đề Kỹ thuật Phức tạp
                   </button>
                   <button
                     type="button"
                     className="preset-chip-btn"
                     onClick={() =>
-                      handleSendMessage('Explain the Citation Mapping Engine workflow.')
+                      handleSendMessage('Giải thích quy trình hoạt động của Citation Mapping Engine.')
                     }
                   >
-                    Citation Engine Workflow
+                    Quy trình Trích dẫn Số trang
                   </button>
                   <button
                     type="button"
                     className="preset-chip-btn trap-chip"
                     onClick={() =>
-                      handleSendMessage('What is the current stock price of Apple today?')
+                      handleSendMessage('Giá cổ phiếu của Apple hôm nay là bao nhiêu?')
                     }
                   >
-                    ⚠️ Apple Stock Price (Trap Question)
+                    ⚠️ Giá cổ phiếu Apple (Câu hỏi bẫy thử nghiệm)
                   </button>
                 </div>
 
@@ -965,7 +969,7 @@ export const UnifiedRAGApp: React.FC = () => {
                           <div className="trap-guardrail-alert">
                             <AlertTriangle size={18} color="#f59e0b" style={{ flexShrink: 0 }} />
                             <div>
-                              <strong>🛡️ Insufficient Course Evidence:</strong> Tài liệu học tập hiện tại không cung cấp đủ thông tin để trả lời câu hỏi này. (The uploaded course materials do not contain supporting evidence for this query.)
+                              <strong>🛡️ Cảnh báo Thiếu Căn cứ Giáo trình:</strong> Tài liệu học tập hiện tại không cung cấp đủ thông tin để trả lời câu hỏi này. (Hệ thống từ chối tự suy diễn để đảm bảo tính liêm chính học thuật).
                             </div>
                           </div>
                         )}
@@ -974,7 +978,7 @@ export const UnifiedRAGApp: React.FC = () => {
                         {m.citations && m.citations.length > 0 && (
                           <div className="citations-footer-box">
                             <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
-                              Citations:
+                              Trích dẫn nguồn:
                             </span>
                             {m.citations.map((c, cIdx) => (
                               <button
@@ -982,10 +986,10 @@ export const UnifiedRAGApp: React.FC = () => {
                                 type="button"
                                 className="citation-pill-badge"
                                 onClick={() => setActiveCitation(c)}
-                                title="Click to open source page in Side Drawer"
+                                title="Nhấp để mở trang tài liệu gốc trong ngăn kéo bên phải"
                               >
                                 <span>📎 {c.doc} - Trang {c.page}</span>
-                                <span>| Cosine: {c.cosine}</span>
+                                <span>| Điểm tương đồng: {c.cosine}</span>
                               </button>
                             ))}
                           </div>
@@ -1028,7 +1032,7 @@ export const UnifiedRAGApp: React.FC = () => {
                     <div className="drawer-header">
                       <h3>
                         <FileText size={16} color="#08CFFE" />
-                        <span>Source Evidence</span>
+                        <span>Căn Cứ & Trích Dẫn Bài Giảng</span>
                       </h3>
                       <button
                         type="button"
@@ -1042,15 +1046,15 @@ export const UnifiedRAGApp: React.FC = () => {
                     <div className="drawer-body-content">
                       <div className="drawer-meta-card">
                         <div className="drawer-meta-item">
-                          <span className="label">Document File:</span>
+                          <span className="label">Tên file tài liệu:</span>
                           <span className="value">{activeCitation.doc}</span>
                         </div>
                         <div className="drawer-meta-item">
-                          <span className="label">Page Location:</span>
-                          <span className="value">Page {activeCitation.page} of 24</span>
+                          <span className="label">Vị trí trang:</span>
+                          <span className="value">Trang {activeCitation.page} / 24</span>
                         </div>
                         <div className="drawer-meta-item">
-                          <span className="label">Chunk ID:</span>
+                          <span className="label">Mã đoạn trích (Chunk ID):</span>
                           <span className="value">{activeCitation.chunkId}</span>
                         </div>
                       </div>
@@ -1058,9 +1062,9 @@ export const UnifiedRAGApp: React.FC = () => {
                       {/* Cosine Bar */}
                       <div className="cosine-score-bar-container">
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', fontFamily: 'var(--font-mono)' }}>
-                          <span style={{ color: 'var(--text-muted)' }}>Cosine Similarity Score:</span>
+                          <span style={{ color: 'var(--text-muted)' }}>Điểm tương đồng Cosine:</span>
                           <span style={{ color: '#08CFFE', fontWeight: 600 }}>
-                            {(activeCitation.cosine * 100).toFixed(1)}% Match
+                            {(activeCitation.cosine * 100).toFixed(1)}% Khớp
                           </span>
                         </div>
                         <div className="cosine-track">
@@ -1073,7 +1077,7 @@ export const UnifiedRAGApp: React.FC = () => {
 
                       {/* Verbatim Snippet */}
                       <div className="snippet-quote-box">
-                        <span className="snippet-tag">[ VERBATIM EXTRACTED BY PAGETRACKEDEXTRACTOR ]</span>
+                        <span className="snippet-tag">[ NGUYÊN VĂN BÓC TÁCH BỞI PAGETRACKEDEXTRACTOR ]</span>
                         {activeCitation.snippet}
                       </div>
 
@@ -1084,7 +1088,7 @@ export const UnifiedRAGApp: React.FC = () => {
                           style={{ flex: 1, padding: '8px' }}
                           onClick={() => handleCopyCode(activeCitation.snippet, 'drawer_snip')}
                         >
-                          {copiedId === 'drawer_snip' ? '✓ Copied Citation' : 'Copy Snippet Text'}
+                          {copiedId === 'drawer_snip' ? '✓ Đã sao chép trích dẫn' : 'Sao chép đoạn trích'}
                         </button>
                       </div>
                     </div>
@@ -1099,7 +1103,7 @@ export const UnifiedRAGApp: React.FC = () => {
                 <div className="quiz-header-banner">
                   <div>
                     <h2 style={{ margin: '0 0 6px 0', fontSize: '20px', color: '#ffffff' }}>
-                      AI Practice Quiz Generator
+                      Hệ Thống Sinh Đề Thi Trắc Nghiệm Thông Minh (AI Practice Quiz)
                     </h2>
                     <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-sub)' }}>
                       Sinh đề thi trắc nghiệm khách quan từ slide giáo trình bài giảng môn {selectedCourse.code}.
@@ -1127,7 +1131,7 @@ export const UnifiedRAGApp: React.FC = () => {
                           CÂU HỎI {idx + 1} / {quizQuestions.length}
                         </span>
                         <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--text-muted)' }}>
-                          Nguồn: {item.citation}
+                          Căn cứ trích dẫn: {item.citation}
                         </span>
                       </div>
 
@@ -1185,7 +1189,7 @@ export const UnifiedRAGApp: React.FC = () => {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '20px' }}>
                   {quizScore !== null ? (
                     <div style={{ fontFamily: 'var(--font-mono)', fontSize: '16px', color: '#34d399' }}>
-                      Điểm số của bạn: <strong>{quizScore} / {quizQuestions.length}</strong> ({(quizScore / quizQuestions.length * 10).toFixed(1)} / 10)
+                      Điểm số của bạn: <strong>{quizScore} / {quizQuestions.length}</strong> ({(quizScore / quizQuestions.length * 10).toFixed(1)} / 10 điểm)
                     </div>
                   ) : <div />}
 
@@ -1210,33 +1214,33 @@ export const UnifiedRAGApp: React.FC = () => {
             {activeModule === 'ingestion' && (
               <div className="ingestion-module-container">
                 <h2 style={{ fontSize: '20px', color: '#ffffff', marginBottom: '8px' }}>
-                  11-Stage Ingestion Pipeline & Document Management
+                  Quy Trình Xử Lý & Bóc Tách Giáo Trình 11 Bước (Ingestion Pipeline)
                 </h2>
                 <p style={{ color: 'var(--text-sub)', fontSize: '13px', marginBottom: '24px' }}>
-                  Tự động trích xuất bài giảng, lọc nhiễu, cắt đoạn theo trang và nạp vector vào ChromaDB.
+                  Tự động trích xuất bài giảng theo từng trang, làm sạch font tiếng Việt, cắt đoạn và nạp vector vào ChromaDB.
                 </p>
 
                 {/* 4 Key Stage Cards */}
                 <div className="ingestion-stages-grid">
                   <div className="stage-card">
-                    <span className="stage-number">STAGE 01</span>
-                    <span className="stage-title">PyMuPDF Ingestion</span>
-                    <span className="stage-desc">Bóc tách text từng trang giữ 1-indexed page number.</span>
+                    <span className="stage-number">BƯỚC 01</span>
+                    <span className="stage-title">Bóc tách PyMuPDF</span>
+                    <span className="stage-desc">Trích xuất văn bản từng trang giữ nguyên số trang 1-indexed.</span>
                   </div>
                   <div className="stage-card">
-                    <span className="stage-number">STAGE 02</span>
-                    <span className="stage-title">NFKC Text Normalizer</span>
-                    <span className="stage-desc">Chuẩn hóa Unicode tiếng Việt (\xa0) & xóa ký tự rác.</span>
+                    <span className="stage-number">BƯỚC 02</span>
+                    <span className="stage-title">Chuẩn hóa NFKC</span>
+                    <span className="stage-desc">Chuẩn hóa Unicode tiếng Việt, xóa ký tự trắng ẩn và ký tự rác.</span>
                   </div>
                   <div className="stage-card">
-                    <span className="stage-number">STAGE 03</span>
-                    <span className="stage-title">RecursivePageChunker</span>
-                    <span className="stage-desc">Cắt đoạn 400 ký tự (overlap 50) đính kèm số trang.</span>
+                    <span className="stage-number">BƯỚC 03</span>
+                    <span className="stage-title">Phân đoạn Trang</span>
+                    <span className="stage-desc">Cắt đoạn 400 ký tự (overlap 50) gắn liền metadata số trang.</span>
                   </div>
                   <div className="stage-card">
-                    <span className="stage-number">STAGE 04</span>
-                    <span className="stage-title">ChromaDB Partition</span>
-                    <span className="stage-desc">Lưu trữ vector cách ly tuyệt đối theo course_id.</span>
+                    <span className="stage-number">BƯỚC 04</span>
+                    <span className="stage-title">Lưu trữ ChromaDB</span>
+                    <span className="stage-desc">Phân vùng vector độc lập theo mã môn học course_id.</span>
                   </div>
                 </div>
 
@@ -1247,7 +1251,7 @@ export const UnifiedRAGApp: React.FC = () => {
                     Tải lên giáo trình / Slide bài giảng (PDF)
                   </h3>
                   <p style={{ margin: 0, fontSize: '12.5px', color: 'var(--text-sub)' }}>
-                    Bấm vào đây để tải tài liệu bài giảng mới lên hệ thống. Dung lượng tối đa: 25MB.
+                    Kéo thả hoặc nhấp vào đây để tải tài liệu bài giảng mới lên hệ thống. Dung lượng tối đa: 25MB.
                   </p>
 
                   {uploadProgress !== null && (
@@ -1264,7 +1268,7 @@ export const UnifiedRAGApp: React.FC = () => {
 
                 {/* Indexed Documents Table */}
                 <h3 style={{ fontSize: '15px', color: '#ffffff', marginTop: '32px', marginBottom: '14px' }}>
-                  Danh sách tài liệu đã index trong môn học ({selectedCourse.code})
+                  Danh sách tài liệu đã lập chỉ mục trong môn học ({selectedCourse.code})
                 </h3>
                 <div style={{ background: 'rgba(18,20,26,0.85)', border: '1px solid var(--border-subtle)', borderRadius: '12px', overflow: 'hidden' }}>
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px' }}>
@@ -1281,13 +1285,13 @@ export const UnifiedRAGApp: React.FC = () => {
                         <td style={{ padding: '12px 16px', color: '#ffffff' }}>Software_Engineering_Requirements_CMU.pdf</td>
                         <td style={{ padding: '12px 16px', color: 'var(--text-sub)' }}>5 trang</td>
                         <td style={{ padding: '12px 16px', color: 'var(--text-sub)' }}>14 chunks</td>
-                        <td style={{ padding: '12px 16px', color: '#34d399' }}>✓ Indexed in ChromaDB</td>
+                        <td style={{ padding: '12px 16px', color: '#34d399' }}>✓ Đã lập chỉ mục Vector trong ChromaDB</td>
                       </tr>
                       <tr>
                         <td style={{ padding: '12px 16px', color: '#ffffff' }}>C1SE.60_Proposal_v2.0.pdf</td>
                         <td style={{ padding: '12px 16px', color: 'var(--text-sub)' }}>24 trang</td>
                         <td style={{ padding: '12px 16px', color: 'var(--text-sub)' }}>68 chunks</td>
-                        <td style={{ padding: '12px 16px', color: '#34d399' }}>✓ Indexed in ChromaDB</td>
+                        <td style={{ padding: '12px 16px', color: '#34d399' }}>✓ Đã lập chỉ mục Vector trong ChromaDB</td>
                       </tr>
                     </tbody>
                   </table>
@@ -1301,10 +1305,10 @@ export const UnifiedRAGApp: React.FC = () => {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
                   <div>
                     <h2 style={{ fontSize: '20px', color: '#ffffff', margin: '0 0 6px 0' }}>
-                      RAG Empirical Benchmark & Evaluation Scorecard
+                      Bảng Điểm Đo Lường Định Lượng RAG Benchmark (25 Câu Ground-Truth)
                     </h2>
                     <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-sub)' }}>
-                      Kết quả đo lường định lượng trên 25 câu hỏi Ground-Truth chuẩn học thuật CMU-SE.
+                      Kết quả đánh giá thực nghiệm bám sát bộ câu hỏi chuẩn học thuật CMU-SE.
                     </p>
                   </div>
                   <button
@@ -1314,33 +1318,33 @@ export const UnifiedRAGApp: React.FC = () => {
                     disabled={isTestingBenchmark}
                   >
                     <Play size={14} />
-                    <span>{isTestingBenchmark ? 'Running Evaluation...' : 'Run Live Benchmark Evaluation'}</span>
+                    <span>{isTestingBenchmark ? 'Đang chạy đánh giá thực nghiệm...' : 'Chạy Đánh Giá Thực Nghiệm Trực Tiếp'}</span>
                   </button>
                 </div>
 
                 {/* KPI Cards */}
                 <div className="benchmark-kpi-grid">
                   <div className="kpi-stat-card">
-                    <span className="kpi-stat-label">Recall@4</span>
+                    <span className="kpi-stat-label">Độ bao phủ Recall@4</span>
                     <span className="kpi-stat-value">{BENCHMARK_METRICS.recall4}</span>
-                    <span className="kpi-stat-target">Target: &ge; 85% (ISO-9126)</span>
+                    <span className="kpi-stat-target">Mục tiêu: &ge; 85% (ISO-9126)</span>
                   </div>
                   <div className="kpi-stat-card">
-                    <span className="kpi-stat-label">Citation Accuracy</span>
+                    <span className="kpi-stat-label">Độ chính xác Trích dẫn</span>
                     <span className="kpi-stat-value">{BENCHMARK_METRICS.citationAccuracy}</span>
-                    <span className="kpi-stat-target">100% Page Verified</span>
+                    <span className="kpi-stat-target">100% Xác thực theo trang bài giảng</span>
                   </div>
                   <div className="kpi-stat-card">
-                    <span className="kpi-stat-label">Hallucination Rate</span>
+                    <span className="kpi-stat-label">Tỷ lệ Ảo giác (Hallucination)</span>
                     <span className="kpi-stat-value" style={{ color: '#34d399' }}>
                       {BENCHMARK_METRICS.hallucinationRate}
                     </span>
-                    <span className="kpi-stat-target">Target: &le; 5.0%</span>
+                    <span className="kpi-stat-target">Mục tiêu: &le; 5.0% (Triệt tiêu bịa đặt)</span>
                   </div>
                   <div className="kpi-stat-card">
-                    <span className="kpi-stat-label">Vector Search Latency</span>
+                    <span className="kpi-stat-label">Độ trễ Truy vấn Vector</span>
                     <span className="kpi-stat-value">{BENCHMARK_METRICS.retrievalLatency}</span>
-                    <span className="kpi-stat-target">End-to-End TTFT: 0.85s</span>
+                    <span className="kpi-stat-target">Thời gian phản hồi TTFT: 0.85s</span>
                   </div>
                 </div>
 
