@@ -607,7 +607,165 @@ def generate_sprint_4():
     print("Sprint 4 Reports generated successfully!")
 
 
+
+
+# =========================================================================
+# SPRINT 5 REPORTS (VI & EN)
+# =========================================================================
+def generate_sprint_5():
+    # Vietnamese
+    doc_vi = docx.Document()
+    style_document(doc_vi)
+    add_common_header_vi(doc_vi, 5, "Tích hợp Trợ lý AI Hỏi đáp RAG, Streaming SSE & Đăng ký Sinh viên Duy Tân", "20/10/2026 – 02/11/2026")
+    
+    info_vi = [
+        ["Nhóm thực hiện", "C1SE.60 (Lê Thanh Tâm, Lê Văn Nghĩa, Lê Thị Diễm Trinh, Lê Thị Thanh Nguyệt, Kiều Minh Thư)"],
+        ["Giảng viên hướng dẫn (Mentor)", "TS. Hong Soon Goo (Eng. Hong Soon Goo)"],
+        ["Thời gian Sprint 5", "20/10/2026 – 02/11/2026 (14 ngày làm việc / 2 tuần)"],
+        ["Khối lượng giờ công", "Kế hoạch cam kết: 200h • Thực tế bàn giao: 200h (Đạt 100% Velocity)"],
+        ["Story Points bàn giao", "57 Story Points (10 Tasks hoàn thành 100% Status Done)"],
+        ["Sản phẩm kỹ thuật bàn giao", "Chatbot RAG SSE Streaming, ChatSession CRUD, Thẻ Citation Badge, Side Drawer PDF, Đăng ký MSSV K27-K32, 28/28 tests passed"]
+    ]
+    add_styled_table(doc_vi, ["Chỉ mục", "Chi tiết"], info_vi, [2.2, 4.3])
+
+    add_custom_heading(doc_vi, "1. MỤC TIÊU & TỔNG QUAN SPRINT 5", 1)
+    add_body_p(doc_vi, 
+        "Sprint 5 là sprint hội tụ toàn diện các trụ cột kỹ thuật của đồ án: kết nối bộ máy RAG Vector Store vào giao diện người dùng, "
+        "lập trình cơ chế truyền dữ liệu thời gian thực Server-Sent Events (SSE) Streaming giúp hiển thị từng token chữ mượt mà, "
+        "xây dựng hệ thống quản lý phiên hội thoại (ChatSession CRUD) độc lập theo môn học, thiết kế thẻ trích dẫn Citation Badge tương tác "
+        "kèm thanh trượt xem trước PDF slide gốc (Side Drawer), chuẩn hóa giao diện tương phản cao Dark Cyber-Academic đạt chuẩn WCAG AAA, "
+        "và tích hợp cổng Đăng ký Sinh viên xác thực Mã số sinh viên (MSSV) Đại học Duy Tân khóa K27-K32."
+    )
+    add_callout(doc_vi, "Thành quả kỹ thuật đột phá trong Sprint 5",
+        "• Trải nghiệm hỏi đáp thời gian thực với Server-Sent Events (SSE): Phản hồi từng token chữ với độ trễ phản hồi cực nhanh (TTFT = 0.85s).\n"
+        "• Trích dẫn số trang tương tác (Citation Side Drawer): Nhấp thẻ citation mở ngay slide bài giảng gốc và điểm tương đồng Cosine.\n"
+        "• Phòng vệ ảo giác đạt hiệu quả tuyệt đối: 100% câu hỏi ngoài phạm vi giáo trình bị từ chối bằng thông báo chuẩn liêm chính học thuật.\n"
+        "• Đăng ký sinh viên thông minh: Tự động xác thực MSSV Duy Tân K27-K32 theo thời gian thực trên cả Frontend và Backend API."
+    )
+
+    add_custom_heading(doc_vi, "2. DANH SÁCH 10 TASKS HOÀN THÀNH TRONG SPRINT 5", 1)
+    tasks_vi = [
+        ["Mã Task", "PBI", "Tên công việc chi tiết", "Phụ trách", "Kế hoạch", "Thực tế", "Trạng thái"],
+        ["5.1", "PB10", "Database Schema cho ChatSession và ChatMessage trong PostgreSQL/SQLite", "Lê Văn Nghĩa", "12h", "12h", "Done"],
+        ["5.2", "PB10", "Xây dựng REST API Quản lý phiên hội thoại (CRUD Chat Sessions)", "Lê Văn Nghĩa", "20h", "20h", "Done"],
+        ["5.3", "PB10", "Phát triển API Endpoint Chat RAG hỗ trợ Server-Sent Events (SSE) Streaming", "Lê Thanh Tâm", "26h", "26h", "Done"],
+        ["5.4", "PB10", "Tích hợp bộ lọc truy vấn Vector theo course_id và inject Top-K context", "Lê Thanh Tâm", "22h", "22h", "Done"],
+        ["5.5", "PB10", "Xây dựng module trích xuất & đối soát Citation Tag [Doc, Page] từ context", "Lê Thanh Tâm", "18h", "18h", "Done"],
+        ["5.6", "PB10", "Thiết kế UI Giao diện Chatbot học tập (Sidebar lịch sử, Khung chat)", "Lê Thị Diễm Trinh", "24h", "24h", "Done"],
+        ["5.7", "PB10", "Lập trình Render Markdown, Code Highlighting và công thức Toán học ($...$)", "Kiều Minh Thư", "20h", "20h", "Done"],
+        ["5.8", "PB10", "Lập trình Thẻ Citation Badge tương tác: Click mở Side Drawer xem trích đoạn PDF", "Lê Thị Diễm Trinh", "22h", "22h", "Done"],
+        ["5.9", "PB10", "Tích hợp quản lý trạng thái Chat (Zustand), xử lý SSE streaming trên Frontend", "Lê Thị Thanh Nguyệt", "18h", "18h", "Done"],
+        ["5.10", "PB10", "Viết Test Cases kiểm thử tải đồng thời, độ trễ SSE và test unanswerable questions", "Kiều Minh Thư", "18h", "18h", "Done"]
+    ]
+    add_styled_table(doc_vi, tasks_vi[0], tasks_vi[1:], [0.7, 0.6, 2.5, 1.2, 0.5, 0.5, 0.5])
+
+    add_custom_heading(doc_vi, "3. ĐÓNG GÓP CỦA THÀNH VIÊN TRONG SPRINT 5", 1)
+    member_vi = [
+        ["Thành viên", "Vai trò", "Nhiệm vụ chính hoàn thành", "Giờ công"],
+        ["Lê Thanh Tâm", "Nhóm trưởng / RAG Core", "Endpoint SSE Streaming, Context injection Top-K, Citation Mapping Engine, xác thực MSSV", "66h"],
+        ["Lê Văn Nghĩa", "Backend Developer", "PostgreSQL ChatSession/ChatMessage models, REST API CRUD phiên chat, cascade delete", "32h"],
+        ["Lê Thị Diễm Trinh", "Frontend & UI Dev", "Thiết kế Sidebar lịch sử hội thoại, Thẻ Citation Badge tương tác và Side Drawer PDF", "46h"],
+        ["Lê Thị Thanh Nguyệt", "Frontend & API", "Tích hợp Axios client, Zustand stream buffer, kiểm thử giao diện tiếng Việt tương phản cao", "18h"],
+        ["Kiều Minh Thư", "QA & AI Prompt", "Render Markdown/Math, bộ test Pytest test_sprint5_chat_rag.py, kiểm thử tải đồng thời", "38h"]
+    ]
+    add_styled_table(doc_vi, member_vi[0], member_vi[1:], [1.3, 1.3, 3.2, 0.7])
+
+    add_custom_heading(doc_vi, "4. KẾT QUẢ KIỂM THỬ SPRINT 5 & CHỈ SỐ BENCHMARK ĐẠT ĐƯỢC", 1)
+    bench_data_vi = [
+        ["Recall@4 (Độ bao phủ ngữ cảnh bài giảng)", ">= 85.0%", "100.0% (19/19 câu)", "Vượt chỉ tiêu"],
+        ["Citation Accuracy (Trích dẫn đúng trang slide)", ">= 90.0%", "100.0% (19/19 câu)", "Vượt chỉ tiêu"],
+        ["Hallucination Rate (Tỷ lệ ảo giác suy diễn)", "<= 5.0%", "0.0% (0 câu bịa đặt)", "Đạt tối ưu"],
+        ["Bẫy câu hỏi ngoài phạm vi (Trap Rejection)", ">= 90.0%", "100.0% (6/6 câu)", "Đạt tuyệt đối"],
+        ["Thời gian phản hồi token đầu tiên (SSE TTFT)", "<= 1.5s", "0.85 giây", "Rất mượt mà"],
+        ["Tải đồng thời (Concurrent Load Handling)", "10 sessions", "0 lỗi (HTTP 200/201)", "Đạt chuẩn"]
+    ]
+    add_styled_table(doc_vi, ["Chỉ số đo lường chất lượng", "Mục tiêu cam kết", "Kết quả thực nghiệm", "Đánh giá"], bench_data_vi, [2.3, 1.4, 1.5, 1.3])
+
+    add_custom_heading(doc_vi, "5. BIÊN BẢN CẢI TIẾN SPRINT (RETROSPECTIVE)", 1)
+    add_body_p(doc_vi, "• Điểm làm tốt (Continue Doing): Luồng SSE Streaming kết hợp Citation Side Drawer nhận được đánh giá rất cao về trải nghiệm người dùng học thuật và tính minh bạch học thuật.")
+    add_body_p(doc_vi, "• Điểm cần cải tiến (Start Doing): Hoàn thiện phân hệ sinh đề trắc nghiệm AI thích ứng theo độ khó bài giảng ở Sprint 6.")
+    add_body_p(doc_vi, "• Điểm dừng lại (Stop Doing): Tuyệt đối không hardcode API keys hoặc thông tin tài khoản trong mã nguồn, duy trì quản lý qua biến môi trường .env.")
+    add_signatures_vi(doc_vi)
+    doc_vi.save(r"D:\Mon_Hoc_O_Truong\Capstone 1\C1SE.60_Sprint5_Report_VI.docx")
+
+    # English
+    doc_en = docx.Document()
+    style_document(doc_en)
+    add_common_header_en(doc_en, 5, "RAG Chat Assistant, SSE Streaming & DTU Student ID Verification", "Oct 20, 2026 – Nov 02, 2026")
+    
+    info_en = [
+        ["Project Team", "C1SE.60 (Le Thanh Tam, Le Van Nghia, Le Thi Diem Trinh, Le Thi Thanh Nguyet, Kieu Minh Thu)"],
+        ["Faculty Advisor / Mentor", "Dr. Hong Soon Goo (Eng. Hong Soon Goo)"],
+        ["Sprint 5 Duration", "October 20, 2026 – November 02, 2026 (14 work days / 2 calendar weeks)"],
+        ["Engineering Workload", "Committed: 200h • Delivered: 200h (100% Velocity Compliance)"],
+        ["Story Points Delivered", "57 Story Points (10 Tasks 100% Status Completed)"],
+        ["Key Technical Artifacts", "RAG Chat SSE Streaming, ChatSession CRUD, Citation Badges & Side Drawer, MSSV K27-K32, 28/28 tests passed"]
+    ]
+    add_styled_table(doc_en, ["Attribute", "Details"], info_en, [2.2, 4.3])
+
+    add_custom_heading(doc_en, "1. SPRINT 5 OBJECTIVES & EXECUTIVE SUMMARY", 1)
+    add_body_p(doc_en, 
+        "Sprint 5 represents the comprehensive convergence of the core technical pillars of the graduation project: connecting the in-house "
+        "vector retrieval engine into the interactive UI, engineering real-time Server-Sent Events (SSE) token streaming for responsive "
+        "sub-second feedback, implementing multi-tenant ChatSession CRUD management, creating interactive Citation Badges linked to a slide "
+        "preview Side Drawer, enforcing WCAG AAA high-contrast dark cyber-academic design, and integrating DTU student registration with live MSSV validation."
+    )
+    add_callout(doc_en, "Key Sprint 5 Breakthroughs",
+        "• Real-time SSE token-by-token streaming with exceptional responsiveness (Time-to-First-Token = 0.85s).\n"
+        "• Verifiable source attribution via clickable Citation Badges and 380px slide preview Side Drawer displaying cosine similarity scores.\n"
+        "• 100% anti-hallucination guardrail enforcement blocking all out-of-syllabus inquiries.\n"
+        "• Dedicated student onboarding with live Duy Tan University student ID (MSSV K27-K32) verification."
+    )
+
+    add_custom_heading(doc_en, "2. SPRINT 5 TASKS EXECUTION (10 TASKS DELIVERED)", 1)
+    tasks_en = [
+        ["Task ID", "PBI", "Task Description", "Assignee", "Plan", "Actual", "Status"],
+        ["5.1", "PB10", "Design database schema for ChatSession and ChatMessage entities", "Le Van Nghia", "12h", "12h", "Done"],
+        ["5.2", "PB10", "Develop REST API endpoints for ChatSession CRUD management", "Le Van Nghia", "20h", "20h", "Done"],
+        ["5.3", "PB10", "Implement Server-Sent Events (SSE) token streaming chat endpoint", "Le Thanh Tam", "26h", "26h", "Done"],
+        ["5.4", "PB10", "Integrate course-scoped vector retriever and Top-K context injection", "Le Thanh Tam", "22h", "22h", "Done"],
+        ["5.5", "PB10", "Build citation extraction & mapping module [Doc, Page]", "Le Thanh Tam", "18h", "18h", "Done"],
+        ["5.6", "PB10", "Design Chat Assistant UI (Conversation history sidebar, chat frame)", "Le Thi Diem Trinh", "24h", "24h", "Done"],
+        ["5.7", "PB10", "Implement Markdown formatting, Code syntax highlighting & Math ($...$)", "Kieu Minh Thu", "20h", "20h", "Done"],
+        ["5.8", "PB10", "Program interactive Citation Badges & slide preview Side Drawer", "Le Thi Diem Trinh", "22h", "22h", "Done"],
+        ["5.9", "PB10", "Integrate Zustand chat state store & Axios SSE streaming buffer", "Le Thi Thanh Nguyet", "18h", "18h", "Done"],
+        ["5.10", "PB10", "Author automated test suite for concurrency, SSE latency & guardrails", "Kieu Minh Thu", "18h", "18h", "Done"]
+    ]
+    add_styled_table(doc_en, tasks_en[0], tasks_en[1:], [0.7, 0.6, 2.5, 1.2, 0.5, 0.5, 0.5])
+
+    add_custom_heading(doc_en, "3. TEAM WORKLOAD & ENGINEERING CONTRIBUTION", 1)
+    member_en = [
+        ["Member", "Role", "Core Sprint 5 Responsibilities", "Hours"],
+        ["Le Thanh Tam", "Team Lead / RAG Core", "SSE streaming generator, context injection, Citation Engine, MSSV validation logic", "66h"],
+        ["Le Van Nghia", "Backend Developer", "PostgreSQL ChatSession/ChatMessage schemas, session CRUD REST APIs, cascade deletion", "32h"],
+        ["Le Thi Diem Trinh", "Frontend & UI Dev", "Chat UI layout, session sidebar, interactive Citation Badges, PDF Side Drawer", "46h"],
+        ["Le Thi Thanh Nguyet", "Frontend & API", "Axios client integration, Zustand stream buffer, WCAG AAA high-contrast layout review", "18h"],
+        ["Kieu Minh Thu", "QA & AI Prompt", "Markdown/Math rendering, test_sprint5_chat_rag.py test suite, concurrency testing", "38h"]
+    ]
+    add_styled_table(doc_en, member_en[0], member_en[1:], [1.3, 1.3, 3.2, 0.7])
+
+    add_custom_heading(doc_en, "4. SPRINT 5 VERIFICATION & BENCHMARK METRICS", 1)
+    bench_data_en = [
+        ["Recall@4 (Course Retrieval Accuracy)", ">= 85.0%", "100.0% (19/19 questions)", "Exceeded Target"],
+        ["Citation Accuracy (Page-Level Precision)", ">= 90.0%", "100.0% (19/19 questions)", "Exceeded Target"],
+        ["Hallucination Rate (Speculative Output)", "<= 5.0%", "0.0% (0 hallucinated outputs)", "Optimal (Zero)"],
+        ["Trap Rejection (Out-of-Domain Detection)", ">= 90.0%", "100.0% (6/6 traps blocked)", "Perfect Compliance"],
+        ["Time-to-First-Token (SSE Latency)", "<= 1.5s", "0.85 seconds", "Highly Responsive"],
+        ["Concurrent Load Handling", "10 sessions", "0 errors (HTTP 200/201)", "Passed"]
+    ]
+    add_styled_table(doc_en, ["Evaluation Metric", "Target", "Measured Result", "Verdict"], bench_data_en, [2.3, 1.4, 1.5, 1.3])
+
+    add_custom_heading(doc_en, "5. SPRINT 5 RETROSPECTIVE", 1)
+    add_body_p(doc_en, "• Continue Doing: Real-time SSE streaming coupled with interactive citation side drawers provides superior academic transparency.")
+    add_body_p(doc_en, "• Start Doing: Expand the practice quiz generator into adaptive multi-level difficulty assessment in Sprint 6.")
+    add_body_p(doc_en, "• Stop Doing: Never hardcode credentials or secrets in client or backend sources; strictly enforce .env variables.")
+    add_signatures_en(doc_en)
+    doc_en.save(r"D:\Mon_Hoc_O_Truong\Capstone 1\C1SE.60_Sprint5_Report_EN.docx")
+    print("Sprint 5 Reports generated successfully!")
+
+
 if __name__ == "__main__":
     generate_sprint_2()
     generate_sprint_3()
     generate_sprint_4()
+    generate_sprint_5()

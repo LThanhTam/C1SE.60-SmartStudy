@@ -88,9 +88,35 @@ SPRINT_DEFINITIONS = {
             ("Frontend", "Lập trình Giao diện Quản lý Tài liệu & Tiến độ Ingestion", "Trinh", 18, 18, 7, 10),
             ("Frontend", "Tích hợp Trình xem tài liệu PDF (PDF Viewer) & tải tài liệu", "Thu", 14, 14, 8, 11),
             ("Testing", "Viết Test Cases & Kiểm thử chức năng Quản lý Môn học & Ingestion", "Nguyet", 18, 18, 9, 12),
-        ]
-    }
-}
+            ]
+            },
+            5: {
+            "title": "Sprint 5",
+            "module": "Sprint 5: RAG Integration & AI Chat Assistant",
+            "start_date": datetime.date(2026, 10, 20),
+            "end_date": datetime.date(2026, 11, 2),
+            "days_count": 14,
+            "members": [
+                ("Tam", "Lê Thanh Tâm", 66, 66),
+                ("Nghia", "Lê Văn Nghĩa", 32, 32),
+                ("Trinh", "Lê Thị Diễm Trinh", 46, 46),
+                ("Nguyet", "Lê Thị Thanh Nguyệt", 18, 18),
+                ("Thu", "Kiều Minh Thư", 38, 38),
+            ],
+            "tasks": [
+                ("Database", "Database Schema cho ChatSession và ChatMessage trong PostgreSQL", "Nghia", 12, 12, 1, 3),
+                ("Backend", "Xây dựng REST API Quản lý phiên hội thoại (CRUD Chat Sessions)", "Nghia", 20, 20, 3, 7),
+                ("RAG-Chat", "Phát triển API Endpoint Chat RAG hỗ trợ Server-Sent Events (SSE) Streaming", "Tam", 26, 26, 4, 8),
+                ("RAG-Chat", "Tích hợp bộ lọc truy vấn Vector theo course_id hiện tại và inject Top-K context", "Tam", 22, 22, 2, 6),
+                ("Citation", "Xây dựng module trích xuất & đối soát Citation Tag [Doc, Page] từ context", "Tam", 18, 18, 6, 9),
+                ("Frontend", "Thiết kế UI Giao diện Chatbot học tập (Sidebar lịch sử, Khung chat)", "Trinh", 24, 24, 1, 5),
+                ("Frontend", "Lập trình Render Markdown, Code Highlighting và công thức Toán học ($...$)", "Thu", 20, 20, 3, 7),
+                ("Frontend", "Lập trình Thẻ Citation Badge tương tác: Click mở Side Drawer xem trích đoạn PDF", "Trinh", 22, 22, 5, 9),
+                ("Frontend", "Tích hợp quản lý trạng thái Chat (Zustand), xử lý SSE streaming trên Frontend", "Nguyet", 18, 18, 6, 10),
+                ("Testing", "Viết Test Cases kiểm thử tải đồng thời, độ trễ SSE và test unanswerable questions", "Thu", 18, 18, 7, 11),
+            ]
+            }
+            }
 
 
 def build_sprint_report(s_num, s_info):
@@ -400,5 +426,5 @@ def build_sprint_report(s_num, s_info):
 
 
 if __name__ == "__main__":
-    for s_num in [2, 3, 4]:
+    for s_num in [2, 3, 4, 5]:
         build_sprint_report(s_num, SPRINT_DEFINITIONS[s_num])
