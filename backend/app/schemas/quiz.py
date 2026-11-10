@@ -41,8 +41,14 @@ class QuizResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class QuizUpdate(BaseModel):
+    title: Optional[str] = Field(None, min_length=2, max_length=255)
+    description: Optional[str] = None
+
+
 class QuizSubmitRequest(BaseModel):
     answers: List[int] = Field(..., description="Chosen option indices (0, 1, 2, or 3) in order of questions")
+    duration_seconds: Optional[int] = Field(0, description="Duration in seconds taken to complete the quiz")
 
 
 class QuestionResultItem(BaseModel):
@@ -63,4 +69,18 @@ class QuizResultResponse(BaseModel):
     score: int
     total_questions: int
     percentage: float
+    duration_seconds: Optional[int] = 0
     results: List[QuestionResultItem]
+
+
+class QuizAttemptResponse(BaseModel):
+    id: str
+    quiz_id: int
+    quiz_title: str
+    score: int
+    total_questions: int
+    percentage: float
+    duration_seconds: Optional[int] = 0
+    completed_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)

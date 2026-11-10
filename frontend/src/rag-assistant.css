@@ -1585,6 +1585,201 @@ html, body {
   color: #fda4af;
 }
 
+/* SPRINT 6: QUIZ ENHANCEMENTS */
+.quiz-subtabs-nav {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: 12px;
+}
+
+.quiz-subtab-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-sub);
+  font-size: 13.5px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.quiz-subtab-btn:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.quiz-subtab-btn.active {
+  background: rgba(8, 207, 254, 0.15);
+  border-color: #08CFFE;
+  color: #08CFFE;
+  font-weight: 500;
+}
+
+.quiz-timer-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(18, 20, 26, 0.85);
+  border: 1px solid rgba(8, 207, 254, 0.4);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: #08CFFE;
+  font-weight: 600;
+}
+
+.quiz-timer-box.warning {
+  border-color: #f43f5e;
+  color: #f43f5e;
+  background: rgba(244, 63, 94, 0.15);
+  animation: pulse-red 1s infinite alternate;
+}
+
+@keyframes pulse-red {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.4); }
+  100% { transform: scale(1.02); box-shadow: 0 0 10px 2px rgba(244, 63, 94, 0.4); }
+}
+
+.question-palette-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  background: rgba(15, 17, 22, 0.9);
+  border: 1px solid var(--border-subtle);
+  padding: 12px 16px;
+  border-radius: 12px;
+  margin-bottom: 20px;
+  align-items: center;
+}
+
+.palette-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  background: rgba(30, 33, 42, 0.6);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-sub);
+}
+
+.palette-btn:hover {
+  border-color: #08CFFE;
+  color: #ffffff;
+}
+
+.palette-btn.active {
+  border-color: #ffffff;
+  outline: 2px solid #08CFFE;
+  color: #ffffff;
+  background: rgba(8, 207, 254, 0.2);
+}
+
+.palette-btn.answered {
+  background: rgba(8, 207, 254, 0.25);
+  border-color: #08CFFE;
+  color: #08CFFE;
+}
+
+.palette-btn.correct {
+  background: rgba(16, 185, 129, 0.3);
+  border-color: #10b981;
+  color: #6ee7b7;
+}
+
+.palette-btn.wrong {
+  background: rgba(244, 63, 94, 0.3);
+  border-color: #f43f5e;
+  color: #fda4af;
+}
+
+.quiz-scorecard-banner {
+  background: linear-gradient(135deg, rgba(8, 207, 254, 0.12), rgba(139, 92, 246, 0.18));
+  border: 1px solid rgba(8, 207, 254, 0.35);
+  border-radius: 16px;
+  padding: 24px;
+  margin-bottom: 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.quiz-score-badge {
+  font-size: 32px;
+  font-weight: 700;
+  font-family: var(--font-display);
+  color: #ffffff;
+}
+
+.quiz-citation-badge-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(8, 207, 254, 0.12);
+  border: 1px solid #08CFFE;
+  color: #08CFFE;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  cursor: pointer;
+  margin-top: 8px;
+  transition: all 0.2s ease;
+}
+
+.quiz-citation-badge-btn:hover {
+  background: rgba(8, 207, 254, 0.25);
+  color: #ffffff;
+}
+
+.quiz-history-card {
+  background: rgba(18, 20, 26, 0.9);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 20px;
+  margin-bottom: 20px;
+}
+
+.quiz-history-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin-top: 14px;
+}
+
+.quiz-history-table th {
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-medium);
+  color: var(--text-muted);
+  font-weight: 500;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+}
+
+.quiz-history-table td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  color: #ffffff;
+}
+
+.quiz-history-table tr:hover td {
+  background: rgba(255, 255, 255, 0.03);
+}
+
 /* ═══════════════════════════════════════════════════════════════
    MODULE TAB 3: INGESTION PIPELINE & DOCUMENTS
    ═══════════════════════════════════════════════════════════════ */

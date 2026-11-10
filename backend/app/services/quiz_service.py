@@ -10,8 +10,10 @@ from app.schemas.quiz import (
     QuizGenerateRequest,
     QuizResponse,
     QuizSubmitRequest,
+    QuizUpdate,
     QuestionResultItem,
     QuizResultResponse,
+    QuizAttemptResponse,
 )
 from app.rag.quiz_generator import QuizGenerator
 
@@ -139,6 +141,7 @@ class QuizService:
             user_id=user.id,
             score=score,
             total_questions=total_q,
+            duration_seconds=submit_req.duration_seconds or 0,
             user_answers=submit_req.answers,
         )
         db.add(attempt)
@@ -151,5 +154,110 @@ class QuizService:
             score=score,
             total_questions=total_q,
             percentage=pct,
+            duration_seconds=attempt.duration_seconds,
             results=results,
         )
+
+    @staticmethod
+    def update_quiz(
+        db: Session,
+        quiz_id: int,
+        req: QuizUpdate,
+        user: User,
+    ) -> QuizResponse:
+        quiz = db.query(Quiz).filter(Quiz.id == quiz_id).first()
+        if not quiz:
+            raise HTTPException(status_code=404, detail="Không tìm thấy bài Quiz.")
+
+        role_name = user.role.name if user.role else "STUDENT"
+        if role_name != "ADMIN" and quiz.creator_id != user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Chỉ Giảng viên tạo đề hoặc Admin mới có quyền chỉnh sửa bài Quiz."
+            )
+
+        if req.title is not None:
+            quiz.title = req.title
+        if req.description is not None:
+            quiz.description = req.description
+
+        db.commit()
+        db.refresh(quiz)
+        return QuizResponse.model_validate(quiz)
+
+    @staticmethod
+    def delete_quiz(
+        db: Session,
+        quiz_id: int,
+        user: User,
+    ) -> dict:
+        quiz = db.query(Quiz).filter(Quiz.id == quiz_id).first()
+        if not quiz:
+            raise HTTPException(status_code=404, detail="Không tìm thấy bài Quiz.")
+
+        role_name = user.role.name if user.role else "STUDENT"
+        if role_name != "ADMIN" and quiz.creator_id != user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Chỉ Giảng viên tạo đề hoặc Admin mới có quyền xóa bài Quiz."
+            )
+
+        db.delete(quiz)
+        db.commit()
+        return {"message": "Đã xóa bài Quiz thành công."}
+
+    @staticmethod
+    def get_quiz_attempts(
+        db: Session,
+        quiz_id: int,
+        user: User,
+    ) -> List[QuizAttemptResponse]:
+        quiz = db.query(Quiz).filter(Quiz.id == quiz_id).first()
+        if not quiz:
+            raise HTTPException(status_code=404, detail="Không tìm thấy bài Quiz.")
+
+        role_name = user.role.name if user.role else "STUDENT"
+        query = db.query(QuizAttempt).filter(QuizAttempt.quiz_id == quiz_id)
+        if role_name == "STUDENT":
+            query = query.filter(QuizAttempt.user_id == user.id)
+        attempts = query.order_by(QuizAttempt.completed_at.desc()).all()
+
+        return [
+            QuizAttemptResponse(
+                id=att.id,
+                quiz_id=att.quiz_id,
+                quiz_title=quiz.title,
+                score=att.score,
+                total_questions=att.total_questions,
+                percentage=round((att.score / max(1, att.total_questions)) * 100, 2),
+                duration_seconds=att.duration_seconds or 0,
+                completed_at=att.completed_at,
+            )
+            for att in attempts
+        ]
+
+    @staticmethod
+    def get_course_attempts(
+        db: Session,
+        course_id: int,
+        user: User,
+    ) -> List[QuizAttemptResponse]:
+        role_name = user.role.name if user.role else "STUDENT"
+        query = db.query(QuizAttempt).join(Quiz, QuizAttempt.quiz_id == Quiz.id).filter(Quiz.course_id == course_id)
+        if role_name == "STUDENT":
+            query = query.filter(QuizAttempt.user_id == user.id)
+        attempts = query.order_by(QuizAttempt.completed_at.asc()).all()
+
+        return [
+            QuizAttemptResponse(
+                id=att.id,
+                quiz_id=att.quiz_id,
+                quiz_title=att.quiz.title if att.quiz else "Bài Quiz",
+                score=att.score,
+                total_questions=att.total_questions,
+                percentage=round((att.score / max(1, att.total_questions)) * 100, 2),
+                duration_seconds=att.duration_seconds or 0,
+                completed_at=att.completed_at,
+            )
+            for att in attempts
+        ]

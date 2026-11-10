@@ -8,7 +8,9 @@ from app.schemas.quiz import (
     QuizGenerateRequest,
     QuizResponse,
     QuizSubmitRequest,
+    QuizUpdate,
     QuizResultResponse,
+    QuizAttemptResponse,
 )
 from app.services.quiz_service import QuizService
 from app.core.rbac import get_current_active_user, require_roles
@@ -77,3 +79,52 @@ def submit_quiz_attempt(
         submit_req=submit_req,
         user=current_user,
     )
+
+
+@router.put("/quizzes/{quiz_id}", response_model=QuizResponse)
+def update_quiz_details(
+    quiz_id: int,
+    req: QuizUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(["ADMIN", "LECTURER"])),
+):
+    """
+    Update quiz title and description before or after publishing.
+    """
+    return QuizService.update_quiz(db=db, quiz_id=quiz_id, req=req, user=current_user)
+
+
+@router.delete("/quizzes/{quiz_id}")
+def delete_quiz(
+    quiz_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(["ADMIN", "LECTURER"])),
+):
+    """
+    Delete a quiz and its questions/attempts.
+    """
+    return QuizService.delete_quiz(db=db, quiz_id=quiz_id, user=current_user)
+
+
+@router.get("/quizzes/{quiz_id}/attempts", response_model=List[QuizAttemptResponse])
+def get_quiz_attempts(
+    quiz_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """
+    Get attempt history for a specific quiz.
+    """
+    return QuizService.get_quiz_attempts(db=db, quiz_id=quiz_id, user=current_user)
+
+
+@router.get("/courses/{course_id}/quiz-attempts", response_model=List[QuizAttemptResponse])
+def get_course_quiz_attempts(
+    course_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """
+    Get all quiz attempt history for the student in this course to plot progress charts.
+    """
+    return QuizService.get_course_attempts(db=db, course_id=course_id, user=current_user)

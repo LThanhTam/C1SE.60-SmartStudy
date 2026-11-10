@@ -173,8 +173,24 @@ export const quizApi = {
     const res = await apiClient.get(`/quizzes/${quizId}`);
     return res.data;
   },
-  submitQuiz: async (quizId: number, answers: number[]): Promise<any> => {
-    const res = await apiClient.post(`/quizzes/${quizId}/submit`, { answers });
+  updateQuiz: async (quizId: number, data: { title?: string; description?: string }): Promise<any> => {
+    const res = await apiClient.put(`/quizzes/${quizId}`, data);
+    return res.data;
+  },
+  deleteQuiz: async (quizId: number): Promise<any> => {
+    const res = await apiClient.delete(`/quizzes/${quizId}`);
+    return res.data;
+  },
+  submitQuiz: async (quizId: number, answers: number[], duration_seconds: number = 0): Promise<any> => {
+    const res = await apiClient.post(`/quizzes/${quizId}/submit`, { answers, duration_seconds });
+    return res.data;
+  },
+  getQuizAttempts: async (quizId: number): Promise<any[]> => {
+    const res = await apiClient.get(`/quizzes/${quizId}/attempts`);
+    return res.data;
+  },
+  getCourseQuizAttempts: async (courseId: number): Promise<any[]> => {
+    const res = await apiClient.get(`/courses/${courseId}/quiz-attempts`);
     return res.data;
   },
 };

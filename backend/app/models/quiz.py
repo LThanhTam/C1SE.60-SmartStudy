@@ -50,6 +50,7 @@ class QuizAttempt(Base):
     user_id = Column(String(36), ForeignKey("users.id"), nullable=False, index=True)
     score = Column(Integer, nullable=False)
     total_questions = Column(Integer, nullable=False)
+    duration_seconds = Column(Integer, default=0, nullable=True)
     user_answers = Column(JSON, nullable=False)  # List of ints: [0, 1, 3...]
     
     completed_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
