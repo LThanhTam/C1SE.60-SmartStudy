@@ -137,17 +137,5 @@ export interface QuizResult {
   score: number;
   total_questions: number;
   percentage: number;
-  duration_seconds?: number;
   results: QuestionResult[];
-}
-
-export interface QuizAttempt {
-  id: string;
-  quiz_id: number;
-  quiz_title: string;
-  score: number;
-  total_questions: number;
-  percentage: number;
-  duration_seconds?: number;
-  completed_at: string;
 }

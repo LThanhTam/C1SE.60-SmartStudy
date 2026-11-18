@@ -29,12 +29,7 @@ import {
   Save,
   Download,
   UserPlus,
-  GraduationCap,
-  Award,
-  BookOpen,
-  Clock,
-  AlertCircle,
-  XCircle
+  GraduationCap
 } from 'lucide-react';
 
 // Verification Hub Presets & Benchmark Data
@@ -190,18 +185,6 @@ export const UnifiedRAGApp: React.FC = () => {
   const [quizScore, setQuizScore] = useState<number | null>(null);
   const [quizAnswers, setQuizAnswers] = useState<Record<number, number>>({});
   const [isAiGeneratingQuiz, setIsAiGeneratingQuiz] = useState(false);
-  const [quizSubTab, setQuizSubTab] = useState<'practice' | 'history'>('practice');
-  const [currentQuestionIdx, setCurrentQuestionIdx] = useState(0);
-  const [quizTimerSeconds, setQuizTimerSeconds] = useState(600); // 10 minutes
-  const [isQuizTimerActive, setIsQuizTimerActive] = useState(true);
-  const [quizFilterReview, setQuizFilterReview] = useState<'all' | 'wrong'>('all');
-  const [showUnfinishedWarning, setShowUnfinishedWarning] = useState(false);
-  const [quizCompletionTime, setQuizCompletionTime] = useState<string>('');
-  const [quizAttemptsHistory, setQuizAttemptsHistory] = useState([
-    { id: 'att-1', date: '01/11/2026 14:30', score: 3, total: 5, pct: 60, duration: '4m 12s', title: 'Ôn tập Sprint Backlog & Agile' },
-    { id: 'att-2', date: '02/11/2026 09:15', score: 4, total: 5, pct: 80, duration: '3m 45s', title: 'Ôn tập Bảo mật & Clean Architecture' },
-    { id: 'att-3', date: '03/11/2026 16:20', score: 5, total: 5, pct: 100, duration: '2m 50s', title: 'Ôn tập Kiến trúc RAG & Anti-Hallucination' },
-  ]);
   const [quizQuestions] = useState([
     {
       id: 1,
@@ -268,55 +251,6 @@ export const UnifiedRAGApp: React.FC = () => {
   useEffect(() => {
     chatScrollRef.current?.scrollTo({ top: chatScrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages]);
-
-  // Sprint 6 Quiz Countdown Timer & Auto-Grading
-  const handleFinalizeQuizSubmit = () => {
-    setIsQuizTimerActive(false);
-    let correctCount = 0;
-    quizQuestions.forEach((q) => {
-      if (quizAnswers[q.id] === q.correct) correctCount++;
-    });
-    setQuizScore(correctCount);
-    setShowUnfinishedWarning(false);
-
-    const spentSecs = Math.max(1, 600 - quizTimerSeconds);
-    const mins = Math.floor(spentSecs / 60);
-    const secs = spentSecs % 60;
-    const durationStr = `${mins}m ${secs < 10 ? '0' : ''}${secs}s`;
-    setQuizCompletionTime(durationStr);
-
-    const newAttempt = {
-      id: `att-${Date.now()}`,
-      date: new Date().toLocaleDateString('vi-VN') + ' ' + new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
-      score: correctCount,
-      total: quizQuestions.length,
-      pct: Math.round((correctCount / quizQuestions.length) * 100),
-      duration: durationStr,
-      title: `Bài ôn tập trắc nghiệm ${selectedCourse.code}`,
-    };
-    setQuizAttemptsHistory(prev => [newAttempt, ...prev]);
-    setActionSuccessNotice(`Đã nộp bài thành công! Kết quả: ${correctCount}/${quizQuestions.length} câu đúng.`);
-    setTimeout(() => setActionSuccessNotice(null), 3000);
-  };
-
-  useEffect(() => {
-    let interval: any = null;
-    if (activeModule === 'quiz' && isQuizTimerActive && quizScore === null) {
-      interval = setInterval(() => {
-        setQuizTimerSeconds((prev) => {
-          if (prev <= 1) {
-            clearInterval(interval);
-            handleFinalizeQuizSubmit();
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    }
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [activeModule, isQuizTimerActive, quizScore, quizQuestions, quizAnswers]);
 
   // Real-time DTU MSSV validation helper (Khóa K27 đến K32: đầu từ 27 đến 32)
   const checkMssvValidity = (val: string) => {
@@ -641,14 +575,9 @@ export const UnifiedRAGApp: React.FC = () => {
     setIsAiGeneratingQuiz(true);
     setTimeout(() => {
       setIsAiGeneratingQuiz(false);
-      setQuizAnswers({});
-      setQuizScore(null);
-      setCurrentQuestionIdx(0);
-      setQuizTimerSeconds(600);
-      setIsQuizTimerActive(true);
       setActionSuccessNotice('Đã sinh đề thi trắc nghiệm mới thành công từ giáo trình bài giảng!');
       setTimeout(() => setActionSuccessNotice(null), 3500);
-    }, 1200);
+    }, 1500);
   };
 
   // Admin Toggle User Status
@@ -1776,502 +1705,129 @@ export const UnifiedRAGApp: React.FC = () => {
             {/* TAB 2: PRACTICE QUIZ GENERATOR (STUDENT VS LECTURER) */}
             {activeModule === 'quiz' && (
               <div className="quiz-module-container">
-                {/* Sprint 6 Subtabs */}
-                <div className="quiz-subtabs-nav">
-                  <button
-                    type="button"
-                    className={`quiz-subtab-btn ${quizSubTab === 'practice' ? 'active' : ''}`}
-                    onClick={() => setQuizSubTab('practice')}
-                  >
-                    <BookOpen size={15} />
-                    <span>Làm Bài Thi Trắc Nghiệm (Zen Mode)</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`quiz-subtab-btn ${quizSubTab === 'history' ? 'active' : ''}`}
-                    onClick={() => setQuizSubTab('history')}
-                  >
-                    <Award size={15} />
-                    <span>Lịch Sử Làm Bài & Biểu Đồ Tiến Bộ ({quizAttemptsHistory.length})</span>
-                  </button>
+                <div className="quiz-header-banner">
+                  <div>
+                    <h2 style={{ margin: '0 0 6px 0', fontSize: '20px', color: '#ffffff' }}>
+                      {activeUser.role === 'LECTURER' ? 'Hệ Thống Quản Lý & Sinh Đề Thi Trắc Nghiệm AI' : 'Ôn Tập Trắc Nghiệm Thông Minh (AI Practice Quiz)'}
+                    </h2>
+                    <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-sub)' }}>
+                      {activeUser.role === 'LECTURER'
+                        ? `Giảng viên có quyền cấu hình và sinh đề thi trắc nghiệm mới từ các slide giáo trình môn ${selectedCourse.code}.`
+                        : `Làm bài thi trắc nghiệm 5 câu có chấm điểm và đối chiếu slide bài giảng môn ${selectedCourse.code}.`}
+                    </p>
+                  </div>
+                  <div style={{ display: 'flex', gap: '10px' }}>
+                    {activeUser.role !== 'STUDENT' && (
+                      <button
+                        type="button"
+                        className="pill-btn-solid"
+                        onClick={handleGenerateNewQuiz}
+                        disabled={isAiGeneratingQuiz}
+                        style={{ background: 'rgba(8,207,254,0.15)', border: '1px solid var(--accent-cyan)', color: '#08CFFE' }}
+                      >
+                        <Sparkles size={14} />
+                        <span>{isAiGeneratingQuiz ? 'Đang phân tích slide sinh đề...' : 'Sinh Đề Thi Mới Từ Slide'}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="pill-btn-outline"
+                      onClick={() => {
+                        setQuizAnswers({});
+                        setQuizScore(null);
+                      }}
+                    >
+                      <RotateCcw size={14} />
+                      <span>Làm lại đề</span>
+                    </button>
+                  </div>
                 </div>
 
-                {quizSubTab === 'practice' ? (
-                  <>
-                    <div className="quiz-header-banner">
-                      <div>
-                        <h2 style={{ margin: '0 0 6px 0', fontSize: '20px', color: '#ffffff' }}>
-                          {activeUser.role === 'LECTURER' ? 'Hệ Thống Quản Lý & Sinh Đề Thi Trắc Nghiệm AI' : 'Ôn Tập Trắc Nghiệm Thông Minh (AI Practice Quiz)'}
-                        </h2>
-                        <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-sub)' }}>
-                          {activeUser.role === 'LECTURER'
-                            ? `Giảng viên có quyền cấu hình số câu hỏi và sinh đề thi trắc nghiệm mới từ slide giáo trình môn ${selectedCourse.code}.`
-                            : `Làm bài thi trắc nghiệm có đếm ngược thời gian, chấm điểm tức thì và đối chiếu trang slide bài giảng môn ${selectedCourse.code}.`}
-                        </p>
+                {quizQuestions.map((item, idx) => {
+                  const selectedOpt = quizAnswers[item.id];
+                  return (
+                    <div key={item.id} className="quiz-question-card">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: '#08CFFE' }}>
+                          CÂU HỎI {idx + 1} / {quizQuestions.length}
+                        </span>
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--text-muted)' }}>
+                          Căn cứ trích dẫn: {item.citation}
+                        </span>
                       </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        {/* Countdown Timer (SS-606) */}
-                        {quizScore === null && (
-                          <div className={`quiz-timer-box ${quizTimerSeconds < 60 ? 'warning' : ''}`}>
-                            <Clock size={16} />
-                            <span>
-                              {Math.floor(quizTimerSeconds / 60)}:{(quizTimerSeconds % 60).toString().padStart(2, '0')}
-                            </span>
-                          </div>
-                        )}
+                      <h3 style={{ fontSize: '15px', color: '#ffffff', margin: '0 0 14px 0', fontWeight: 500 }}>
+                        {item.q}
+                      </h3>
 
-                        {activeUser.role !== 'STUDENT' && (
-                          <button
-                            type="button"
-                            className="pill-btn-solid"
-                            onClick={handleGenerateNewQuiz}
-                            disabled={isAiGeneratingQuiz}
-                            style={{ background: 'rgba(8,207,254,0.15)', border: '1px solid var(--accent-cyan)', color: '#08CFFE' }}
-                          >
-                            <Sparkles size={14} />
-                            <span>{isAiGeneratingQuiz ? 'Đang phân tích slide...' : 'Sinh Đề Thi Mới'}</span>
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className="pill-btn-outline"
-                          onClick={() => {
-                            setQuizAnswers({});
-                            setQuizScore(null);
-                            setCurrentQuestionIdx(0);
-                            setQuizTimerSeconds(600);
-                            setIsQuizTimerActive(true);
-                          }}
-                        >
-                          <RotateCcw size={14} />
-                          <span>Làm lại đề</span>
-                        </button>
-                      </div>
-                    </div>
+                      <div className="quiz-options-list">
+                        {item.options.map((opt, oIdx) => {
+                          const isPicked = selectedOpt === oIdx;
+                          const showGrading = quizScore !== null;
+                          const isCorrect = oIdx === item.correct;
 
-                    {/* Question Palette Navigation Bar (SS-605, SS-606) */}
-                    <div className="question-palette-bar">
-                      <span style={{ fontSize: '12px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)', marginRight: '8px' }}>
-                        Bảng câu hỏi:
-                      </span>
-                      {quizQuestions.map((q, idx) => {
-                        const isAnswered = quizAnswers[q.id] !== undefined;
-                        const isCurrent = currentQuestionIdx === idx;
-                        let paletteClass = 'palette-btn';
-                        if (isCurrent) paletteClass += ' active';
-                        if (quizScore !== null) {
-                          if (quizAnswers[q.id] === q.correct) paletteClass += ' correct';
-                          else paletteClass += ' wrong';
-                        } else if (isAnswered) {
-                          paletteClass += ' answered';
-                        }
+                          let optClass = '';
+                          if (showGrading) {
+                            if (isCorrect) optClass = 'correct';
+                            else if (isPicked && !isCorrect) optClass = 'incorrect';
+                          }
 
-                        return (
-                          <button
-                            key={q.id}
-                            type="button"
-                            className={paletteClass}
-                            onClick={() => setCurrentQuestionIdx(idx)}
-                            title={`Chuyển đến câu ${idx + 1}`}
-                          >
-                            {idx + 1}
-                          </button>
-                        );
-                      })}
-                      <span style={{ marginLeft: 'auto', fontSize: '12px', fontFamily: 'var(--font-mono)', color: 'var(--text-sub)' }}>
-                        Đã làm: {Object.keys(quizAnswers).length} / {quizQuestions.length} câu
-                      </span>
-                    </div>
-
-                    {/* Scorecard Banner if submitted (SS-607) */}
-                    {quizScore !== null && (
-                      <div className="quiz-scorecard-banner">
-                        <div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                            <Award size={20} color="#34d399" />
-                            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: '#34d399', textTransform: 'uppercase' }}>
-                              KẾT QUẢ ĐÁNH GIÁ NĂNG LỰC
-                            </span>
-                          </div>
-                          <div className="quiz-score-badge">
-                            {quizScore} / {quizQuestions.length} câu đúng
-                            <span style={{ fontSize: '16px', fontWeight: 400, color: 'var(--text-sub)', marginLeft: '12px' }}>
-                              ({Math.round((quizScore / quizQuestions.length) * 100)}% - {(quizScore / quizQuestions.length * 10).toFixed(1)} / 10 điểm)
-                            </span>
-                          </div>
-                          <p style={{ margin: '6px 0 0 0', fontSize: '13px', color: 'var(--text-sub)' }}>
-                            Thời gian hoàn thành: <strong>{quizCompletionTime || '2m 45s'}</strong> • Đánh giá:{' '}
-                            <strong style={{ color: quizScore >= 4 ? '#34d399' : '#f59e0b' }}>
-                              {quizScore >= 4 ? 'Xuất sắc! Nắm vững kiến thức bài giảng.' : 'Cần ôn tập thêm các slide được trích dẫn.'}
-                            </strong>
-                          </p>
-                        </div>
-
-                        <div style={{ display: 'flex', gap: '8px' }}>
-                          <button
-                            type="button"
-                            className={`quiz-subtab-btn ${quizFilterReview === 'all' ? 'active' : ''}`}
-                            onClick={() => setQuizFilterReview('all')}
-                            style={{ fontSize: '12px', padding: '6px 14px' }}
-                          >
-                            Tất cả câu ({quizQuestions.length})
-                          </button>
-                          <button
-                            type="button"
-                            className={`quiz-subtab-btn ${quizFilterReview === 'wrong' ? 'active' : ''}`}
-                            onClick={() => setQuizFilterReview('wrong')}
-                            style={{ fontSize: '12px', padding: '6px 14px' }}
-                          >
-                            Xem câu sai ({quizQuestions.length - quizScore})
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Questions Stream */}
-                    {quizQuestions
-                      .filter((item) => {
-                        if (quizScore === null || quizFilterReview === 'all') return true;
-                        return quizAnswers[item.id] !== item.correct;
-                      })
-                      .map((item) => {
-                        const selectedOpt = quizAnswers[item.id];
-                        const isCorrect = selectedOpt === item.correct;
-                        const originalIdx = quizQuestions.findIndex(q => q.id === item.id);
-
-                        return (
-                          <div
-                            key={item.id}
-                            className="quiz-question-card"
-                            style={{
-                              border: currentQuestionIdx === originalIdx && quizScore === null ? '1px solid #08CFFE' : undefined
-                            }}
-                          >
-                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
-                              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: '#08CFFE', fontWeight: 600 }}>
-                                CÂU HỎI {originalIdx + 1} / {quizQuestions.length}
-                              </span>
-                              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--text-muted)' }}>
-                                Căn cứ tài liệu: {item.citation}
-                              </span>
-                            </div>
-
-                            <h3 style={{ fontSize: '15.5px', color: '#ffffff', margin: '0 0 16px 0', fontWeight: 500, lineHeight: 1.5 }}>
-                              {item.q}
-                            </h3>
-
-                            <div className="quiz-options-list">
-                              {item.options.map((opt, oIdx) => {
-                                const isPicked = selectedOpt === oIdx;
-                                const showGrading = quizScore !== null;
-                                const isOptionCorrect = oIdx === item.correct;
-
-                                let optClass = '';
-                                if (showGrading) {
-                                  if (isOptionCorrect) optClass = 'correct';
-                                  else if (isPicked && !isOptionCorrect) optClass = 'incorrect';
+                          return (
+                            <div
+                              key={oIdx}
+                              className={`quiz-option-item ${optClass}`}
+                              onClick={() => {
+                                if (quizScore === null) {
+                                  setQuizAnswers({ ...quizAnswers, [item.id]: oIdx });
                                 }
-
-                                return (
-                                  <div
-                                    key={oIdx}
-                                    className={`quiz-option-item ${optClass}`}
-                                    onClick={() => {
-                                      if (quizScore === null) {
-                                        setQuizAnswers({ ...quizAnswers, [item.id]: oIdx });
-                                      }
-                                    }}
-                                  >
-                                    <div
-                                      style={{
-                                        width: '20px',
-                                        height: '20px',
-                                        borderRadius: '50%',
-                                        border: '1.5px solid rgba(255,255,255,0.4)',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        fontSize: '11px',
-                                        fontWeight: 600,
-                                        fontFamily: 'var(--font-mono)',
-                                        background: isPicked ? '#08CFFE' : 'transparent',
-                                        color: isPicked ? '#000000' : '#ffffff'
-                                      }}
-                                    >
-                                      {String.fromCharCode(65 + oIdx)}
-                                    </div>
-                                    <span style={{ flex: 1, fontSize: '13.5px' }}>{opt}</span>
-                                    {showGrading && isOptionCorrect && (
-                                      <CheckCircle size={16} color="#34d399" />
-                                    )}
-                                    {showGrading && isPicked && !isOptionCorrect && (
-                                      <XCircle size={16} color="#f43f5e" />
-                                    )}
-                                  </div>
-                                );
-                              })}
-                            </div>
-
-                            {/* Detailed Explanation & Verifiable Slide Citation (SS-607) */}
-                            {quizScore !== null && (
-                              <div style={{ marginTop: '14px', paddingTop: '12px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-                                <p style={{ margin: '0 0 6px 0', fontSize: '13px', color: isCorrect ? '#6ee7b7' : '#fda4af' }}>
-                                  <strong>{isCorrect ? '✓ Chính xác!' : '✗ Chưa chính xác:'}</strong>{' '}
-                                  Đáp án đúng là phương án <strong>{String.fromCharCode(65 + item.correct)}</strong>: {item.options[item.correct]}
-                                </p>
-
-                                {/* Button to slide open PDF Drawer with Slide Page Citation */}
-                                <button
-                                  type="button"
-                                  className="quiz-citation-badge-btn"
-                                  onClick={() => {
-                                    const pageNum = parseInt(item.citation.split('Trang ')[1]) || 1;
-                                    const docName = item.citation.split(' - ')[0] || 'Software_Engineering_Requirements_CMU.pdf';
-                                    setActiveCitation({
-                                      doc: docName,
-                                      page: pageNum,
-                                      chunkId: `quiz_chunk_${item.id}`,
-                                      cosine: 0.94,
-                                      snippet: `Nội dung đối chiếu chính xác từ giáo trình bài giảng (${docName} - Trang ${pageNum}): "${item.options[item.correct]}". Sinh viên có thể đối soát trực tiếp nội dung slide để củng cố kiến thức.`
-                                    });
-                                  }}
-                                >
-                                  <BookOpen size={12} />
-                                  <span>Đối chiếu slide: {item.citation} (Nhấp để mở slide)</span>
-                                </button>
+                              }}
+                            >
+                              <div
+                                style={{
+                                  width: '18px',
+                                  height: '18px',
+                                  borderRadius: '50%',
+                                  border: '1.5px solid rgba(255,255,255,0.4)',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  fontSize: '10px',
+                                  background: isPicked ? '#08CFFE' : 'transparent',
+                                  color: isPicked ? '#000000' : '#ffffff'
+                                }}
+                              >
+                                {String.fromCharCode(65 + oIdx)}
                               </div>
-                            )}
-                          </div>
-                        );
-                      })}
-
-                    {/* Unfinished warning popup if submitting prematurely */}
-                    {showUnfinishedWarning && (
-                      <div
-                        style={{
-                          background: 'rgba(245, 158, 11, 0.15)',
-                          border: '1px solid #f59e0b',
-                          borderRadius: '12px',
-                          padding: '16px',
-                          marginBottom: '16px',
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center'
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                          <AlertCircle size={20} color="#f59e0b" />
-                          <span style={{ fontSize: '13.5px', color: '#fcd34d' }}>
-                            Bạn còn <strong>{quizQuestions.length - Object.keys(quizAnswers).length} câu hỏi</strong> chưa chọn đáp án. Bạn có muốn nộp bài ngay không?
-                          </span>
-                        </div>
-                        <div style={{ display: 'flex', gap: '8px' }}>
-                          <button
-                            type="button"
-                            className="pill-btn-outline"
-                            onClick={() => setShowUnfinishedWarning(false)}
-                            style={{ fontSize: '12px', padding: '6px 12px' }}
-                          >
-                            Làm tiếp
-                          </button>
-                          <button
-                            type="button"
-                            className="pill-btn-solid"
-                            onClick={handleFinalizeQuizSubmit}
-                            style={{ fontSize: '12px', padding: '6px 12px', background: '#f59e0b', color: '#000000' }}
-                          >
-                            Xác nhận nộp bài
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Footer Actions & Navigation */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '20px' }}>
-                      <div style={{ display: 'flex', gap: '8px' }}>
-                        <button
-                          type="button"
-                          className="pill-btn-outline"
-                          disabled={currentQuestionIdx === 0}
-                          onClick={() => setCurrentQuestionIdx(prev => Math.max(0, prev - 1))}
-                        >
-                          ← Câu trước
-                        </button>
-                        <button
-                          type="button"
-                          className="pill-btn-outline"
-                          disabled={currentQuestionIdx === quizQuestions.length - 1}
-                          onClick={() => setCurrentQuestionIdx(prev => Math.min(quizQuestions.length - 1, prev + 1))}
-                        >
-                          Câu tiếp theo →
-                        </button>
-                      </div>
-
-                      {quizScore === null ? (
-                        <button
-                          type="button"
-                          className="pill-btn-solid"
-                          onClick={() => {
-                            const answeredCount = Object.keys(quizAnswers).length;
-                            if (answeredCount < quizQuestions.length) {
-                              setShowUnfinishedWarning(true);
-                            } else {
-                              handleFinalizeQuizSubmit();
-                            }
-                          }}
-                        >
-                          Nộp bài & Chấm điểm tức thì
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="pill-btn-solid"
-                          onClick={() => {
-                            setQuizAnswers({});
-                            setQuizScore(null);
-                            setCurrentQuestionIdx(0);
-                            setQuizTimerSeconds(600);
-                            setIsQuizTimerActive(true);
-                          }}
-                        >
-                          <RotateCcw size={14} />
-                          <span>Làm lại bài thi</span>
-                        </button>
-                      )}
-                    </div>
-                  </>
-                ) : (
-                  /* TAB: HISTORICAL QUIZ ATTEMPTS & PROGRESS CHART (SS-608) */
-                  <div className="quiz-history-view">
-                    {/* SVG Score Progression Trend Chart */}
-                    <div className="quiz-history-card">
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                        <div>
-                          <h3 style={{ margin: '0 0 4px 0', fontSize: '16px', color: '#ffffff' }}>
-                            Biểu Đồ Tiến Bộ Điểm Số Ôn Luyện (Learning Progress)
-                          </h3>
-                          <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-sub)' }}>
-                            Theo dõi xu hướng nâng cao điểm số qua các lần làm bài trắc nghiệm giáo trình môn {selectedCourse.code}.
-                          </p>
-                        </div>
-                        <div style={{ display: 'flex', gap: '16px' }}>
-                          <div style={{ textAlign: 'right' }}>
-                            <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>ĐIỂM TRUNG BÌNH</span>
-                            <div style={{ fontSize: '18px', fontWeight: 600, color: '#08CFFE', fontFamily: 'var(--font-mono)' }}>80.0%</div>
-                          </div>
-                          <div style={{ textAlign: 'right' }}>
-                            <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>TỔNG LƯỢT THI</span>
-                            <div style={{ fontSize: '18px', fontWeight: 600, color: '#34d399', fontFamily: 'var(--font-mono)' }}>{quizAttemptsHistory.length}</div>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* SVG Line Chart */}
-                      <div style={{ background: 'rgba(10, 12, 16, 0.8)', padding: '20px', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.08)' }}>
-                        <svg viewBox="0 0 500 120" style={{ width: '100%', height: '140px', overflow: 'visible' }}>
-                          {/* Grid lines */}
-                          <line x1="40" y1="20" x2="480" y2="20" stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
-                          <line x1="40" y1="60" x2="480" y2="60" stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
-                          <line x1="40" y1="100" x2="480" y2="100" stroke="rgba(255,255,255,0.1)" />
-
-                          {/* Y-axis labels */}
-                          <text x="10" y="24" fill="rgba(255,255,255,0.4)" fontSize="10" fontFamily="var(--font-mono)">100%</text>
-                          <text x="15" y="64" fill="rgba(255,255,255,0.4)" fontSize="10" fontFamily="var(--font-mono)">50%</text>
-                          <text x="20" y="104" fill="rgba(255,255,255,0.4)" fontSize="10" fontFamily="var(--font-mono)">0%</text>
-
-                          {/* Area & Trend Line */}
-                          <polygon
-                            points="60,100 60,68 260,36 460,20 460,100"
-                            fill="url(#quizGradient)"
-                            opacity="0.3"
-                          />
-                          <polyline
-                            points="60,68 260,36 460,20"
-                            fill="none"
-                            stroke="#08CFFE"
-                            strokeWidth="3"
-                          />
-
-                          {/* Data points */}
-                          <circle cx="60" cy="68" r="5" fill="#08CFFE" />
-                          <text x="50" y="58" fill="#ffffff" fontSize="10" fontFamily="var(--font-mono)">60%</text>
-
-                          <circle cx="260" cy="36" r="5" fill="#08CFFE" />
-                          <text x="250" y="26" fill="#ffffff" fontSize="10" fontFamily="var(--font-mono)">80%</text>
-
-                          <circle cx="460" cy="20" r="5" fill="#34d399" />
-                          <text x="440" y="12" fill="#34d399" fontSize="10" fontWeight="bold" fontFamily="var(--font-mono)">100%</text>
-
-                          <defs>
-                            <linearGradient id="quizGradient" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="0%" stopColor="#08CFFE" stopOpacity="0.8" />
-                              <stop offset="100%" stopColor="#08CFFE" stopOpacity="0.0" />
-                            </linearGradient>
-                          </defs>
-                        </svg>
+                              <span style={{ flex: 1, fontSize: '13.5px' }}>{opt}</span>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
+                  );
+                })}
 
-                    {/* Table of Past Attempts */}
-                    <div className="quiz-history-card">
-                      <h4 style={{ margin: '0 0 12px 0', fontSize: '15px', color: '#ffffff' }}>
-                        Lịch Sử Chi Tiết Các Lượt Làm Bài ({quizAttemptsHistory.length})
-                      </h4>
-                      <table className="quiz-history-table">
-                        <thead>
-                          <tr>
-                            <th>THỜI GIAN LÀM</th>
-                            <th>TÊN BÀI THI</th>
-                            <th>ĐIỂM SỐ</th>
-                            <th>TỶ LỆ</th>
-                            <th>THỜI GIAN</th>
-                            <th>THAO TÁC</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {quizAttemptsHistory.map((att, i) => (
-                            <tr key={att.id || i}>
-                              <td style={{ fontFamily: 'var(--font-mono)' }}>{att.date}</td>
-                              <td>{att.title}</td>
-                              <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
-                                <span style={{ color: att.pct >= 80 ? '#34d399' : '#08CFFE' }}>
-                                  {att.score} / {att.total}
-                                </span>
-                              </td>
-                              <td style={{ fontFamily: 'var(--font-mono)' }}>
-                                <span
-                                  style={{
-                                    padding: '2px 8px',
-                                    borderRadius: '4px',
-                                    background: att.pct >= 80 ? 'rgba(52, 211, 153, 0.15)' : 'rgba(8, 207, 254, 0.15)',
-                                    color: att.pct >= 80 ? '#34d399' : '#08CFFE'
-                                  }}
-                                >
-                                  {att.pct}%
-                                </span>
-                              </td>
-                              <td style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-sub)' }}>{att.duration}</td>
-                              <td>
-                                <button
-                                  type="button"
-                                  className="code-copy-btn"
-                                  style={{ padding: '4px 10px', fontSize: '11px' }}
-                                  onClick={() => {
-                                    setQuizSubTab('practice');
-                                    setQuizScore(att.score);
-                                  }}
-                                >
-                                  Xem lại kết quả
-                                </button>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '20px' }}>
+                  {quizScore !== null ? (
+                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '16px', color: '#34d399' }}>
+                      Điểm số của bạn: <strong>{quizScore} / {quizQuestions.length}</strong> ({(quizScore / quizQuestions.length * 10).toFixed(1)} / 10 điểm)
                     </div>
-                  </div>
-                )}
+                  ) : <div />}
+
+                  <button
+                    type="button"
+                    className="pill-btn-solid"
+                    onClick={() => {
+                      let correctCount = 0;
+                      quizQuestions.forEach((q) => {
+                        if (quizAnswers[q.id] === q.correct) correctCount++;
+                      });
+                      setQuizScore(correctCount);
+                    }}
+                  >
+                    Nộp bài & Chấm điểm
+                  </button>
+                </div>
               </div>
             )}
 
