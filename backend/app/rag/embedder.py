@@ -26,7 +26,9 @@ class BaseEmbeddingService(abc.ABC):
 STOPWORDS = {
     "là", "của", "và", "các", "những", "cho", "trong", "được", "với", "khi",
     "về", "gồm", "gì", "nào", "như", "thế", "theo", "tại", "ở", "này", "đó",
-    "the", "of", "and", "is", "in", "to", "a", "an", "for", "with", "on"
+    "the", "of", "and", "is", "in", "to", "a", "an", "for", "with", "on",
+    "tính", "tiếp", "tương", "ra", "sao", "bao", "nhiêu", "ai", "cách",
+    "mỗi", "một", "hai", "ba", "bốn", "năm", "cả", "lại", "đã", "sẽ", "đang"
 }
 
 
@@ -49,8 +51,9 @@ class LocalDeterministicEmbeddingService(BaseEmbeddingService):
 
         cleaned = text.lower().strip()
         tokens = [t for t in re.findall(r"\w+", cleaned) if t not in STOPWORDS]
-        
-        # Word-level features
+        if not tokens:
+            return vec.tolist()
+
         for token in tokens:
             h = int(hashlib.md5(token.encode("utf-8")).hexdigest()[:8], 16) % self._dim
             vec[h] += 1.0
@@ -86,11 +89,16 @@ class OpenAIEmbeddingService(BaseEmbeddingService):
     def dimension(self) -> int:
         return self._dim
 
-    def embed_documents(self, texts: List[str]) -> List[List[float]]:
+    def embed_documents(self, texts: List[str], batch_size: int = 32) -> List[List[float]]:
         if not texts:
             return []
-        res = self.client.embeddings.create(input=texts, model=self.model)
-        return [item.embedding for item in res.data]
+        all_embeddings: List[List[float]] = []
+        step = max(1, batch_size)
+        for i in range(0, len(texts), step):
+            batch = texts[i : i + step]
+            res = self.client.embeddings.create(input=batch, model=self.model)
+            all_embeddings.extend([item.embedding for item in res.data])
+        return all_embeddings
 
     def embed_query(self, text: str) -> List[float]:
         res = self.client.embeddings.create(input=[text], model=self.model)

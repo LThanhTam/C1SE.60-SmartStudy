@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     
     DATABASE_URL: str = "sqlite:///./smartstudy.db"
-    BACKEND_CORS_ORIGINS: Union[str, List[str]] = "http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173"
+    BACKEND_CORS_ORIGINS: Union[str, List[str]] = "http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173,http://localhost:8000,http://127.0.0.1:8000"
 
     # AI & RAG Configuration
     OPENAI_API_KEY: str = ""
@@ -22,13 +22,14 @@ class Settings(BaseSettings):
     LLM_PROVIDER: str = "mock"        # "mock", "openai", "gemini"
     
     CHROMA_PERSIST_DIR: str = os.path.join("data", "chroma_db")
-    UPLOAD_DIR: str = os.path.join("data", "uploaded_pdfs")
+    UPLOAD_DIR: str = "uploads"
     MAX_UPLOAD_SIZE_MB: int = 25
     
     CHUNK_SIZE: int = 600
     CHUNK_OVERLAP: int = 100
+    EMBEDDING_BATCH_SIZE: int = 32
     TOP_K: int = 4
-    SIMILARITY_THRESHOLD: float = 0.20
+    SIMILARITY_THRESHOLD: float = 0.50
 
     @property
     def cors_origins(self) -> List[str]:

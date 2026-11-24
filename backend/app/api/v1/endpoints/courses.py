@@ -59,6 +59,18 @@ def enroll_course(
     return CourseService.enroll_student(db=db, enrollment_code=enroll_in.enrollment_code, user_id=current_user.id)
 
 
+@router.get("/{course_id}/students")
+def get_course_students(
+    course_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """
+    Get all enrolled students in a course.
+    """
+    return CourseService.get_enrolled_students(db=db, course_id=course_id, user=current_user)
+
+
 @router.delete("/{course_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_course(
     course_id: int,

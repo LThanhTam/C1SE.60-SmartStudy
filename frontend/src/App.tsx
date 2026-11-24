@@ -1,11 +1,14 @@
 import { AuthProvider } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { UnifiedRAGApp } from './components/UnifiedRAGApp';
 
 export function App() {
   return (
-    <AuthProvider>
-      <UnifiedRAGApp />
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <UnifiedRAGApp />
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
 

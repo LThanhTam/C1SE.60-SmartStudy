@@ -108,19 +108,17 @@ export const CourseDetailModal: React.FC<CourseDetailModalProps> = ({
         <div className="documents-section">
           <div className="docs-header">
             <h4>Tài liệu bài giảng môn học ({documents.length})</h4>
-            {isLecturer && (
-              <label className="btn btn-primary btn-sm upload-label">
-                <Upload size={14} />
-                <span>{isUploading ? 'Đang nạp Vector...' : 'Upload PDF bài giảng'}</span>
-                <input
-                  type="file"
-                  accept="application/pdf"
-                  onChange={handleFileUpload}
-                  disabled={isUploading}
-                  style={{ display: 'none' }}
-                />
-              </label>
-            )}
+            <label className="btn btn-primary btn-sm upload-label">
+              <Upload size={14} />
+              <span>{isUploading ? 'Đang nạp Vector...' : 'Upload PDF bài giảng'}</span>
+              <input
+                type="file"
+                accept="application/pdf"
+                onChange={handleFileUpload}
+                disabled={isUploading}
+                style={{ display: 'none' }}
+              />
+            </label>
           </div>
 
           {uploadError && (

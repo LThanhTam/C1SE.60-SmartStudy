@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.user import User
 from app.schemas.quiz import (
+    PracticeQuizGenerateRequest,
     QuizGenerateRequest,
     QuizResponse,
     QuizSubmitRequest,
@@ -18,17 +19,32 @@ from app.core.rbac import get_current_active_user, require_roles
 router = APIRouter()
 
 
+@router.post("/quizzes/generate", response_model=QuizResponse, status_code=status.HTTP_201_CREATED)
+def generate_practice_quiz_20_to_30(
+    req: PracticeQuizGenerateRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """
+    Generate a 20-30 question Practice Quiz strictly from selected INDEXED documents
+    using stratified chunk sampling and 10-question batch generation.
+    """
+    return QuizService.generate_practice_quiz_strict(
+        db=db,
+        req=req,
+        user=current_user,
+    )
+
+
 @router.post("/courses/{course_id}/quizzes/generate", response_model=QuizResponse, status_code=status.HTTP_201_CREATED)
 def generate_quiz_from_materials(
     course_id: int,
     req: QuizGenerateRequest,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(["ADMIN", "LECTURER"])),
+    current_user: User = Depends(get_current_active_user),
 ):
     """
-    AI-assisted Practice Quiz Generator:
-    Extracts key course chunks, generates multiple-choice questions with 4 options,
-    correct answer, detailed explanation, and source document/page citation.
+    Course-scoped Practice Quiz Generator.
     """
     return QuizService.generate_quiz(
         db=db,
@@ -57,7 +73,7 @@ def get_quiz(
     current_user: User = Depends(get_current_active_user),
 ):
     """
-    Get quiz questions for practicing.
+    Get quiz questions for practicing (student-safe: omits answer keys).
     """
     return QuizService.get_quiz_by_id(db=db, quiz_id=quiz_id, user=current_user)
 
@@ -70,8 +86,8 @@ def submit_quiz_attempt(
     current_user: User = Depends(get_current_active_user),
 ):
     """
-    Submit answers, get instant automated grading, explanations,
-    and direct reference links to lecture slides/page numbers.
+    Submit answers, perform server-side grading (score/10 & classification),
+    persist QuizAttempt + QuizAttemptAnswer records, and return personalized Study Advice.
     """
     return QuizService.submit_attempt(
         db=db,
@@ -81,6 +97,18 @@ def submit_quiz_attempt(
     )
 
 
+@router.get("/quiz-attempts/{attempt_id}", response_model=QuizResultResponse)
+def get_quiz_attempt_detail(
+    attempt_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """
+    Review full results, per-question explanations, and personalized study advice of a past attempt.
+    """
+    return QuizService.get_attempt_detail(db=db, attempt_id=attempt_id, user=current_user)
+
+
 @router.put("/quizzes/{quiz_id}", response_model=QuizResponse)
 def update_quiz_details(
     quiz_id: int,
@@ -88,9 +116,6 @@ def update_quiz_details(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles(["ADMIN", "LECTURER"])),
 ):
-    """
-    Update quiz title and description before or after publishing.
-    """
     return QuizService.update_quiz(db=db, quiz_id=quiz_id, req=req, user=current_user)
 
 
@@ -98,11 +123,8 @@ def update_quiz_details(
 def delete_quiz(
     quiz_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_roles(["ADMIN", "LECTURER"])),
+    current_user: User = Depends(get_current_active_user),
 ):
-    """
-    Delete a quiz and its questions/attempts.
-    """
     return QuizService.delete_quiz(db=db, quiz_id=quiz_id, user=current_user)
 
 
@@ -112,9 +134,6 @@ def get_quiz_attempts(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    """
-    Get attempt history for a specific quiz.
-    """
     return QuizService.get_quiz_attempts(db=db, quiz_id=quiz_id, user=current_user)
 
 
@@ -124,7 +143,4 @@ def get_course_quiz_attempts(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    """
-    Get all quiz attempt history for the student in this course to plot progress charts.
-    """
     return QuizService.get_course_attempts(db=db, course_id=course_id, user=current_user)

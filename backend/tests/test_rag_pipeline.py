@@ -97,3 +97,40 @@ def test_insufficient_information_fallback(populated_vector_store):
     assert ans["has_insufficient_info"] is True
     assert INSUFFICIENT_INFO_MESSAGE in ans["text"]
     assert len(ans["citations"]) == 0
+
+
+def test_selected_document_ids_scoping(populated_vector_store):
+    """
+    Test NotebookLM source selection: queries scoped strictly to selected document IDs.
+    """
+    vs, embedder = populated_vector_store
+    retriever = CourseScopedRetriever(vector_store=vs, embedder=embedder)
+
+    # 1. Scoped to document 101 -> returns chunks from doc 101
+    res = retriever.retrieve(
+        query="Yêu cầu hệ thống",
+        course_id=1,
+        selected_document_ids=[101],
+        threshold=0.2,
+    )
+    assert len(res) > 0
+    for chunk in res:
+        assert chunk.document_id == 101
+
+    # 2. Scoped to a document that doesn't exist -> 0 chunks
+    res_empty = retriever.retrieve(
+        query="Yêu cầu hệ thống",
+        course_id=1,
+        selected_document_ids=[999],
+        threshold=0.2,
+    )
+    assert len(res_empty) == 0
+
+    # 3. Empty list of documents (0 sources selected) -> 0 chunks
+    res_zero = retriever.retrieve(
+        query="Yêu cầu hệ thống",
+        course_id=1,
+        selected_document_ids=[],
+        threshold=0.2,
+    )
+    assert len(res_zero) == 0

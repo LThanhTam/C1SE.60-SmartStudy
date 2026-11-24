@@ -19,6 +19,7 @@ class ChromaVectorStore:
         self,
         chunks: List[PageAwareChunk],
         embeddings: List[List[float]],
+        batch_size: int = 64,
     ) -> List[str]:
         if not chunks:
             return []
@@ -27,7 +28,7 @@ class ChromaVectorStore:
         documents: List[str] = []
         metadatas: List[Dict[str, Any]] = []
 
-        for idx, chunk in enumerate(chunks):
+        for chunk in chunks:
             chunk_id = f"c{chunk.course_id}_d{chunk.document_id}_p{chunk.page_number}_i{chunk.chunk_index}"
             ids.append(chunk_id)
             documents.append(chunk.text)
@@ -40,12 +41,15 @@ class ChromaVectorStore:
                 "token_count": int(chunk.token_count),
             })
 
-        self.collection.upsert(
-            ids=ids,
-            embeddings=embeddings,
-            documents=documents,
-            metadatas=metadatas,
-        )
+        step = max(1, batch_size)
+        for start in range(0, len(ids), step):
+            end = start + step
+            self.collection.upsert(
+                ids=ids[start:end],
+                embeddings=embeddings[start:end],
+                documents=documents[start:end],
+                metadatas=metadatas[start:end],
+            )
         return ids
 
     def query(
@@ -53,16 +57,41 @@ class ChromaVectorStore:
         course_id: int,
         query_embedding: List[float],
         top_k: int = 4,
+        selected_document_ids: Optional[List[int]] = None,
     ) -> List[Dict[str, Any]]:
         """
-        Executes similarity search strictly partitioned by course_id (RBAC metadata isolation).
+        Executes similarity search strictly partitioned by course_id (RBAC metadata isolation),
+        and optionally scoped to selected_document_ids (NotebookLM source selection).
         """
-        # ChromaDB cosine distance: 0 = identical, 1 = orthogonal, 2 = opposite
-        # Similarity score = 1 - distance
+        # If user explicitly selected 0 documents, return empty immediately
+        if selected_document_ids is not None and len(selected_document_ids) == 0:
+            return []
+
+        # Build where clause
+        where_clause: Dict[str, Any]
+        if selected_document_ids:
+            doc_ids = [int(d) for d in selected_document_ids]
+            if len(doc_ids) == 1:
+                where_clause = {
+                    "$and": [
+                        {"course_id": int(course_id)},
+                        {"document_id": doc_ids[0]},
+                    ]
+                }
+            else:
+                where_clause = {
+                    "$and": [
+                        {"course_id": int(course_id)},
+                        {"document_id": {"$in": doc_ids}},
+                    ]
+                }
+        else:
+            where_clause = {"course_id": int(course_id)}
+
         results = self.collection.query(
             query_embeddings=[query_embedding],
             n_results=top_k,
-            where={"course_id": int(course_id)},
+            where=where_clause,
             include=["documents", "metadatas", "distances"],
         )
 

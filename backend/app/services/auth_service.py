@@ -27,6 +27,16 @@ class AuthService:
             )
 
         role_name = (user_in.role_name or "STUDENT").upper()
+        if role_name == "ADMIN":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Không được phép tự đăng ký tài khoản Quản trị viên (ADMIN)."
+            )
+        if role_name not in ("STUDENT", "LECTURER"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Vai trò '{role_name}' không hợp lệ."
+            )
         role = db.query(Role).filter(Role.name == role_name).first()
         if not role:
             role = Role(name=role_name, description=f"{role_name} role")
@@ -81,6 +91,22 @@ class AuthService:
         db.add(new_user)
         db.commit()
         db.refresh(new_user)
+
+        # Auto-enroll if valid enrollment_code was supplied
+        if reg_in.enrollment_code and reg_in.enrollment_code.strip():
+            from app.models.course import Course, CourseEnrollment
+            course = db.query(Course).filter(
+                Course.enrollment_code == reg_in.enrollment_code.strip().upper()
+            ).first()
+            if course:
+                exists = db.query(CourseEnrollment).filter(
+                    CourseEnrollment.course_id == course.id,
+                    CourseEnrollment.user_id == new_user.id,
+                ).first()
+                if not exists:
+                    db.add(CourseEnrollment(course_id=course.id, user_id=new_user.id))
+                    db.commit()
+
         return UserResponse.model_validate(new_user)
 
     @staticmethod

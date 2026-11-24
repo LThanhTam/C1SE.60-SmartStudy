@@ -1,9 +1,12 @@
+import os
+import shutil
 import random
 import string
-from typing import List, Optional
+from typing import List, Optional, Dict, Any
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.models.course import Course, CourseEnrollment
 from app.models.document import Document
 from app.models.user import User
@@ -122,11 +125,43 @@ class CourseService:
         if role_name != "ADMIN" and course.creator_id != user.id:
             raise HTTPException(status_code=403, detail="Chỉ Giảng viên tạo môn hoặc Admin mới có quyền xóa môn học.")
 
-        # Cleanup vector store for this course
+        # 1. Cleanup vector store for this course
         try:
             get_vector_store().delete_by_course(course_id=course_id)
         except Exception:
             pass
 
+        # 2. Cleanup physical uploaded files
+        course_dir = os.path.join(settings.UPLOAD_DIR, f"course_{course_id}")
+        if os.path.exists(course_dir):
+            try:
+                shutil.rmtree(course_dir)
+            except OSError:
+                pass
+
+        # 3. Delete database record
         db.delete(course)
         db.commit()
+
+    @staticmethod
+    def get_enrolled_students(db: Session, course_id: int, user: User) -> List[Dict[str, Any]]:
+        course = CourseService.get_course_by_id(db=db, course_id=course_id, user=user)
+
+        enrollments = db.query(CourseEnrollment).filter(CourseEnrollment.course_id == course_id).all()
+        results = []
+        for idx, e in enumerate(enrollments, 1):
+            u = e.user
+            if not u:
+                continue
+            mssv = u.email.split("@")[0]
+            role_label = u.role.name if u.role else "STUDENT"
+            results.append({
+                "id": str(u.id),
+                "mssv": mssv,
+                "name": u.full_name,
+                "email": u.email,
+                "role": role_label,
+                "date": e.enrolled_at.strftime("%d/%m/%Y") if e.enrolled_at else "01/09/2026",
+                "status": "Đang học" if u.is_active else "Bị khóa"
+            })
+        return results

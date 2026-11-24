@@ -1,7 +1,7 @@
 import axios from 'axios';
 import type { TokenResponse, LoginPayload, RegisterPayload, User } from '../types/auth';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
+export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api/v1';
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -27,7 +27,7 @@ apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
       originalRequest._retry = true;
       const refreshToken = localStorage.getItem('smartstudy_refresh_token');
       if (refreshToken) {
@@ -54,7 +54,6 @@ apiClient.interceptors.response.use(
   }
 );
 
-// API methods
 export const authApi = {
   login: async (payload: LoginPayload): Promise<TokenResponse> => {
     const res = await apiClient.post<TokenResponse>('/auth/login', payload);
@@ -109,6 +108,10 @@ export const courseApi = {
     const res = await apiClient.post('/courses/enroll', { enrollment_code });
     return res.data;
   },
+  getStudents: async (courseId: number): Promise<any[]> => {
+    const res = await apiClient.get(`/courses/${courseId}/students`);
+    return res.data;
+  },
   deleteCourse: async (courseId: number): Promise<void> => {
     await apiClient.delete(`/courses/${courseId}`);
   },
@@ -119,14 +122,46 @@ export const documentApi = {
     const res = await apiClient.get(`/courses/${courseId}/documents`);
     return res.data;
   },
-  uploadDocument: async (courseId: number, file: File, title?: string): Promise<any> => {
+  getDocument: async (documentId: number): Promise<any> => {
+    const res = await apiClient.get(`/documents/${documentId}`);
+    return res.data;
+  },
+  uploadDocument: async (
+    courseId: number,
+    file: File,
+    title?: string,
+    onProgress?: (percent: number) => void
+  ): Promise<any> => {
     const formData = new FormData();
     formData.append('file', file);
     if (title) formData.append('title', title);
     const res = await apiClient.post(`/courses/${courseId}/documents`, formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
+      onUploadProgress: (evt) => {
+        if (onProgress && evt.total) {
+          const pct = Math.min(95, Math.round((evt.loaded * 100) / evt.total));
+          onProgress(pct);
+        }
+      },
     });
     return res.data;
+  },
+  reindexDocument: async (documentId: number): Promise<any> => {
+    const res = await apiClient.post(`/documents/${documentId}/reindex`);
+    return res.data;
+  },
+  downloadDocument: async (documentId: number, filename: string): Promise<void> => {
+    const res = await apiClient.get(`/documents/${documentId}/download`, {
+      responseType: 'blob',
+    });
+    const blobUrl = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
+    const link = document.createElement('a');
+    link.href = blobUrl;
+    link.setAttribute('download', filename || `document_${documentId}.pdf`);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(blobUrl);
   },
   deleteDocument: async (documentId: number): Promise<void> => {
     await apiClient.delete(`/documents/${documentId}`);
@@ -146,8 +181,12 @@ export const chatApi = {
     const res = await apiClient.get(`/chat-sessions/${sessionId}/messages`);
     return res.data;
   },
-  sendQuery: async (sessionId: string, query: string): Promise<any> => {
-    const res = await apiClient.post(`/chat-sessions/${sessionId}/query`, { query, top_k: 4 });
+  sendQuery: async (sessionId: string, query: string, selected_document_ids?: number[]): Promise<any> => {
+    const res = await apiClient.post(`/chat-sessions/${sessionId}/query`, {
+      query,
+      top_k: 4,
+      selected_document_ids,
+    });
     return res.data;
   },
   updateSession: async (sessionId: string, title: string): Promise<any> => {
@@ -155,26 +194,75 @@ export const chatApi = {
     return res.data;
   },
   deleteSession: async (sessionId: string): Promise<any> => {
-    const res = await apiClient.delete(`/chat-sessions/${sessionId}`);
-    return res.data;
+    await apiClient.delete(`/chat-sessions/${sessionId}`);
   },
 };
+
+export interface SubmitAnswerPayload {
+  question_id: number;
+  selected_option: 'A' | 'B' | 'C' | 'D' | null;
+}
 
 export const quizApi = {
   getQuizzes: async (courseId: number): Promise<any[]> => {
     const res = await apiClient.get(`/courses/${courseId}/quizzes`);
     return res.data;
   },
-  generateQuiz: async (courseId: number, title: string, num_questions: number = 5): Promise<any> => {
-    const res = await apiClient.post(`/courses/${courseId}/quizzes/generate`, { title, num_questions });
+  generatePracticeQuiz: async (payload: {
+    course_id: number;
+    selected_document_ids: number[];
+    num_questions: number;
+    difficulty: 'easy' | 'medium' | 'hard' | 'mixed';
+    title?: string;
+    description?: string;
+  }): Promise<any> => {
+    const res = await apiClient.post('/quizzes/generate', payload);
+    return res.data;
+  },
+  generateQuiz: async (
+    courseId: number,
+    title: string,
+    num_questions: number = 20,
+    document_ids?: number[],
+    difficulty: 'easy' | 'medium' | 'hard' | 'mixed' = 'mixed'
+  ): Promise<any> => {
+    const res = await apiClient.post(`/courses/${courseId}/quizzes/generate`, {
+      title,
+      num_questions,
+      document_ids,
+      selected_document_ids: document_ids,
+      difficulty,
+    });
     return res.data;
   },
   getQuiz: async (quizId: number): Promise<any> => {
     const res = await apiClient.get(`/quizzes/${quizId}`);
     return res.data;
   },
-  submitQuiz: async (quizId: number, answers: number[]): Promise<any> => {
-    const res = await apiClient.post(`/quizzes/${quizId}/submit`, { answers });
+  submitQuiz: async (
+    quizId: number,
+    answers: SubmitAnswerPayload[] | number[],
+    duration_seconds: number = 0
+  ): Promise<any> => {
+    const res = await apiClient.post(`/quizzes/${quizId}/submit`, {
+      answers,
+      duration_seconds,
+    });
     return res.data;
+  },
+  getQuizAttempts: async (quizId: number): Promise<any[]> => {
+    const res = await apiClient.get(`/quizzes/${quizId}/attempts`);
+    return res.data;
+  },
+  getCourseAttempts: async (courseId: number): Promise<any[]> => {
+    const res = await apiClient.get(`/courses/${courseId}/quiz-attempts`);
+    return res.data;
+  },
+  getAttemptDetail: async (attemptId: string): Promise<any> => {
+    const res = await apiClient.get(`/quiz-attempts/${attemptId}`);
+    return res.data;
+  },
+  deleteQuiz: async (quizId: number): Promise<void> => {
+    await apiClient.delete(`/quizzes/${quizId}`);
   },
 };

@@ -1,3 +1,8 @@
+# Environment files
+.env
+.env.local
+*.env
+
 # Python & Virtual Environments
 __pycache__/
 *.py[cod]
@@ -11,7 +16,17 @@ ENV/
 *.db
 *.sqlite3
 
-# ChromaDB & Vector cache
+# Temporary & Lock files
+.~lock.*#
+.~lock.*
+*.tmp
+
+# ChromaDB & Vector cache & Uploaded PDFs
+uploads/
+backend/uploads/
+.pytest_cache/
+backend/.pytest_cache/
+computer-mcp/
 data/chroma_db/
 data/eval_test_chroma*
 data/uploaded_pdfs/*

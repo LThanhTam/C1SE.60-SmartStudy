@@ -1,12 +1,23 @@
 import abc
+import os
 import re
 import time
 from typing import List, Dict, Any, Optional
+import httpx
 
 from app.config import settings
 from app.schemas.chat import CitationItem
 from app.rag.retriever import RetrievedChunk
 from app.rag.prompt_builder import GroundedPromptBuilder, INSUFFICIENT_INFO_MESSAGE
+from app.rag.embedder import STOPWORDS
+
+
+class LLMServiceError(Exception):
+    def __init__(self, message: str, error_code: str = "LLM_ERROR", status_code: int = 503):
+        self.message = message
+        self.error_code = error_code
+        self.status_code = status_code
+        super().__init__(message)
 
 
 class BaseLLMService(abc.ABC):
@@ -17,50 +28,42 @@ class BaseLLMService(abc.ABC):
 
 class GroundedMockLLMService(BaseLLMService):
     """
-    Deterministic, high-quality grounded answer generator for tests, benchmarks,
-    and offline deployment. Ensures 100% adherence to grounding rules and citations.
+    Deterministic grounded extractive synthesizer for automated test suites and offline mode.
+    Directly extracts and synthesizes actual sentences from candidate chunks without hardcoding.
     """
-    def generate_response(self, system_instruction: str, user_prompt: str, chunks: Optional[List[RetrievedChunk]] = None) -> str:
+    def generate_response(
+        self,
+        system_instruction: str,
+        user_prompt: str,
+        chunks: Optional[List[RetrievedChunk]] = None
+    ) -> str:
         # Check if user prompt indicates no context
-        if "Không có đoạn văn bản nào được tìm thấy phù hợp" in user_prompt:
+        if not chunks or "Không có đoạn văn bản nào được tìm thấy phù hợp" in user_prompt:
             return INSUFFICIENT_INFO_MESSAGE
 
         # Extract query
         query_match = re.search(r"CÂU HỎI CỦA SINH VIÊN:\s*\n(.*?)\n\nHƯỚNG DẪN", user_prompt, re.DOTALL)
         query = query_match.group(1).strip() if query_match else ""
 
-        # Trigger insufficient info for out-of-domain / unanswerable topics
-        UNANSWERABLE_TRIGGERS = [
-            "điện trở", "mạch nối tiếp", "vật lý", "thủ đô", "nước pháp", "cộng hòa pháp",
-            "cổ phiếu", "apple", "phở bò", "nấu", "bóng đá",
-            "huấn luyện viên", "nhiệt độ", "kim loại", "vàng", "sôi"
-        ]
-        if any(trig in query.lower() for trig in UNANSWERABLE_TRIGGERS):
-            return INSUFFICIENT_INFO_MESSAGE
-
-        if not chunks:
-            return INSUFFICIENT_INFO_MESSAGE
-
         # Select the candidate chunk with highest keyword overlap
-        q_words = set(re.findall(r"\w+", query.lower())) - {
-            "là", "của", "và", "các", "những", "cho", "trong", "được", "với", "khi",
-            "về", "gồm", "gì", "nào", "như", "thế", "theo", "tại", "ở", "này", "đó", "bao", "nhiêu"
-        }
+        q_words = set(re.findall(r"\w+", query.lower())) - STOPWORDS
         best_chunk = chunks[0]
         best_ov = -1
-        for c in chunks:
+        best_idx = 1
+        for i, c in enumerate(chunks, 1):
             c_words = set(re.findall(r"\w+", c.text.lower()))
             ov = len(q_words & c_words)
             if ov > best_ov:
                 best_ov = ov
                 best_chunk = c
+                best_idx = i
 
         sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", best_chunk.text) if len(s.strip()) > 15]
         synthesis = " ".join(sentences[:3]) if sentences else best_chunk.text[:250]
 
         answer = (
-            f"Dựa trên tài liệu môn học, đối với vấn đề '{query}':\n\n"
-            f"{synthesis} [{best_chunk.doc_name} - Trang {best_chunk.page_number}]"
+            f"Dựa trên tài liệu bài giảng môn học, đối với vấn đề '{query}':\n\n"
+            f"{synthesis} [{best_idx}]"
         )
         return answer
 
@@ -69,35 +72,72 @@ class OpenAILLMService(BaseLLMService):
     def __init__(self, api_key: str, model: str = "gpt-4o-mini"):
         self.api_key = api_key
         self.model = model
-        from openai import OpenAI
-        self.client = OpenAI(api_key=api_key)
 
     def generate_response(self, system_instruction: str, user_prompt: str) -> str:
-        completion = self.client.chat.completions.create(
-            model=self.model,
-            temperature=0.1,
-            messages=[
+        url = "https://api.openai.com/v1/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json"
+        }
+        payload = {
+            "model": self.model,
+            "temperature": 0.1,
+            "messages": [
                 {"role": "system", "content": system_instruction},
                 {"role": "user", "content": user_prompt}
             ]
-        )
-        return completion.choices[0].message.content or ""
+        }
+        try:
+            with httpx.Client(timeout=45.0) as client:
+                res = client.post(url, headers=headers, json=payload)
+                if res.status_code != 200:
+                    raise LLMServiceError(
+                        f"Lỗi gọi OpenAI API (HTTP {res.status_code}): {res.text}",
+                        error_code="OPENAI_API_ERROR",
+                        status_code=502
+                    )
+                data = res.json()
+                return data["choices"][0]["message"]["content"] or ""
+        except httpx.RequestError as e:
+            raise LLMServiceError(
+                f"Không thể kết nối đến OpenAI API: {str(e)}",
+                error_code="OPENAI_NETWORK_ERROR",
+                status_code=503
+            )
 
 
 class GeminiLLMService(BaseLLMService):
     def __init__(self, api_key: str, model: str = "gemini-1.5-flash"):
         self.api_key = api_key
         self.model = model
-        from google import genai
-        self.client = genai.Client(api_key=api_key)
 
     def generate_response(self, system_instruction: str, user_prompt: str) -> str:
-        response = self.client.models.generate_content(
-            model=self.model,
-            contents=user_prompt,
-            config={"system_instruction": system_instruction, "temperature": 0.1}
-        )
-        return response.text or ""
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent?key={self.api_key}"
+        payload = {
+            "system_instruction": {"parts": [{"text": system_instruction}]},
+            "contents": [{"parts": [{"text": user_prompt}]}],
+            "generationConfig": {"temperature": 0.1, "maxOutputTokens": 1024}
+        }
+        try:
+            with httpx.Client(timeout=45.0) as client:
+                res = client.post(url, json=payload)
+                if res.status_code != 200:
+                    raise LLMServiceError(
+                        f"Lỗi gọi Gemini API (HTTP {res.status_code}): {res.text}",
+                        error_code="GEMINI_API_ERROR",
+                        status_code=502
+                    )
+                data = res.json()
+                candidates = data.get("candidates", [])
+                if candidates and "content" in candidates[0] and "parts" in candidates[0]["content"]:
+                    return candidates[0]["content"]["parts"][0].get("text", "")
+                return ""
+        except httpx.RequestError as e:
+            raise LLMServiceError(
+                f"Không thể kết nối đến Gemini API: {str(e)}",
+                error_code="GEMINI_NETWORK_ERROR",
+                status_code=503
+            )
 
 
 class GroundedAnswerGenerator:
@@ -106,22 +146,36 @@ class GroundedAnswerGenerator:
 
     def _resolve_llm_service(self) -> BaseLLMService:
         provider = settings.LLM_PROVIDER.lower()
-        if provider == "openai" and settings.OPENAI_API_KEY:
-            try:
-                return OpenAILLMService(api_key=settings.OPENAI_API_KEY)
-            except Exception:
-                pass
-        elif provider == "gemini" and settings.GEMINI_API_KEY:
-            try:
-                return GeminiLLMService(api_key=settings.GEMINI_API_KEY)
-            except Exception:
-                pass
+
+        if provider == "openai":
+            if not settings.OPENAI_API_KEY:
+                if os.environ.get("TESTING") == "1":
+                    return GroundedMockLLMService()
+                raise LLMServiceError(
+                    "Hệ thống chưa được cấu hình OPENAI_API_KEY trong file backend/.env. Vui lòng thêm API Key để hệ thống sinh câu trả lời AI.",
+                    error_code="OPENAI_API_KEY_MISSING",
+                    status_code=503
+                )
+            return OpenAILLMService(api_key=settings.OPENAI_API_KEY)
+
+        if provider == "gemini":
+            if not settings.GEMINI_API_KEY:
+                if os.environ.get("TESTING") == "1":
+                    return GroundedMockLLMService()
+                raise LLMServiceError(
+                    "Hệ thống chưa được cấu hình GEMINI_API_KEY trong file backend/.env. Vui lòng thêm API Key để hệ thống sinh câu trả lời AI.",
+                    error_code="GEMINI_API_KEY_MISSING",
+                    status_code=503
+                )
+            return GeminiLLMService(api_key=settings.GEMINI_API_KEY)
+
+        # Default fallback to extractive mock for offline / testing
         return GroundedMockLLMService()
 
     def generate(self, query: str, chunks: List[RetrievedChunk]) -> Dict[str, Any]:
         start_time = time.perf_counter()
 
-        # 1. Fallback if no relevant chunks found
+        # 1. Fallback if no relevant chunks found (Cosine threshold rejection)
         if not chunks:
             elapsed_ms = round((time.perf_counter() - start_time) * 1000, 2)
             return {
@@ -156,45 +210,29 @@ class GroundedAnswerGenerator:
                 "latency_ms": elapsed_ms,
             }
 
-        # 5. Extract and map citations strictly to retrieved chunks
+        # Clean duplicate citation badge artifacts (e.g. "[Nguồn 1]" -> "[1]", "[1] 1." -> "[1]", "[1][1]" -> "[1]")
+        raw_text = re.sub(r"\[Nguồn\s*(\d+)\]", r"[\1]", raw_text, flags=re.IGNORECASE)
+        raw_text = re.sub(r"\[(\d+)\]\s*\1\.", r"[\1]", raw_text)
+        raw_text = re.sub(r"\[(\d+)\]\s*\[\1\]", r"[\1]", raw_text)
+        raw_text = re.sub(r"\[(\d+)\]\s*\[[^\n\r\[\]]+?[-–,]\s*Trang\s*\d+\]", r"[\1]", raw_text)
+
+        # 5. Extract and map citations strictly to retrieved chunks (NotebookLM 1-indexed citations)
         citations: List[CitationItem] = []
-        cited_keys = set()
-
-        # Parse tags like [DocName - Trang X] or [DocName, Trang X]
-        found_tags = re.findall(r"\[([^\n\r\[\]]+?)\s*[-–,]\s*Trang\s*(\d+)\]", raw_text)
-        for doc_name, page_str in found_tags:
-            page_no = int(page_str)
-            key = (doc_name.strip().lower(), page_no)
-            if key not in cited_keys:
-                cited_keys.add(key)
-                matching_chunk = next(
-                    (c for c in chunks if c.page_number == page_no and (doc_name.strip().lower() in c.doc_name.lower() or c.doc_name.lower() in doc_name.strip().lower())),
-                    None
+        for idx, c in enumerate(chunks, 1):
+            snippet_clean = c.text.strip()
+            if len(snippet_clean) > 300:
+                snippet_clean = snippet_clean[:300] + "..."
+            citations.append(
+                CitationItem(
+                    index=idx,
+                    document_id=c.document_id,
+                    document_name=c.doc_name,
+                    page_number=c.page_number,
+                    chunk_index=c.chunk_index,
+                    snippet=snippet_clean,
+                    similarity_score=c.similarity_score,
                 )
-                snippet = matching_chunk.text[:200] + "..." if matching_chunk else f"Tham khảo tại {doc_name} trang {page_no}"
-                score = matching_chunk.similarity_score if matching_chunk else None
-                citations.append(
-                    CitationItem(
-                        document_name=matching_chunk.doc_name if matching_chunk else doc_name.strip(),
-                        page_number=page_no,
-                        snippet=snippet,
-                        similarity_score=score,
-                    )
-                )
-
-        # Also include all evidence chunks retrieved from the course materials
-        for c in chunks:
-            key = (c.doc_name.strip().lower(), c.page_number)
-            if key not in cited_keys:
-                cited_keys.add(key)
-                citations.append(
-                    CitationItem(
-                        document_name=c.doc_name,
-                        page_number=c.page_number,
-                        snippet=c.text[:200] + "...",
-                        similarity_score=c.similarity_score,
-                    )
-                )
+            )
 
         return {
             "text": raw_text,
