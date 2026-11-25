@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { X, UserPlus, AlertCircle } from 'lucide-react';
 import type { StudentItem } from './StudentsView';
-import { authApi } from '../services/api';
 
 interface RegisterModalProps {
   isOpen: boolean;
@@ -28,6 +27,7 @@ export const RegisterModal: React.FC<RegisterModalProps> = ({
 
   if (!isOpen) return null;
 
+  // Real-time DTU MSSV validation helper (Khóa K27 đến K32: đầu từ 27 đến 32)
   const checkMssvValidity = (val: string) => {
     const clean = val.trim();
     if (!clean) return { valid: false, message: '' };
@@ -57,7 +57,7 @@ export const RegisterModal: React.FC<RegisterModalProps> = ({
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
@@ -77,42 +77,20 @@ export const RegisterModal: React.FC<RegisterModalProps> = ({
     }
 
     setIsSubmitting(true);
-    try {
-      const createdUser = await authApi.registerStudent({
-        email: email.trim(),
-        full_name: fullName.trim(),
-        mssv: mssv.trim(),
-        student_class: studentClass.trim(),
-        password,
-        enrollment_code: enrollCode.trim() || undefined,
-      });
-
-      const loginRes = await authApi.login({ email: email.trim(), password });
-      localStorage.setItem('smartstudy_access_token', loginRes.access_token);
-      localStorage.setItem('smartstudy_refresh_token', loginRes.refresh_token);
-      localStorage.setItem('smartstudy_user', JSON.stringify(loginRes.user));
-
+    setTimeout(() => {
+      setIsSubmitting(false);
       const newStudent: StudentItem = {
-        id: String(createdUser.id),
+        id: `st_${Date.now()}`,
         mssv: mssv.trim(),
-        name: createdUser.full_name,
-        email: createdUser.email,
+        name: fullName.trim(),
+        email: email.trim(),
         role: studentClass.trim() || 'Sinh viên CMU',
         date: new Date().toLocaleDateString('vi-VN'),
         status: 'Đang học'
       };
       onRegisterSuccess(newStudent);
       onClose();
-    } catch (err: any) {
-      const detail = err.response?.data?.detail;
-      setError(
-        typeof detail === 'string'
-          ? detail
-          : detail?.message || 'Không thể đăng ký tài khoản. Vui lòng kiểm tra lại thông tin hoặc kết nối máy chủ.'
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
+    }, 500);
   };
 
   return (

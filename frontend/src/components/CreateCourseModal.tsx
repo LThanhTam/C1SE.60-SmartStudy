@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
-import { X, BookPlus, AlertCircle } from 'lucide-react';
-import { courseApi } from '../services/api';
+import { X, BookPlus } from 'lucide-react';
 
 interface CreateCourseModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onCreateSuccess: (course: { id: number; code: string; title: string; count: number; collection: string; enrollmentCode?: string }) => void;
+  onCreateSuccess: (course: { id: number; code: string; title: string; count: number; collection: string }) => void;
 }
 
 export const CreateCourseModal: React.FC<CreateCourseModalProps> = ({
@@ -15,45 +14,23 @@ export const CreateCourseModal: React.FC<CreateCourseModalProps> = ({
 }) => {
   const [code, setCode] = useState('');
   const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!isOpen) return null;
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!code.trim() || !title.trim()) return;
-    setErrorMsg(null);
-    setIsSubmitting(true);
 
-    try {
-      const created = await courseApi.createCourse({
-        course_code: code.trim().toUpperCase(),
-        title: title.trim(),
-        description: description.trim() || undefined,
-      });
+    const newCourse = {
+      id: Date.now(),
+      code: code.trim().toUpperCase(),
+      title: title.trim(),
+      count: 0,
+      collection: `course_${code.trim().toLowerCase().replace(/[^a-z0-9]/g, '_')}`
+    };
 
-      const newCourse = {
-        id: created.id,
-        code: created.course_code,
-        title: created.title,
-        count: 0,
-        collection: `course_${created.id}`,
-        enrollmentCode: created.enrollment_code,
-      };
-
-      onCreateSuccess(newCourse);
-      setCode('');
-      setTitle('');
-      setDescription('');
-      onClose();
-    } catch (err: any) {
-      const detail = err.response?.data?.detail;
-      setErrorMsg(typeof detail === 'string' ? detail : 'Không thể tạo môn học mới.');
-    } finally {
-      setIsSubmitting(false);
-    }
+    onCreateSuccess(newCourse);
+    onClose();
   };
 
   return (
@@ -85,24 +62,6 @@ export const CreateCourseModal: React.FC<CreateCourseModalProps> = ({
           </p>
         </div>
 
-        {errorMsg && (
-          <div style={{
-            padding: '10px 14px',
-            borderRadius: '8px',
-            backgroundColor: 'var(--danger-bg)',
-            border: '1px solid var(--danger-border)',
-            color: 'var(--danger-text)',
-            fontSize: '13px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            marginBottom: '14px'
-          }}>
-            <AlertCircle size={16} style={{ flexShrink: 0 }} />
-            <span>{errorMsg}</span>
-          </div>
-        )}
-
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div>
             <label className="form-label">Mã Môn Học *</label>
@@ -129,25 +88,14 @@ export const CreateCourseModal: React.FC<CreateCourseModalProps> = ({
             />
           </div>
 
-          <div>
-            <label className="form-label">Mô Tả Môn Học</label>
-            <input
-              type="text"
-              className="form-input"
-              placeholder="Mô tả ngắn nội dung học phần..."
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </div>
-
           <button
             type="submit"
-            disabled={!code.trim() || !title.trim() || isSubmitting}
+            disabled={!code.trim() || !title.trim()}
             className="btn-academic btn-primary"
             style={{ width: '100%', padding: '10px' }}
           >
             <BookPlus size={15} />
-            <span>{isSubmitting ? 'Đang khởi tạo...' : 'Tạo Môn Học & Kích Hoạt Phân Vùng Vector'}</span>
+            <span>Tạo Môn Học & Kích Hoạt Phân Vùng Vector</span>
           </button>
         </form>
       </div>

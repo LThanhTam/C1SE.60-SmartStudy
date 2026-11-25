@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { X, LogIn, AlertCircle } from 'lucide-react';
-import { authApi, courseApi } from '../services/api';
+import { X, LogIn } from 'lucide-react';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -20,14 +19,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [password, setPassword] = useState('Password@123');
   const [showEnrollInput, setShowEnrollInput] = useState(false);
   const [enrollCode, setEnrollCode] = useState('');
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!isOpen) return null;
 
   const handleSelectTab = (tab: 'student' | 'lecturer' | 'admin') => {
     setRoleTab(tab);
-    setErrorMsg(null);
     if (tab === 'student') {
       setEmail('student1@duytan.edu.vn');
       setPassword('Password@123');
@@ -40,39 +37,27 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMsg(null);
     setIsSubmitting(true);
 
-    try {
-      const tokenRes = await authApi.login({ email: email.trim(), password });
-      localStorage.setItem('smartstudy_access_token', tokenRes.access_token);
-      localStorage.setItem('smartstudy_refresh_token', tokenRes.refresh_token);
-      localStorage.setItem('smartstudy_user', JSON.stringify(tokenRes.user));
+    const nameMap = {
+      student: 'Lê Thanh Tâm',
+      lecturer: 'TS. Hong Soon Goo',
+      admin: 'Quản trị viên Hệ thống'
+    };
 
-      if (enrollCode.trim()) {
-        try {
-          await courseApi.enroll(enrollCode.trim().toUpperCase());
-        } catch {
-          // Ignore if already enrolled
-        }
-      }
+    const roleMap: Record<string, 'STUDENT' | 'LECTURER' | 'ADMIN'> = {
+      student: 'STUDENT',
+      lecturer: 'LECTURER',
+      admin: 'ADMIN'
+    };
 
-      const actualRole = (tokenRes.user?.role?.name || 'STUDENT') as 'STUDENT' | 'LECTURER' | 'ADMIN';
-      const actualName = tokenRes.user?.full_name || email.trim();
-      onLogin(tokenRes.user.email, actualRole, actualName);
-      onClose();
-    } catch (err: any) {
-      const detail = err.response?.data?.detail;
-      setErrorMsg(
-        typeof detail === 'string'
-          ? detail
-          : detail?.message || 'Đăng nhập thất bại. Vui lòng kiểm tra email, mật khẩu hoặc kết nối Backend.'
-      );
-    } finally {
+    setTimeout(() => {
       setIsSubmitting(false);
-    }
+      onLogin(email, roleMap[roleTab], nameMap[roleTab]);
+      onClose();
+    }, 400);
   };
 
   return (
@@ -85,6 +70,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       aria-modal="true"
     >
       <div className="modal-card">
+        {/* Close Button */}
         <button
           type="button"
           onClick={onClose}
@@ -95,33 +81,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <X size={16} />
         </button>
 
+        {/* Modal Header */}
         <div style={{ marginBottom: '20px' }}>
           <h2 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--text-main)', margin: '0 0 4px 0' }}>
             Đăng Nhập SmartStudy AI
           </h2>
           <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: 0 }}>
-            Chọn vai trò thử nghiệm nhanh hoặc nhập tài khoản trường Đại học Duy Tân
+            Chọn vai trò thử nghiệm 1-click hoặc nhập tài khoản trường Đại học Duy Tân
           </p>
         </div>
 
-        {errorMsg && (
-          <div style={{
-            padding: '10px 14px',
-            borderRadius: '8px',
-            backgroundColor: 'var(--danger-bg)',
-            border: '1px solid var(--danger-border)',
-            color: 'var(--danger-text)',
-            fontSize: '13px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            marginBottom: '14px'
-          }}>
-            <AlertCircle size={16} style={{ flexShrink: 0 }} />
-            <span>{errorMsg}</span>
-          </div>
-        )}
-
+        {/* 1-Click Role Switcher */}
         <div style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(3, 1fr)',
@@ -138,9 +108,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               backgroundColor: roleTab === 'student' ? 'var(--primary-subtle)' : 'var(--bg-main)',
               color: roleTab === 'student' ? 'var(--primary)' : 'var(--text-main)',
               cursor: 'pointer',
-              textAlign: 'center'
+              textAlign: 'center',
+              transition: 'all 0.15s ease'
             }}
           >
+            <span style={{ fontSize: '18px', display: 'block', marginBottom: '2px' }}>👨‍🎓</span>
             <strong style={{ fontSize: '12.5px', display: 'block' }}>Sinh viên</strong>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Lê Thanh Tâm</span>
           </button>
@@ -155,9 +127,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               backgroundColor: roleTab === 'lecturer' ? 'var(--primary-subtle)' : 'var(--bg-main)',
               color: roleTab === 'lecturer' ? 'var(--primary)' : 'var(--text-main)',
               cursor: 'pointer',
-              textAlign: 'center'
+              textAlign: 'center',
+              transition: 'all 0.15s ease'
             }}
           >
+            <span style={{ fontSize: '18px', display: 'block', marginBottom: '2px' }}>👨‍🏫</span>
             <strong style={{ fontSize: '12.5px', display: 'block' }}>Giảng viên</strong>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>TS. Hong Soon Goo</span>
           </button>
@@ -172,14 +146,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               backgroundColor: roleTab === 'admin' ? 'var(--primary-subtle)' : 'var(--bg-main)',
               color: roleTab === 'admin' ? 'var(--primary)' : 'var(--text-main)',
               cursor: 'pointer',
-              textAlign: 'center'
+              textAlign: 'center',
+              transition: 'all 0.15s ease'
             }}
           >
+            <span style={{ fontSize: '18px', display: 'block', marginBottom: '2px' }}>🛡️</span>
             <strong style={{ fontSize: '12.5px', display: 'block' }}>Quản trị</strong>
             <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Quản trị hệ thống</span>
           </button>
         </div>
 
+        {/* Form Body */}
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div>
             <label className="form-label">Email Trường (@duytan.edu.vn)</label>
@@ -205,6 +182,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             />
           </div>
 
+          {/* Enrollment Code Option */}
           <div>
             <button
               type="button"
