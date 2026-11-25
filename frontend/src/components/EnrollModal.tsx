@@ -1,11 +1,10 @@
 import React, { useState } from 'react';
-import { X, PlusCircle, AlertCircle } from 'lucide-react';
-import { courseApi } from '../services/api';
+import { X, PlusCircle } from 'lucide-react';
 
 interface EnrollModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onEnrollSuccess: (code: string, course?: any) => void;
+  onEnrollSuccess: (code: string) => void;
 }
 
 export const EnrollModal: React.FC<EnrollModalProps> = ({
@@ -14,32 +13,14 @@ export const EnrollModal: React.FC<EnrollModalProps> = ({
   onEnrollSuccess
 }) => {
   const [code, setCode] = useState('');
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!isOpen) return null;
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!code.trim()) return;
-    setErrorMsg(null);
-    setIsSubmitting(true);
-
-    try {
-      const enrolledCourse = await courseApi.enroll(code.trim().toUpperCase());
-      onEnrollSuccess(code.trim().toUpperCase(), enrolledCourse);
-      setCode('');
-      onClose();
-    } catch (err: any) {
-      const detail = err.response?.data?.detail;
-      setErrorMsg(
-        typeof detail === 'string'
-          ? detail
-          : 'Không thể ghi danh môn học. Vui lòng kiểm tra mã tham gia hoặc đăng nhập trước.'
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
+    onEnrollSuccess(code.trim().toUpperCase());
+    onClose();
   };
 
   return (
@@ -71,24 +52,6 @@ export const EnrollModal: React.FC<EnrollModalProps> = ({
           </p>
         </div>
 
-        {errorMsg && (
-          <div style={{
-            padding: '10px 14px',
-            borderRadius: '8px',
-            backgroundColor: 'var(--danger-bg)',
-            border: '1px solid var(--danger-border)',
-            color: 'var(--danger-text)',
-            fontSize: '13px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            marginBottom: '14px'
-          }}>
-            <AlertCircle size={16} style={{ flexShrink: 0 }} />
-            <span>{errorMsg}</span>
-          </div>
-        )}
-
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div>
             <label className="form-label">Mã Ghi Danh (Enrollment Code) *</label>
@@ -106,12 +69,12 @@ export const EnrollModal: React.FC<EnrollModalProps> = ({
 
           <button
             type="submit"
-            disabled={!code.trim() || isSubmitting}
+            disabled={!code.trim()}
             className="btn-academic btn-primary"
             style={{ width: '100%', padding: '10px' }}
           >
             <PlusCircle size={15} />
-            <span>{isSubmitting ? 'Đang kiểm tra mã...' : 'Xác Nhận Tham Gia Môn Học'}</span>
+            <span>Xác Nhận Tham Gia Môn Học</span>
           </button>
         </form>
       </div>

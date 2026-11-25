@@ -42,8 +42,6 @@ interface ChatViewProps {
   courseId?: number;
   activeSessionId?: string;
   onSessionCreated?: (sessionId: string) => void;
-  pendingAssistantPrompt?: string | null;
-  onConsumePendingPrompt?: () => void;
 }
 
 export const ChatView: React.FC<ChatViewProps> = ({
@@ -51,15 +49,13 @@ export const ChatView: React.FC<ChatViewProps> = ({
   courseTitle,
   onOpenCitation,
   activeSessionTitle,
-  selectedDocIds = new Set(),
-  totalDocsCount = 0,
+  selectedDocIds = new Set(['1', '2', '3']),
+  totalDocsCount = 3,
   onNewSession,
   onOpenStudyStudio,
   courseId,
   activeSessionId,
-  onSessionCreated,
-  pendingAssistantPrompt,
-  onConsumePendingPrompt
+  onSessionCreated
 }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -128,20 +124,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
     };
   }, []);
 
-  // Auto-trigger or prefill study-advisor follow-up question from Quiz Results
-  useEffect(() => {
-    if (!pendingAssistantPrompt) return;
-    const promptText = pendingAssistantPrompt.trim();
-    if (onConsumePendingPrompt) onConsumePendingPrompt();
-    if (!promptText) return;
-    if (!isZeroSources && !isGenerating) {
-      handleSendMessage(promptText);
-    } else {
-      setInput(promptText);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingAssistantPrompt, isZeroSources]);
-
   const handleCopyMessage = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
     setCopiedId(id);
@@ -207,48 +189,22 @@ export const ChatView: React.FC<ChatViewProps> = ({
       }
 
       abortControllerRef.current = new AbortController();
-      let token = localStorage.getItem('smartstudy_access_token');
+      const token = localStorage.getItem('smartstudy_access_token');
       const numericDocIds = Array.from(selectedDocIds).map(Number).filter((n) => !isNaN(n));
 
-      const doStreamFetch = (bearer: string | null) =>
-        fetch(`${API_BASE_URL}/chat-sessions/${currentSessionId}/query/stream`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(bearer ? { Authorization: `Bearer ${bearer}` } : {})
-          },
-          body: JSON.stringify({
-            query,
-            top_k: 4,
-            selected_document_ids: numericDocIds
-          }),
-          signal: abortControllerRef.current?.signal
-        });
-
-      let response = await doStreamFetch(token);
-
-      // Handle 401 token refresh for native fetch SSE
-      if (response.status === 401) {
-        const refreshToken = localStorage.getItem('smartstudy_refresh_token');
-        if (refreshToken) {
-          try {
-            const refreshRes = await fetch(`${API_BASE_URL}/auth/refresh`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ refresh_token: refreshToken })
-            });
-            if (refreshRes.ok) {
-              const refreshJson = await refreshRes.json();
-              token = refreshJson.access_token;
-              localStorage.setItem('smartstudy_access_token', refreshJson.access_token);
-              localStorage.setItem('smartstudy_refresh_token', refreshJson.refresh_token);
-              response = await doStreamFetch(token);
-            }
-          } catch {
-            // fall through to standard error handling
-          }
-        }
-      }
+      const response = await fetch(`${API_BASE_URL}/chat-sessions/${currentSessionId}/query/stream`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({
+          query,
+          top_k: 4,
+          selected_document_ids: numericDocIds.length > 0 ? numericDocIds : undefined
+        }),
+        signal: abortControllerRef.current.signal
+      });
 
       if (!response.ok) {
         let errData: any = {};
@@ -426,17 +382,12 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
   // Helper: Render text with clickable numbered citations [1], [2] WITHOUT duplicate digits
   const renderGroundedContent = (text: string, citations?: CitationData[]) => {
-    const normalizedText = text
-      .replace(/\[Nguồn\s*(\d+)\]/gi, '[$1]')
-      .replace(/\[(\d+)\]\s*\1\./g, '[$1]')
-      .replace(/\[(\d+)\]\s*\[\1\]/g, '[$1]')
-      .replace(/\[(\d+)\]\s*\[[^\n\r\[\]]+?[-–,]\s*Trang\s*\d+\]/g, '[$1]');
     // Regex splits by [1], [2] or [Doc - Trang X] - NO inner capturing group to avoid duplicate rendering
     const citationRegex = /(\[\d+\]|\[[^\n\r\[\]]+?[-–,]\s*Trang\s*\d+\])/g;
 
     return (
       <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', lineHeight: 1.65 }}>
-        {normalizedText.split('\n').map((paragraph, pIdx) => {
+        {text.split('\n').map((paragraph, pIdx) => {
           if (!paragraph) return <div key={pIdx} style={{ height: '8px' }} />;
 
           // Process inline citations within this paragraph
@@ -700,13 +651,13 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   className={`chat-bubble ${isUser ? 'user-bubble' : 'assistant-bubble'}`}
                   style={{ position: 'relative' }}
                 >
-                  {/* System Error Card (Network Error, HTTP 4xx/5xx, API Error) — NEVER triggers Anti-Hallucination Guardrail */}
+                  {/* System Error Card (Network Error, HTTP 500, API Error) */}
                   {msg.isError ? (
                     <div
                       className="error-card"
                       style={{
-                        backgroundColor: 'var(--danger-bg)',
-                        border: '1px solid var(--danger-border)',
+                        backgroundColor: 'rgba(239, 68, 68, 0.08)',
+                        border: '1px solid rgba(239, 68, 68, 0.28)',
                         borderRadius: '8px',
                         padding: '12px 14px',
                         marginTop: '2px',
@@ -714,10 +665,10 @@ export const ChatView: React.FC<ChatViewProps> = ({
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-                        <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: '2px', color: 'var(--danger-text)' }} />
+                        <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: '2px', color: '#ef4444' }} />
                         <div style={{ flex: 1 }}>
-                          <div style={{ fontWeight: 600, fontSize: '13.5px', marginBottom: '4px', color: 'var(--danger-text)' }}>
-                            Thông báo lỗi hệ thống / kết nối API
+                          <div style={{ fontWeight: 600, fontSize: '13.5px', marginBottom: '4px', color: '#dc2626' }}>
+                            Sự cố kết nối hệ thống
                           </div>
                           <div style={{ fontSize: '13px', lineHeight: 1.5, color: 'var(--text-main)' }}>
                             {msg.text}
@@ -740,8 +691,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
                                   padding: '5px 12px',
                                   fontSize: '12px',
                                   borderRadius: '6px',
-                                  color: 'var(--danger-text)',
-                                  borderColor: 'var(--danger-border)',
+                                  color: '#dc2626',
+                                  borderColor: 'rgba(239, 68, 68, 0.35)',
                                   cursor: 'pointer'
                                 }}
                               >

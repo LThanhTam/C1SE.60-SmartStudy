@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Sidebar } from './Sidebar';
 import type { Course, ChatSession } from './Sidebar';
@@ -18,7 +18,7 @@ import { AuthModal } from './AuthModal';
 import { RegisterModal } from './RegisterModal';
 import { EnrollModal } from './EnrollModal';
 import { CreateCourseModal } from './CreateCourseModal';
-import { CheckCircle2, AlertTriangle } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import { authApi, courseApi, adminApi, chatApi } from '../services/api';
 
 const SEEDED_CREDENTIALS = {
@@ -27,42 +27,37 @@ const SEEDED_CREDENTIALS = {
   ADMIN: { email: 'admin@smartstudy.edu.vn', password: 'Admin@123456', name: 'Quản trị viên Hệ thống' }
 };
 
-interface ExtendedCourse extends Course {
-  enrollmentCode?: string;
-}
+const INITIAL_COURSES: Course[] = [
+  { id: 1, code: 'CMU-SE 450', title: 'Đồ án Kỹ thuật phần mềm 1 (Capstone 1)', count: 3, collection: 'course_cmu_se_450' },
+  { id: 2, code: 'CMU-SE 403', title: 'Kiến trúc & Thiết kế phần mềm nâng cao', count: 2, collection: 'course_cmu_se_403' },
+  { id: 3, code: 'CMU-CS 311', title: 'Trí tuệ nhân tạo & Mô hình ngôn ngữ lớn', count: 4, collection: 'course_cmu_cs_311' }
+];
 
-const PLACEHOLDER_COURSE: ExtendedCourse = {
-  id: 1,
-  code: 'CMU-SE 450',
-  title: 'Capstone Project 1 - Kỹ thuật phần mềm',
-  count: 0,
-  collection: 'course_1',
-  enrollmentCode: 'SS450A'
-};
+const INITIAL_STUDENTS: StudentItem[] = [
+  { id: 'st_01', mssv: '28211101234', name: 'Lê Thanh Tâm', email: 'student1@duytan.edu.vn', role: 'Leader / RAG Engineer', date: '05/09/2026', status: 'Đang học' },
+  { id: 'st_02', mssv: '28211102345', name: 'Lê Văn Nghĩa', email: 'nghia.le@duytan.edu.vn', role: 'Backend & Database', date: '05/09/2026', status: 'Đang học' },
+  { id: 'st_03', mssv: '28211103456', name: 'Lê Thị Diễm Trinh', email: 'trinh.le@duytan.edu.vn', role: 'Frontend & UI/UX', date: '05/09/2026', status: 'Đang học' },
+  { id: 'st_04', mssv: '28211104567', name: 'Lê Thị Thanh Nguyệt', email: 'nguyet.le@duytan.edu.vn', role: 'Frontend & API', date: '05/09/2026', status: 'Đang học' },
+  { id: 'st_05', mssv: '28211105678', name: 'Kiều Minh Thư', email: 'thu.kieu@duytan.edu.vn', role: 'AI Prompt & QA Tester', date: '05/09/2026', status: 'Đang học' }
+];
+
+const INITIAL_ADMIN_USERS: AdminUserItem[] = [
+  { id: 'u1', name: 'Lê Thanh Tâm', email: 'student1@duytan.edu.vn', role: 'STUDENT', active: true, createdAt: '2026-09-01' },
+  { id: 'u2', name: 'TS. Hong Soon Goo', email: 'lecturer1@duytan.edu.vn', role: 'LECTURER', active: true, createdAt: '2026-08-15' },
+  { id: 'u3', name: 'Quản trị viên Hệ thống', email: 'admin@smartstudy.edu.vn', role: 'ADMIN', active: true, createdAt: '2026-08-01' },
+  { id: 'u4', name: 'Lê Văn Nghĩa', email: 'nghia.le@duytan.edu.vn', role: 'STUDENT', active: true, createdAt: '2026-09-02' },
+  { id: 'u5', name: 'Lê Thị Diễm Trinh', email: 'trinh.le@duytan.edu.vn', role: 'STUDENT', active: true, createdAt: '2026-09-02' }
+];
 
 export const UnifiedRAGApp: React.FC = () => {
   const { user: authUser, logout } = useAuth();
 
+  // Active client user representation (supports both real backend user and presentation mode)
   const [clientUser, setClientUser] = useState<{
-    id?: string;
     name: string;
     email: string;
     role: 'STUDENT' | 'LECTURER' | 'ADMIN';
   } | null>(() => {
-    const saved = localStorage.getItem('smartstudy_user');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        return {
-          id: parsed.id ? String(parsed.id) : undefined,
-          name: parsed.full_name || 'Người dùng',
-          email: parsed.email,
-          role: (parsed.role?.name || 'STUDENT') as 'STUDENT' | 'LECTURER' | 'ADMIN'
-        };
-      } catch {
-        // ignore
-      }
-    }
     return {
       name: 'Lê Thanh Tâm (Sinh viên)',
       email: 'student1@duytan.edu.vn',
@@ -72,106 +67,78 @@ export const UnifiedRAGApp: React.FC = () => {
 
   const activeUser = authUser
     ? {
-        id: String(authUser.id),
         name: authUser.full_name,
         email: authUser.email,
         role: (authUser.role?.name || 'STUDENT') as 'STUDENT' | 'LECTURER' | 'ADMIN'
       }
     : clientUser;
 
+  // Layout & Navigation State
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [activeModule, setActiveModule] = useState<
     'chat' | 'quiz' | 'docs' | 'ingestion' | 'students' | 'benchmark' | 'admin_users'
   >('chat');
 
-  const [courses, setCourses] = useState<ExtendedCourse[]>([PLACEHOLDER_COURSE]);
-  const [selectedCourse, setSelectedCourse] = useState<ExtendedCourse>(PLACEHOLDER_COURSE);
-  const [documentsRefreshKey, setDocumentsRefreshKey] = useState<number>(0);
+  // Courses State
+  const [courses, setCourses] = useState<Course[]>(INITIAL_COURSES);
+  const [selectedCourse, setSelectedCourse] = useState<Course>(INITIAL_COURSES[0]);
 
+  // Chat Sessions State (synced with Backend API)
   const [chatSessions, setChatSessions] = useState<ChatSession[]>([]);
   const [activeSessionId, setActiveSessionId] = useState('');
-  const [pendingAssistantPrompt, setPendingAssistantPrompt] = useState<string | null>(null);
 
+  // Citation Drawer State
   const [activeCitation, setActiveCitation] = useState<CitationData | null>(null);
 
+  // Modals State
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showRegisterModal, setShowRegisterModal] = useState(false);
   const [showEnrollModal, setShowEnrollModal] = useState(false);
   const [showCreateCourseModal, setShowCreateCourseModal] = useState(false);
 
-  const [students, setStudents] = useState<StudentItem[]>([]);
-  const [adminUsers, setAdminUsers] = useState<AdminUserItem[]>([]);
+  // Enrolled Students & Admin Users
+  const [students, setStudents] = useState<StudentItem[]>(INITIAL_STUDENTS);
+  const [adminUsers, setAdminUsers] = useState<AdminUserItem[]>(INITIAL_ADMIN_USERS);
 
+  // Global Notification Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [backendError, setBackendError] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  const refreshCourses = useCallback(async (keepSelectedId?: number) => {
-    try {
-      const realCourses = await courseApi.getCourses();
-      setBackendError(null);
-      if (Array.isArray(realCourses) && realCourses.length > 0) {
-        const mapped: ExtendedCourse[] = realCourses.map((c: any) => ({
-          id: c.id,
-          code: c.course_code,
-          title: c.title,
-          count: c.total_documents || 0,
-          collection: `course_${c.id}`,
-          enrollmentCode: c.enrollment_code
-        }));
-        setCourses(mapped);
-        setSelectedCourse((prev) => {
-          const targetId = keepSelectedId ?? prev?.id;
-          return mapped.find((m) => m.id === targetId) || mapped[0];
-        });
-      }
-    } catch (err: any) {
-      if (!err.response) {
-        setBackendError('Không thể kết nối tới Backend FastAPI. Vui lòng kiểm tra server đang chạy tại cổng 8000.');
-      }
-    }
-  }, []);
-
+  // Initial load: authenticate with seeded student credentials and fetch real courses
   useEffect(() => {
+    const token = localStorage.getItem('smartstudy_access_token');
     const initAuthAndCourses = async () => {
-      const token = localStorage.getItem('smartstudy_access_token');
       try {
-        if (!token && activeUser) {
-          const creds = SEEDED_CREDENTIALS[activeUser.role] || SEEDED_CREDENTIALS.STUDENT;
+        if (!token) {
+          const creds = SEEDED_CREDENTIALS.STUDENT;
           const tokenRes = await authApi.login({ email: creds.email, password: creds.password });
           localStorage.setItem('smartstudy_access_token', tokenRes.access_token);
           localStorage.setItem('smartstudy_refresh_token', tokenRes.refresh_token);
-          localStorage.setItem('smartstudy_user', JSON.stringify(tokenRes.user));
-          setClientUser({
-            id: String(tokenRes.user.id),
-            name: tokenRes.user.full_name || creds.name,
-            email: tokenRes.user.email,
-            role: (tokenRes.user.role?.name || activeUser.role) as 'STUDENT' | 'LECTURER' | 'ADMIN'
-          });
-        } else if (token && !activeUser?.id) {
-          try {
-            const me = await authApi.getMe();
-            localStorage.setItem('smartstudy_user', JSON.stringify(me));
-            setClientUser((prev) => prev ? { ...prev, id: String(me.id) } : prev);
-          } catch {
-            // ignore
-          }
         }
-        await refreshCourses();
-      } catch (err: any) {
-        if (!err.response) {
-          setBackendError('Không thể kết nối tới Backend FastAPI. Vui lòng khởi chạy uvicorn app.main:app --port 8000.');
+        const realCourses = await courseApi.getCourses();
+        if (Array.isArray(realCourses) && realCourses.length > 0) {
+          const mapped: Course[] = realCourses.map((c: any) => ({
+            id: c.id,
+            code: c.course_code,
+            title: c.title,
+            count: c.total_documents || 1,
+            collection: `course_${c.id}`
+          }));
+          setCourses(mapped);
+          setSelectedCourse(mapped[0]);
         }
+      } catch {
+        // keep fallback courses if offline
       }
     };
     initAuthAndCourses();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Fetch real chat sessions when selected course changes
   useEffect(() => {
     if (!selectedCourse?.id) return;
     let isMounted = true;
@@ -207,44 +174,47 @@ export const UnifiedRAGApp: React.FC = () => {
       setChatSessions((prev) => [sessionItem, ...prev]);
       setActiveSessionId(String(newSession.id));
       showToast('Đã tạo phiên hỏi đáp mới!');
-    } catch (err: any) {
-      const detail = err.response?.data?.detail;
-      showToast(typeof detail === 'string' ? detail : 'Không thể tạo phiên hỏi đáp mới.');
+    } catch {
+      const fallbackId = `s_${Date.now()}`;
+      setChatSessions((prev) => [{ id: fallbackId, title: 'Cuộc trò chuyện mới' }, ...prev]);
+      setActiveSessionId(fallbackId);
     }
   };
 
   const handleDeleteSession = async (id: string) => {
     try {
-      await chatApi.deleteSession(id);
-      setChatSessions((prev) => prev.filter((s) => s.id !== id));
-      if (activeSessionId === id) {
-        setActiveSessionId('');
+      if (!id.startsWith('s_')) {
+        await chatApi.deleteSession(id);
       }
     } catch {
       // ignore
     }
+    setChatSessions((prev) => prev.filter((s) => s.id !== id));
+    if (activeSessionId === id) {
+      setActiveSessionId('');
+    }
   };
 
+  // Fetch real students when students module is active
   useEffect(() => {
     if (activeModule === 'students' && selectedCourse?.id) {
       courseApi.getStudents(selectedCourse.id).then((realStudents) => {
         if (Array.isArray(realStudents)) {
           setStudents(realStudents.map((s: any, idx: number) => ({
-            id: String(s.id || s.user_id || idx),
+            id: String(s.user_id || idx),
             mssv: s.mssv || '28211100000',
-            name: s.name || s.user_name || 'Sinh viên',
-            email: s.email || s.user_email || 'student@duytan.edu.vn',
-            role: s.role || 'Sinh viên ghi danh',
-            date: s.date || new Date(s.enrolled_at || Date.now()).toLocaleDateString('vi-VN'),
-            status: s.status || 'Đang học'
+            name: s.user_name || s.name || 'Sinh viên',
+            email: s.user_email || s.email || 'student@duytan.edu.vn',
+            role: 'Sinh viên ghi danh',
+            date: new Date(s.enrolled_at || Date.now()).toLocaleDateString('vi-VN'),
+            status: 'Đang học'
           })));
         }
-      }).catch(() => {
-        setStudents([]);
-      });
+      }).catch(() => {});
     }
   }, [activeModule, selectedCourse?.id]);
 
+  // Fetch real admin users when admin_users module is active
   useEffect(() => {
     if (activeModule === 'admin_users') {
       adminApi.getUsers().then((realUsers) => {
@@ -262,30 +232,39 @@ export const UnifiedRAGApp: React.FC = () => {
     }
   }, [activeModule]);
 
+  // Switch role helper with REAL backend JWT authentication
   const handleQuickSwitchRole = async (targetRole: 'STUDENT' | 'LECTURER' | 'ADMIN') => {
     try {
       const creds = SEEDED_CREDENTIALS[targetRole];
       const tokenRes = await authApi.login({ email: creds.email, password: creds.password });
       localStorage.setItem('smartstudy_access_token', tokenRes.access_token);
       localStorage.setItem('smartstudy_refresh_token', tokenRes.refresh_token);
-      localStorage.setItem('smartstudy_user', JSON.stringify(tokenRes.user));
 
       setClientUser({
-        id: String(tokenRes.user.id),
         role: targetRole,
         name: creds.name,
         email: creds.email
       });
-      setBackendError(null);
-      showToast(`Đã xác thực JWT sang vai trò ${creds.name}`);
+      showToast(`Đã chuyển vai trò thật sang ${creds.name} (JWT token cập nhật)`);
 
-      await refreshCourses();
-      setDocumentsRefreshKey((k) => k + 1);
+      // Refresh courses for the switched role
+      const realCourses = await courseApi.getCourses();
+      if (Array.isArray(realCourses) && realCourses.length > 0) {
+        const mapped: Course[] = realCourses.map((c: any) => ({
+          id: c.id,
+          code: c.course_code,
+          title: c.title,
+          count: c.total_documents || 1,
+          collection: `course_${c.id}`
+        }));
+        setCourses(mapped);
+        setSelectedCourse(mapped[0]);
+      }
     } catch (err: any) {
-      const detail = err.response?.data?.detail;
-      showToast('Lỗi đăng nhập đổi vai trò: ' + (typeof detail === 'string' ? detail : err.message || 'Lỗi mạng'));
+      showToast('Lỗi đăng nhập đổi vai trò: ' + (err.message || 'Lỗi mạng'));
     }
 
+    // Reset module if current role cannot access it
     if (targetRole === 'STUDENT' && (activeModule === 'ingestion' || activeModule === 'students' || activeModule === 'admin_users')) {
       setActiveModule('chat');
     } else if (targetRole === 'LECTURER' && activeModule === 'admin_users') {
@@ -299,16 +278,7 @@ export const UnifiedRAGApp: React.FC = () => {
     setActiveCitation(null);
   };
 
-  const handleDocumentsMutated = () => {
-    setDocumentsRefreshKey((k) => k + 1);
-    refreshCourses(selectedCourse.id);
-  };
-
-  const handleAskAssistantFromQuiz = (promptText: string) => {
-    setPendingAssistantPrompt(promptText);
-    setActiveModule('chat');
-  };
-
+  // If not logged in and not in clientUser presentation mode, show clean academic landing
   if (!activeUser) {
     return (
       <>
@@ -321,9 +291,8 @@ export const UnifiedRAGApp: React.FC = () => {
         <AuthModal
           isOpen={showAuthModal}
           onClose={() => setShowAuthModal(false)}
-          onLogin={async (email, role, name) => {
+          onLogin={(email, role, name) => {
             setClientUser({ email, role, name });
-            await refreshCourses();
             showToast(`Chào mừng ${name} đã đăng nhập thành công!`);
           }}
           onOpenRegister={() => {
@@ -335,14 +304,25 @@ export const UnifiedRAGApp: React.FC = () => {
         <RegisterModal
           isOpen={showRegisterModal}
           onClose={() => setShowRegisterModal(false)}
-          onRegisterSuccess={async (newStudent) => {
+          onRegisterSuccess={(newStudent) => {
+            setStudents((prev) => [newStudent, ...prev]);
+            setAdminUsers((prev) => [
+              {
+                id: `u_${Date.now()}`,
+                name: newStudent.name,
+                email: newStudent.email,
+                role: 'STUDENT',
+                active: true,
+                createdAt: new Date().toISOString().split('T')[0]
+              },
+              ...prev
+            ]);
             setClientUser({
               name: `${newStudent.name} (Sinh viên)`,
               email: newStudent.email,
               role: 'STUDENT'
             });
-            await refreshCourses();
-            showToast(`Đăng ký thành công! Chào mừng sinh viên ${newStudent.name} (${newStudent.mssv})!`);
+            showToast(`🎉 Đăng ký thành công! Chào mừng sinh viên ${newStudent.name} (${newStudent.mssv})!`);
           }}
           onOpenLogin={() => {
             setShowRegisterModal(false);
@@ -364,6 +344,7 @@ export const UnifiedRAGApp: React.FC = () => {
 
   return (
     <div className="app-container">
+      {/* Toast Notification */}
       {toastMessage && (
         <div style={{
           position: 'fixed',
@@ -387,6 +368,7 @@ export const UnifiedRAGApp: React.FC = () => {
         </div>
       )}
 
+      {/* 2-Column Clean Layout: Sidebar + Main Workspace */}
       <Sidebar
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
@@ -396,7 +378,7 @@ export const UnifiedRAGApp: React.FC = () => {
         onLogout={handleLogout}
         courses={courses}
         selectedCourse={selectedCourse}
-        onSelectCourse={(c) => setSelectedCourse(c as ExtendedCourse)}
+        onSelectCourse={setSelectedCourse}
         onOpenEnrollModal={() => setShowEnrollModal(true)}
         onOpenCreateCourseModal={() => setShowCreateCourseModal(true)}
         chatSessions={chatSessions}
@@ -413,29 +395,13 @@ export const UnifiedRAGApp: React.FC = () => {
           role={activeUser.role}
         />
 
-        {backendError && (
-          <div style={{
-            padding: '10px 20px',
-            backgroundColor: 'var(--danger-bg)',
-            borderBottom: '1px solid var(--danger-border)',
-            color: 'var(--danger-text)',
-            fontSize: '13px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px'
-          }}>
-            <AlertTriangle size={16} />
-            <span>{backendError}</span>
-          </div>
-        )}
-
+        {/* Workspace Modules View */}
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
           {activeModule === 'chat' && (
             <NotebookWorkspace
               courseCode={selectedCourse.code}
               courseTitle={selectedCourse.title}
               isLecturerOrAdmin={activeUser.role !== 'STUDENT'}
-              currentUserId={activeUser.id}
               activeSessionTitle={chatSessions.find((s) => s.id === activeSessionId)?.title}
               onNewSession={handleCreateNewSession}
               showToast={showToast}
@@ -445,40 +411,27 @@ export const UnifiedRAGApp: React.FC = () => {
                 setChatSessions((prev) => [{ id: newId, title: 'Cuộc trò chuyện mới' }, ...prev]);
                 setActiveSessionId(newId);
               }}
-              documentsRefreshKey={documentsRefreshKey}
-              onDocumentsMutated={handleDocumentsMutated}
-              pendingAssistantPrompt={pendingAssistantPrompt}
-              onConsumePendingPrompt={() => setPendingAssistantPrompt(null)}
-              onNavigateToQuiz={() => setActiveModule('quiz')}
             />
           )}
 
           {activeModule === 'quiz' && (
             <QuizView
-              courseId={selectedCourse.id}
               courseCode={selectedCourse.code}
               isLecturerOrAdmin={activeUser.role !== 'STUDENT'}
-              documentsRefreshKey={documentsRefreshKey}
-              onOpenCitation={setActiveCitation}
-              onAskAssistant={handleAskAssistantFromQuiz}
             />
           )}
 
           {(activeModule === 'docs' || activeModule === 'ingestion') && (
             <DocumentsView
-              courseId={selectedCourse.id}
               courseCode={selectedCourse.code}
               courseTitle={selectedCourse.title}
               isLecturerOrAdmin={activeUser.role !== 'STUDENT'}
-              currentUserId={activeUser.id}
-              onDocumentsMutated={handleDocumentsMutated}
             />
           )}
 
           {activeModule === 'students' && (
             <StudentsView
               courseCode={selectedCourse.code}
-              enrollmentCode={selectedCourse.enrollmentCode}
               students={students}
             />
           )}
@@ -486,51 +439,39 @@ export const UnifiedRAGApp: React.FC = () => {
           {activeModule === 'admin_users' && (
             <AdminUsersView
               users={adminUsers}
-              onToggleStatus={async (userId) => {
-                const target = adminUsers.find((u) => u.id === userId);
-                if (!target) return;
-                try {
-                  const updated = await adminApi.updateUserStatus(userId, !target.active);
-                  setAdminUsers((prev) =>
-                    prev.map((u) => (u.id === userId ? { ...u, active: updated.is_active } : u))
-                  );
-                  showToast('Đã cập nhật trạng thái tài khoản trên cơ sở dữ liệu!');
-                } catch (err: any) {
-                  showToast('Lỗi cập nhật trạng thái: ' + (err.response?.data?.detail || err.message));
-                }
+              onToggleStatus={(userId) => {
+                setAdminUsers((prev) =>
+                  prev.map((u) => (u.id === userId ? { ...u, active: !u.active } : u))
+                );
+                showToast('Đã cập nhật trạng thái tài khoản!');
               }}
-              onChangeRole={async (userId, newRole) => {
-                try {
-                  const updated = await adminApi.updateUserRole(userId, newRole);
-                  const resolvedRole = (updated.role?.name || newRole) as 'STUDENT' | 'LECTURER' | 'ADMIN';
-                  setAdminUsers((prev) =>
-                    prev.map((u) => (u.id === userId ? { ...u, role: resolvedRole } : u))
-                  );
-                  showToast(`Đã phân quyền tài khoản thành công sang ${resolvedRole}!`);
-                } catch (err: any) {
-                  showToast('Lỗi đổi vai trò: ' + (err.response?.data?.detail || err.message));
-                }
+              onChangeRole={(userId, newRole) => {
+                setAdminUsers((prev) =>
+                  prev.map((u) => (u.id === userId ? { ...u, role: newRole } : u))
+                );
+                showToast(`Đã phân quyền tài khoản thành công sang ${newRole}!`);
               }}
             />
           )}
 
           {activeModule === 'benchmark' && (
-            <BenchmarkView isAdmin={activeUser.role === 'ADMIN'} courseId={selectedCourse.id} />
+            <BenchmarkView isAdmin={activeUser.role === 'ADMIN'} />
           )}
         </div>
       </div>
 
+      {/* Citation Slide Drawer (Appears only when user clicks a citation badge) */}
       <CitationDrawer
         citation={activeCitation}
         onClose={() => setActiveCitation(null)}
       />
 
+      {/* Action Modals */}
       <AuthModal
         isOpen={showAuthModal}
         onClose={() => setShowAuthModal(false)}
-        onLogin={async (email, role, name) => {
+        onLogin={(email, role, name) => {
           setClientUser({ email, role, name });
-          await refreshCourses();
           showToast(`Chào mừng ${name} đã đăng nhập!`);
         }}
         onOpenRegister={() => {
@@ -542,14 +483,25 @@ export const UnifiedRAGApp: React.FC = () => {
       <RegisterModal
         isOpen={showRegisterModal}
         onClose={() => setShowRegisterModal(false)}
-        onRegisterSuccess={async (newStudent) => {
+        onRegisterSuccess={(newStudent) => {
+          setStudents((prev) => [newStudent, ...prev]);
+          setAdminUsers((prev) => [
+            {
+              id: `u_${Date.now()}`,
+              name: newStudent.name,
+              email: newStudent.email,
+              role: 'STUDENT',
+              active: true,
+              createdAt: new Date().toISOString().split('T')[0]
+            },
+            ...prev
+          ]);
           setClientUser({
             name: `${newStudent.name} (Sinh viên)`,
             email: newStudent.email,
             role: 'STUDENT'
           });
-          await refreshCourses();
-          showToast(`Đăng ký thành công! Chào mừng sinh viên ${newStudent.name}!`);
+          showToast(`🎉 Đăng ký thành công! Chào mừng sinh viên ${newStudent.name}!`);
         }}
         onOpenLogin={() => {
           setShowRegisterModal(false);
@@ -560,8 +512,7 @@ export const UnifiedRAGApp: React.FC = () => {
       <EnrollModal
         isOpen={showEnrollModal}
         onClose={() => setShowEnrollModal(false)}
-        onEnrollSuccess={async (code, enrolledCourse) => {
-          await refreshCourses(enrolledCourse?.id);
+        onEnrollSuccess={(code) => {
           showToast(`Ghi danh thành công vào môn học với mã ${code}!`);
         }}
       />
