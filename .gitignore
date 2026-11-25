@@ -1,0 +1,54 @@
+# Environment files
+.env
+.env.local
+*.env
+
+# Python & Virtual Environments
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+ENV/
+*.db
+*.sqlite3
+
+# Temporary & Lock files
+.~lock.*#
+.~lock.*
+*.tmp
+
+# ChromaDB & Vector cache & Uploaded PDFs
+uploads/
+backend/uploads/
+.pytest_cache/
+backend/.pytest_cache/
+computer-mcp/
+data/chroma_db/
+data/eval_test_chroma*
+data/uploaded_pdfs/*
+backend/data/chroma_db/
+backend/data/eval_test_chroma*
+backend/data/uploaded_pdfs/*
+!backend/data/sample_pdfs/
+!data/sample_pdfs/
+
+# Node & Frontend
+node_modules/
+dist/
+.vite/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# IDE & OS
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+~$*

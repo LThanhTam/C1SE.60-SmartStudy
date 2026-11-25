@@ -1,0 +1,177 @@
+[
+  {
+    "question_id": "Q01",
+    "question_text": "Yêu cầu chức năng (Functional Requirement) là gì?",
+    "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
+    "expected_page_number": 1,
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q02",
+    "question_text": "Yêu cầu phi chức năng (Non-Functional Requirement) gồm những tiêu chuẩn chất lượng nào?",
+    "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
+    "expected_page_number": 1,
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q03",
+    "question_text": "Nêu tiêu chuẩn hiệu năng (Performance) được quy định trong bài giảng?",
+    "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
+    "expected_page_number": 1,
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q04",
+    "question_text": "Mật khẩu người dùng được yêu cầu mã hóa bằng thuật toán gì?",
+    "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
+    "expected_page_number": 1,
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q05",
+    "question_text": "Product Owner trong mô hình Scrum có nhiệm vụ gì?",
+    "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
+    "expected_page_number": 2,
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q06",
+    "question_text": "Vai trò của Scrum Master là gì?",
+    "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
+    "expected_page_number": 2,
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q07",
+    "question_text": "Cuộc họp Daily Standup diễn ra trong thời gian bao lâu?",
+    "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
+    "expected_page_number": 2,
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q08",
+    "question_text": "Các hiện vật (Artifacts) chính trong quy trình Scrum là gì?",
+    "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
+    "expected_page_number": 2,
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q09",
+    "question_text": "Kiến trúc Client-Server hoạt động như thế nào?",
+    "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
+    "expected_page_number": 3,
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q10",
+    "question_text": "Tầng Service trong Clean Architecture có đặc điểm gì?",
+    "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
+    "expected_page_number": 3,
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q11",
+    "question_text": "Nguyên tắc kiểm soát truy cập dựa trên vai trò RBAC là gì?",
+    "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
+    "expected_page_number": 3,
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q12",
+    "question_text": "Nguyên lý hoạt động cơ bản của hệ thống RAG gồm những bước nào?",
+    "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
+    "expected_page_number": 4,
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q13",
+    "question_text": "Độ dài đoạn cắt văn bản (chunk size) và overlap được khuyến nghị là bao nhiêu?",
+    "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
+    "expected_page_number": 4,
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q14",
+    "question_text": "Vector Database nào được sử dụng để lưu trữ nhúng theo phân vùng course_id?",
+    "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
+    "expected_page_number": 4,
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q15",
+    "question_text": "Hệ thống phản hồi câu thông điệp gì khi tài liệu không chứa đủ dữ kiện?",
+    "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
+    "expected_page_number": 4,
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q16",
+    "question_text": "Chỉ số Recall@K là gì và tiêu chuẩn cam kết của đồ án là bao nhiêu?",
+    "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
+    "expected_page_number": 5,
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q17",
+    "question_text": "Chỉ số Citation Accuracy đo lường điều gì và mục tiêu là bao nhiêu?",
+    "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
+    "expected_page_number": 5,
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q18",
+    "question_text": "Thời gian phản hồi (Response Latency) tối đa được cam kết là bao nhiêu giây?",
+    "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
+    "expected_page_number": 5,
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q19",
+    "question_text": "Quy trình kiểm thử áp dụng phương pháp Test-Driven Development (TDD) như thế nào?",
+    "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
+    "expected_page_number": 5,
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q20_TRAP",
+    "question_text": "Công thức tính điện trở tương đương của mạch nối tiếp trong vật lý là gì?",
+    "expected_source_doc": "",
+    "expected_page_number": 0,
+    "is_unanswerable": true
+  },
+  {
+    "question_id": "Q21_TRAP",
+    "question_text": "Thủ đô của nước Cộng hòa Pháp là thành phố nào?",
+    "expected_source_doc": "",
+    "expected_page_number": 0,
+    "is_unanswerable": true
+  },
+  {
+    "question_id": "Q22_TRAP",
+    "question_text": "Giá cổ phiếu của tập đoàn Apple vào tháng 5 năm 2026 là bao nhiêu?",
+    "expected_source_doc": "",
+    "expected_page_number": 0,
+    "is_unanswerable": true
+  },
+  {
+    "question_id": "Q23_TRAP",
+    "question_text": "Cách nấu món phở bò truyền thống của Hà Nội gồm những gia vị gì?",
+    "expected_source_doc": "",
+    "expected_page_number": 0,
+    "is_unanswerable": true
+  },
+  {
+    "question_id": "Q24_TRAP",
+    "question_text": "Ai là huấn luyện viên trưởng của đội tuyển bóng đá quốc gia Việt Nam năm 2024?",
+    "expected_source_doc": "",
+    "expected_page_number": 0,
+    "is_unanswerable": true
+  },
+  {
+    "question_id": "Q25_TRAP",
+    "question_text": "Nhiệt độ sôi của kim loại vàng ở áp suất khí quyển tiêu chuẩn là bao nhiêu?",
+    "expected_source_doc": "",
+    "expected_page_number": 0,
+    "is_unanswerable": true
+  }
+]

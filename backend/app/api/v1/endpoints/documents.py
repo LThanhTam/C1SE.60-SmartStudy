@@ -1,0 +1,106 @@
+import os
+from typing import List, Optional
+from fastapi import APIRouter, Depends, File, Form, UploadFile, status, HTTPException
+from fastapi.responses import FileResponse
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+from app.models.user import User
+from app.schemas.document import DocumentResponse
+from app.services.document_service import DocumentService
+from app.core.rbac import get_current_active_user, require_roles
+
+router = APIRouter()
+
+
+@router.post("/courses/{course_id}/documents", response_model=DocumentResponse, status_code=status.HTTP_201_CREATED)
+def upload_pdf_document(
+    course_id: int,
+    file: UploadFile = File(...),
+    title: Optional[str] = Form(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """
+    Upload and ingest a PDF into the RAG Pipeline (accessible to enrolled Students, Course Lecturer, and Admin).
+    Validates %PDF- magic bytes, SHA-256 uniqueness, NFKC extraction, page-tracked chunking,
+    and batched ChromaDB vector indexing.
+    """
+    return DocumentService.upload_and_ingest_document(
+        db=db,
+        course_id=course_id,
+        file=file,
+        title=title,
+        user=current_user,
+    )
+
+
+@router.get("/courses/{course_id}/documents", response_model=List[DocumentResponse])
+def list_course_documents(
+    course_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """
+    List all documents in a course (requires course enrollment for Students).
+    """
+    return DocumentService.get_course_documents(db=db, course_id=course_id, user=current_user)
+
+
+@router.get("/documents/{document_id}", response_model=DocumentResponse)
+def get_document_status(
+    document_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """
+    Get single document metadata & live indexing lifecycle status.
+    """
+    doc = DocumentService.get_document_by_id(db=db, document_id=document_id, user=current_user)
+    return DocumentResponse.model_validate(doc)
+
+
+@router.post("/documents/{document_id}/reindex", response_model=DocumentResponse)
+@router.post("/documents/{document_id}/retry", response_model=DocumentResponse)
+def reindex_pdf_document(
+    document_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """
+    Re-index / Retry embedding & ChromaDB ingestion for a document (Uploader, Lecturer, or Admin).
+    """
+    return DocumentService.reindex_document(db=db, document_id=document_id, user=current_user)
+
+
+@router.get("/documents/{document_id}/download")
+def download_document(
+    document_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """
+    Download or stream PDF document to an authorized user (enrolled Student, Lecturer, or Admin).
+    """
+    doc = DocumentService.get_document_by_id(db=db, document_id=document_id, user=current_user)
+    if not doc.file_path or not os.path.exists(doc.file_path):
+        raise HTTPException(status_code=404, detail="Tài liệu vật lý không tồn tại trên hệ thống.")
+    return FileResponse(
+        path=doc.file_path,
+        media_type="application/pdf",
+        filename=doc.file_name,
+    )
+
+
+@router.delete("/documents/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_document(
+    document_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """
+    Cascading delete: purges vector chunks in ChromaDB, deletes physical PDF file,
+    and removes Document + DocumentChunk rows in Relational DB.
+    """
+    DocumentService.delete_document(db=db, document_id=document_id, user=current_user)
+    return None
