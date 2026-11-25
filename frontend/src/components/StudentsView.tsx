@@ -13,13 +13,14 @@ export interface StudentItem {
 
 interface StudentsViewProps {
   courseCode: string;
-  enrollmentCode?: string;
   students: StudentItem[];
 }
 
-export const StudentsView: React.FC<StudentsViewProps> = ({ courseCode, enrollmentCode = 'SS450A', students }) => {
+export const StudentsView: React.FC<StudentsViewProps> = ({ courseCode, students }) => {
   const [search, setSearch] = useState('');
   const [copiedCode, setCopiedCode] = useState(false);
+
+  const enrollmentCode = 'SS450A';
 
   const filtered = students.filter(
     (s) =>
