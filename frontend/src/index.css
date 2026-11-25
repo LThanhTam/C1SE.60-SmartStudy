@@ -376,41 +376,11 @@ body, header, aside, main, div, button, input, select, textarea {
 }
 
 /* ── Fixed Chat Input Bar ── */
-.chat-input-bar,
-.chat-input-area {
-  padding: 14px 20px;
+.chat-input-bar {
+  padding: 16px 24px;
   background-color: var(--bg-main);
   border-top: 1px solid var(--border-color);
   flex-shrink: 0;
-}
-
-.chat-input-area .chat-textarea {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-color);
-  border-radius: 12px;
-  padding: 12px 48px 12px 14px;
-  min-height: 48px;
-}
-
-.chat-input-area .chat-textarea:focus {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 2px var(--citation-border);
-}
-
-/* Typing indicator animation */
-.typing-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: var(--primary);
-  animation: pulseDot 1.2s infinite ease-in-out;
-}
-.typing-dot:nth-child(2) { animation-delay: 0.2s; }
-.typing-dot:nth-child(3) { animation-delay: 0.4s; }
-
-@keyframes pulseDot {
-  0%, 80%, 100% { opacity: 0.25; transform: scale(0.85); }
-  40% { opacity: 1; transform: scale(1); }
 }
 
 .chat-input-wrapper {

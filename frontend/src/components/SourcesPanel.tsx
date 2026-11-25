@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useRef } from 'react';
 import {
   FileText,
   Upload,
@@ -11,8 +11,7 @@ import {
   FileCheck2,
   AlertCircle,
   Loader2,
-  Info,
-  RotateCcw
+  Info
 } from 'lucide-react';
 
 export interface SourceDocumentItem {
@@ -23,8 +22,6 @@ export interface SourceDocumentItem {
   size: string;
   uploadedAt: string;
   status: 'indexed' | 'processing' | 'error';
-  errorMessage?: string;
-  uploaderId?: string;
 }
 
 interface SourcesPanelProps {
@@ -35,15 +32,12 @@ interface SourcesPanelProps {
   onDeselectAll: () => void;
   onSelectDocDetails: (doc: SourceDocumentItem) => void;
   isLecturerOrAdmin: boolean;
-  currentUserId?: string;
-  onUploadPdfs: (files: File[]) => void;
-  onRetryDoc?: (id: string) => void;
+  onUploadPdf: (file: File) => void;
   onDeleteDoc: (id: string) => void;
   collapsed: boolean;
   onToggleCollapse: () => void;
   uploadProgress?: number | null;
   uploadStage?: string;
-  uploadError?: string | null;
 }
 
 export const SourcesPanel: React.FC<SourcesPanelProps> = ({
@@ -54,35 +48,22 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
   onDeselectAll,
   onSelectDocDetails,
   isLecturerOrAdmin,
-  currentUserId,
-  onUploadPdfs,
-  onRetryDoc,
+  onUploadPdf,
   onDeleteDoc,
   collapsed,
   onToggleCollapse,
   uploadProgress,
-  uploadStage,
-  uploadError
+  uploadStage
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [isDragging, setIsDragging] = useState(false);
 
-  const indexedDocs = documents.filter((d) => d.status === 'indexed');
-  const allSelected = indexedDocs.length > 0 && selectedDocIds.size === indexedDocs.length;
-  const someSelected = selectedDocIds.size > 0 && selectedDocIds.size < indexedDocs.length;
+  const allSelected = documents.length > 0 && selectedDocIds.size === documents.length;
+  const someSelected = selectedDocIds.size > 0 && selectedDocIds.size < documents.length;
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      onUploadPdfs(Array.from(e.target.files));
+    if (e.target.files && e.target.files[0]) {
+      onUploadPdf(e.target.files[0]);
       e.target.value = '';
-    }
-  };
-
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    setIsDragging(false);
-    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      onUploadPdfs(Array.from(e.dataTransfer.files));
     }
   };
 
@@ -108,7 +89,7 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
             <ChevronRight size={18} />
           </button>
           <div
-            title={`Nguồn: ${selectedDocIds.size}/${indexedDocs.length} tài liệu đang kích hoạt`}
+            title={`Nguồn: ${selectedDocIds.size}/${documents.length} tài liệu đang kích hoạt`}
             style={{
               width: '28px',
               height: '28px',
@@ -127,29 +108,28 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
           </div>
         </div>
 
+        {/* Vertical Icon List */}
         <div style={{ flex: 1, overflowY: 'auto', padding: '8px 4px', display: 'flex', flexDirection: 'column', gap: '8px', alignItems: 'center' }}>
           {documents.map((doc) => {
             const isChecked = selectedDocIds.has(doc.id);
-            const isIndexed = doc.status === 'indexed';
             return (
               <button
                 key={doc.id}
                 type="button"
-                disabled={!isIndexed}
-                onClick={() => isIndexed && onToggleDoc(doc.id)}
-                title={`${doc.filename} (${isIndexed ? (isChecked ? 'Đang chọn' : 'Bỏ chọn') : 'Chưa lập chỉ mục'})`}
+                onClick={() => onToggleDoc(doc.id)}
+                title={`${doc.filename} (${isChecked ? 'Đang chọn' : 'Bỏ chọn'})`}
                 style={{
                   width: '32px',
                   height: '32px',
                   borderRadius: '6px',
                   border: isChecked ? '1.5px solid var(--primary)' : '1px solid var(--border-color)',
                   backgroundColor: isChecked ? 'var(--primary-subtle)' : 'var(--bg-main)',
-                  color: doc.status === 'error' ? 'var(--danger-text)' : isChecked ? 'var(--primary)' : 'var(--text-muted)',
+                  color: isChecked ? 'var(--primary)' : 'var(--text-muted)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  cursor: isIndexed ? 'pointer' : 'not-allowed',
-                  opacity: isIndexed ? 1 : 0.55
+                  cursor: 'pointer',
+                  transition: 'all 0.15s ease'
                 }}
               >
                 <FileText size={16} />
@@ -162,21 +142,12 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
   }
 
   return (
-    <aside
-      className="sources-panel"
-      aria-label="Bảng tài liệu bài giảng nguồn"
-      onDragOver={(e) => {
-        e.preventDefault();
-        setIsDragging(true);
-      }}
-      onDragLeave={() => setIsDragging(false)}
-      onDrop={handleDrop}
-    >
+    <aside className="sources-panel" aria-label="Bảng tài liệu bài giảng nguồn">
+      {/* Hidden File Input */}
       <input
         ref={fileInputRef}
         type="file"
-        accept=".pdf,application/pdf"
-        multiple
+        accept=".pdf"
         style={{ display: 'none' }}
         onChange={handleFileChange}
       />
@@ -219,7 +190,6 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
       }}>
         <button
           type="button"
-          disabled={indexedDocs.length === 0}
           onClick={allSelected ? onDeselectAll : onSelectAll}
           style={{
             display: 'flex',
@@ -229,10 +199,10 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
             border: 'none',
             color: 'var(--text-muted)',
             fontSize: '12.5px',
-            cursor: indexedDocs.length === 0 ? 'not-allowed' : 'pointer',
-            padding: 0,
-            opacity: indexedDocs.length === 0 ? 0.5 : 1
+            cursor: 'pointer',
+            padding: 0
           }}
+          title={allSelected ? 'Bỏ chọn toàn bộ nguồn' : 'Chọn toàn bộ nguồn'}
         >
           {allSelected ? (
             <CheckSquare size={16} style={{ color: 'var(--primary)' }} />
@@ -252,33 +222,24 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
             border: `1px solid ${selectedDocIds.size > 0 ? 'var(--citation-border)' : 'var(--guardrail-border)'}`
           }}
         >
-          {selectedDocIds.size}/{indexedDocs.length} đang chọn
+          {selectedDocIds.size}/{documents.length} đang chọn
         </span>
       </div>
 
-      {/* Drag & Drop + Multi-file Upload Zone (Available for Students, Lecturers & Admins) */}
-      <div style={{ padding: '10px 12px', borderBottom: '1px solid var(--border-subtle)' }}>
-        <div
-          onClick={() => fileInputRef.current?.click()}
-          style={{
-            border: `1.5px dashed ${isDragging ? 'var(--primary)' : 'var(--border-strong)'}`,
-            backgroundColor: isDragging ? 'var(--primary-subtle)' : 'var(--bg-main)',
-            borderRadius: '8px',
-            padding: '10px',
-            textAlign: 'center',
-            cursor: 'pointer',
-            transition: 'all 0.15s ease'
-          }}
-        >
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--primary)', fontWeight: 600, fontSize: '12.5px' }}>
+      {/* Upload Button for Lecturer */}
+      {isLecturerOrAdmin && (
+        <div style={{ padding: '10px 16px', borderBottom: '1px solid var(--border-subtle)' }}>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="btn-academic btn-primary"
+            style={{ width: '100%', padding: '7px 12px', fontSize: '12.5px', justifyContent: 'center' }}
+          >
             <Upload size={14} />
-            <span>+ Tải lên / Kéo thả PDF</span>
-          </div>
-          <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginTop: '2px' }}>
-            Hỗ trợ chọn nhiều file • Tối đa 25MB/file
-          </div>
+            <span>+ Thêm tài liệu PDF</span>
+          </button>
         </div>
-      </div>
+      )}
 
       {/* Ingestion Progress Notice */}
       {uploadProgress !== null && uploadProgress !== undefined && (
@@ -291,14 +252,14 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
             <span style={{ fontWeight: 600, color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <Loader2 size={13} className="animate-spin" />
-              Đang xử lý & lập chỉ mục...
+              Đang lập chỉ mục vector...
             </span>
             <span className="font-mono" style={{ color: 'var(--primary)', fontWeight: 600 }}>{uploadProgress}%</span>
           </div>
           <div style={{
-            height: '5px',
+            height: '4px',
             borderRadius: '9999px',
-            backgroundColor: 'var(--border-color)',
+            backgroundColor: 'rgba(37, 99, 235, 0.2)',
             overflow: 'hidden',
             marginBottom: '4px'
           }}>
@@ -306,27 +267,10 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
               width: `${uploadProgress}%`,
               height: '100%',
               backgroundColor: 'var(--primary)',
-              transition: 'width 0.25s ease'
+              transition: 'width 0.3s ease'
             }} />
           </div>
           <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{uploadStage}</span>
-        </div>
-      )}
-
-      {/* Upload / Validation Error Notice */}
-      {uploadError && (
-        <div style={{
-          padding: '10px 14px',
-          borderBottom: '1px solid var(--danger-border)',
-          backgroundColor: 'var(--danger-bg)',
-          color: 'var(--danger-text)',
-          fontSize: '11.5px',
-          display: 'flex',
-          alignItems: 'flex-start',
-          gap: '6px'
-        }}>
-          <AlertCircle size={14} style={{ flexShrink: 0, marginTop: '2px' }} />
-          <span style={{ lineHeight: 1.45 }}>{uploadError}</span>
         </div>
       )}
 
@@ -341,15 +285,15 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
           }}>
             <Layers size={28} style={{ margin: '0 auto 10px', opacity: 0.5 }} />
             <p style={{ margin: 0, fontWeight: 500 }}>Chưa có tài liệu nào trong môn học này.</p>
-            <p style={{ margin: '6px 0 0', fontSize: '12px', color: 'var(--text-dim)' }}>
-              Kéo thả hoặc bấm "+ Tải lên / Kéo thả PDF" để lập chỉ mục tài liệu học tập.
-            </p>
+            {isLecturerOrAdmin && (
+              <p style={{ margin: '6px 0 0', fontSize: '12px', color: 'var(--text-dim)' }}>
+                Bấm "+ Thêm tài liệu PDF" để bắt đầu lập chỉ mục bài giảng.
+              </p>
+            )}
           </div>
         ) : (
           documents.map((doc) => {
-            const isIndexed = doc.status === 'indexed';
-            const isChecked = isIndexed && selectedDocIds.has(doc.id);
-            const canManageDoc = isLecturerOrAdmin || Boolean(currentUserId && doc.uploaderId === currentUserId);
+            const isChecked = selectedDocIds.has(doc.id);
             return (
               <div
                 key={doc.id}
@@ -359,27 +303,24 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
                   gap: '10px',
                   padding: '9px 10px',
                   borderRadius: '8px',
-                  backgroundColor: doc.status === 'error' ? 'var(--danger-bg)' : isChecked ? 'var(--bg-main)' : 'transparent',
-                  border: doc.status === 'error'
-                    ? '1px solid var(--danger-border)'
-                    : isChecked
-                    ? '1px solid var(--border-color)'
-                    : '1px solid transparent',
+                  backgroundColor: isChecked ? 'var(--bg-main)' : 'transparent',
+                  border: isChecked ? '1px solid var(--border-color)' : '1px solid transparent',
                   boxShadow: isChecked ? 'var(--shadow-sm)' : 'none',
                   transition: 'all 0.15s ease'
                 }}
               >
+                {/* Checkbox */}
                 <input
                   type="checkbox"
                   id={`doc-check-${doc.id}`}
                   checked={isChecked}
-                  disabled={!isIndexed}
-                  onChange={() => isIndexed && onToggleDoc(doc.id)}
+                  onChange={() => onToggleDoc(doc.id)}
                   className="notebook-checkbox"
-                  style={{ marginTop: '2px', opacity: isIndexed ? 1 : 0.4 }}
+                  style={{ marginTop: '2px' }}
                   aria-label={`Chọn nguồn ${doc.filename}`}
                 />
 
+                {/* File Details */}
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div
                     onClick={() => onSelectDocDetails(doc)}
@@ -401,41 +342,33 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
                   <div style={{
                     display: 'flex',
                     alignItems: 'center',
-                    flexWrap: 'wrap',
-                    gap: '6px',
+                    gap: '8px',
                     marginTop: '3px',
                     fontSize: '11px',
                     color: 'var(--text-dim)'
                   }}>
+                    <span className="font-mono">{doc.pages} trang</span>
+                    <span>•</span>
+                    <span className="font-mono">{doc.chunks} chunks</span>
+                    <span>•</span>
                     {doc.status === 'indexed' ? (
-                      <span style={{ color: 'var(--success-text)', display: 'inline-flex', alignItems: 'center', gap: '3px', fontWeight: 500 }}>
-                        <FileCheck2 size={11} />
-                        Đã lập chỉ mục ({doc.pages} trang • {doc.chunks} chunks)
+                      <span style={{ color: 'var(--success-text)', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                        <FileCheck2 size={11} /> Đã lập chỉ mục
                       </span>
                     ) : doc.status === 'processing' ? (
-                      <span style={{ color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', gap: '3px', fontWeight: 500 }}>
-                        <Loader2 size={11} className="animate-spin" /> Đang xử lý...
+                      <span style={{ color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                        <Loader2 size={11} className="animate-spin" /> Đang bóc tách
                       </span>
                     ) : (
-                      <span style={{ color: 'var(--danger-text)', display: 'inline-flex', alignItems: 'center', gap: '3px', fontWeight: 500 }}>
-                        <AlertCircle size={11} /> Lỗi: {doc.errorMessage || 'Không thể lập chỉ mục'}
+                      <span style={{ color: 'var(--danger-text)', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                        <AlertCircle size={11} /> Lỗi trích xuất
                       </span>
                     )}
                   </div>
                 </div>
 
+                {/* Actions */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
-                  {doc.status === 'error' && canManageDoc && onRetryDoc && (
-                    <button
-                      type="button"
-                      onClick={() => onRetryDoc(doc.id)}
-                      className="btn-academic btn-subtle"
-                      style={{ width: '24px', height: '24px', padding: 0, color: 'var(--primary)' }}
-                      title="Thử lại lập chỉ mục (Re-index)"
-                    >
-                      <RotateCcw size={12} />
-                    </button>
-                  )}
                   <button
                     type="button"
                     onClick={() => onSelectDocDetails(doc)}
@@ -445,7 +378,7 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
                   >
                     <Info size={13} />
                   </button>
-                  {canManageDoc && (
+                  {isLecturerOrAdmin && (
                     <button
                       type="button"
                       onClick={() => onDeleteDoc(doc.id)}
@@ -463,6 +396,7 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
         )}
       </div>
 
+      {/* Footer Helper */}
       <div style={{
         padding: '10px 14px',
         borderTop: '1px solid var(--border-color)',
@@ -470,7 +404,7 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
         color: 'var(--text-dim)',
         backgroundColor: 'var(--bg-surface)'
       }}>
-        Chỉ các tài liệu đã lập chỉ mục và được tích chọn mới đưa vào ngữ cảnh RAG Chat & Quiz.
+        💡 <strong>Mẹo:</strong> Chỉ các tài liệu được tick chọn mới được đưa vào ngữ cảnh truy vấn RAG của câu trả lời.
       </div>
     </aside>
   );
