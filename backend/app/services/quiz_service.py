@@ -257,15 +257,29 @@ class QuizService:
         # Normalize incoming answers (supports [{question_id, selected_option}] OR legacy [0, 1, -1])
         choice_by_qid: Dict[int, int] = {}
         if submit_req.answers and isinstance(submit_req.answers[0], QuizAnswerSubmissionItem):
+            valid_question_ids = {question.id for question in questions}
+            submitted_question_ids = set()
             for ans_item in submit_req.answers:
                 assert isinstance(ans_item, QuizAnswerSubmissionItem)
+                if ans_item.question_id not in valid_question_ids or ans_item.question_id in submitted_question_ids:
+                    raise HTTPException(
+                        status_code=422,
+                        detail="Each submitted answer must reference a unique question in this quiz.",
+                    )
+                submitted_question_ids.add(ans_item.question_id)
+
                 raw_opt = (ans_item.selected_option or "").strip().upper()
                 if raw_opt in LETTER_TO_INDEX:
                     choice_by_qid[ans_item.question_id] = LETTER_TO_INDEX[raw_opt]
                 elif raw_opt in ("0", "1", "2", "3"):
                     choice_by_qid[ans_item.question_id] = int(raw_opt)
-                else:
+                elif not raw_opt:
                     choice_by_qid[ans_item.question_id] = -1
+                else:
+                    raise HTTPException(
+                        status_code=422,
+                        detail="Selected option must be A, B, C, D, or empty.",
+                    )
         else:
             for idx, q in enumerate(questions):
                 raw_val = submit_req.answers[idx] if idx < len(submit_req.answers) else -1
