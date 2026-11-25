@@ -31,10 +31,10 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Configure CORS (supports Vite dev server + SSE Streaming + File Download headers)
+# Configure CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=list({
+    allow_origins=[
         "http://localhost:5173",
         "http://127.0.0.1:5173",
         "http://localhost:3000",
@@ -42,12 +42,11 @@ app.add_middleware(
         "http://localhost:8000",
         "http://127.0.0.1:8000",
         *settings.cors_origins,
-    }),
+    ],
     allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["Content-Disposition", "Content-Type", "Cache-Control"],
 )
 
 # Include v1 router

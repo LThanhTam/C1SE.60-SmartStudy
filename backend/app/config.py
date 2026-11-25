@@ -22,12 +22,11 @@ class Settings(BaseSettings):
     LLM_PROVIDER: str = "mock"        # "mock", "openai", "gemini"
     
     CHROMA_PERSIST_DIR: str = os.path.join("data", "chroma_db")
-    UPLOAD_DIR: str = "uploads"
+    UPLOAD_DIR: str = os.path.join("data", "uploaded_pdfs")
     MAX_UPLOAD_SIZE_MB: int = 25
     
     CHUNK_SIZE: int = 600
     CHUNK_OVERLAP: int = 100
-    EMBEDDING_BATCH_SIZE: int = 32
     TOP_K: int = 4
     SIMILARITY_THRESHOLD: float = 0.50
 

@@ -1,5 +1,4 @@
 import logging
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.database import engine, SessionLocal, Base
 from app.models.role import Role, RoleEnum
@@ -10,53 +9,9 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
-def _ensure_sqlite_columns() -> None:
-    """
-    Lightweight idempotent migration helper so existing smartstudy.db files
-    seamlessly gain newly added columns without requiring manual DB deletion.
-    """
-    if not str(engine.url).startswith("sqlite"):
-        return
-
-    migrations = {
-        "documents": [
-            ("file_hash", "VARCHAR(64)"),
-        ],
-        "quizzes": [
-            ("difficulty", "VARCHAR(20) DEFAULT 'mixed' NOT NULL"),
-            ("selected_document_ids", "JSON"),
-        ],
-        "quiz_questions": [
-            ("question_index", "INTEGER DEFAULT 1 NOT NULL"),
-            ("correct_option", "VARCHAR(4) DEFAULT 'A' NOT NULL"),
-            ("topic", "VARCHAR(255) DEFAULT 'Kiến thức trọng tâm bài giảng' NOT NULL"),
-            ("source_document_id", "INTEGER"),
-            ("source_snippet", "TEXT"),
-        ],
-        "quiz_attempts": [
-            ("score_scale_10", "FLOAT DEFAULT 0.0 NOT NULL"),
-            ("grade_label", "VARCHAR(50) DEFAULT 'Cần ôn tập kỹ' NOT NULL"),
-            ("study_advice", "JSON"),
-        ],
-    }
-
-    with engine.begin() as conn:
-        for table_name, cols in migrations.items():
-            try:
-                existing_rows = conn.execute(text(f"PRAGMA table_info({table_name})")).fetchall()
-                existing_names = {r[1] for r in existing_rows}
-                for col_name, col_def in cols:
-                    if existing_rows and col_name not in existing_names:
-                        conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN {col_name} {col_def}"))
-                        logger.info(f"Migrated column {table_name}.{col_name}")
-            except Exception as exc:
-                logger.warning(f"Schema check warning on {table_name}: {exc}")
-
-
 def init_db(db: Session) -> None:
-    # Create tables & ensure columns exist
+    # Create tables
     Base.metadata.create_all(bind=engine)
-    _ensure_sqlite_columns()
 
     # Seed Roles
     default_roles = [

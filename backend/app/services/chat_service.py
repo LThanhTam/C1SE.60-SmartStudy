@@ -5,7 +5,6 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.models.course import Course, CourseEnrollment
-from app.models.document import Document, DocumentStatus
 from app.models.chat import ChatSession, ChatMessage
 from app.models.user import User
 from app.schemas.chat import (
@@ -14,45 +13,11 @@ from app.schemas.chat import (
     ChatSessionResponse,
     CitationItem,
 )
-from app.services.course_service import CourseService
 from app.rag.retriever import CourseScopedRetriever
 from app.rag.generator import GroundedAnswerGenerator, LLMServiceError
 
 
 class ChatService:
-    @staticmethod
-    def _resolve_valid_doc_ids(
-        db: Session,
-        course_id: int,
-        selected_document_ids: Optional[List[int]],
-    ) -> Optional[List[int]]:
-        """
-        Ensures strict course & INDEXED-status isolation for selected_document_ids.
-        If None is passed, scopes to all INDEXED documents of the course.
-        """
-        if selected_document_ids is not None:
-            if len(selected_document_ids) == 0:
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail={
-                        "error_code": "NO_SOURCES_SELECTED",
-                        "message": "Vui lòng chọn ít nhất 1 tài liệu nguồn ở Cột Trái để thực hiện hỏi đáp.",
-                    },
-                )
-            valid_docs = db.query(Document.id).filter(
-                Document.course_id == course_id,
-                Document.id.in_(selected_document_ids),
-                Document.status == DocumentStatus.INDEXED,
-            ).all()
-            return [r[0] for r in valid_docs]
-
-        # When None, restrict to all INDEXED documents in this course
-        indexed_docs = db.query(Document.id).filter(
-            Document.course_id == course_id,
-            Document.status == DocumentStatus.INDEXED,
-        ).all()
-        return [r[0] for r in indexed_docs]
-
     @staticmethod
     def create_session(
         db: Session,
@@ -60,8 +25,9 @@ class ChatService:
         title: Optional[str],
         user: User,
     ) -> ChatSessionResponse:
-        # Enforce RBAC course enrollment check
-        CourseService.get_course_by_id(db=db, course_id=course_id, user=user)
+        course = db.query(Course).filter(Course.id == course_id).first()
+        if not course:
+            raise HTTPException(status_code=404, detail="Không tìm thấy môn học.")
 
         session = ChatSession(
             course_id=course_id,
@@ -79,9 +45,6 @@ class ChatService:
         course_id: int,
         user: User,
     ) -> List[ChatSessionResponse]:
-        # Enforce RBAC course enrollment check
-        CourseService.get_course_by_id(db=db, course_id=course_id, user=user)
-
         sessions = db.query(ChatSession).filter(
             ChatSession.course_id == course_id,
             ChatSession.user_id == user.id,
@@ -100,8 +63,6 @@ class ChatService:
 
         if session.user_id != user.id and (not user.role or user.role.name != "ADMIN"):
             raise HTTPException(status_code=403, detail="Bạn không có quyền truy cập phiên trò chuyện này.")
-
-        CourseService.get_course_by_id(db=db, course_id=session.course_id, user=user)
 
         messages = db.query(ChatMessage).filter(
             ChatMessage.session_id == session_id
@@ -123,34 +84,14 @@ class ChatService:
         if session.user_id != user.id and (not user.role or user.role.name != "ADMIN"):
             raise HTTPException(status_code=403, detail="Bạn không có quyền truy cập phiên trò chuyện này.")
 
-        CourseService.get_course_by_id(db=db, course_id=session.course_id, user=user)
-
-        valid_doc_ids = ChatService._resolve_valid_doc_ids(
-            db=db,
-            course_id=session.course_id,
-            selected_document_ids=query_req.selected_document_ids,
-        )
-
-        # 1. Retrieve Top-K course-scoped chunks (scoped strictly to course_id & valid_doc_ids)
-        retriever = CourseScopedRetriever()
-        chunks = retriever.retrieve(
-            query=query_req.query,
-            course_id=session.course_id,
-            top_k=query_req.top_k,
-            selected_document_ids=valid_doc_ids,
-        ) if valid_doc_ids else []
-
-        # 2. Generate Grounded Answer & Citations BEFORE committing messages so errors don't leave orphan records
-        generator = GroundedAnswerGenerator()
-        try:
-            res = generator.generate(query=query_req.query, chunks=chunks)
-        except LLMServiceError as e:
+        # Guard: If user explicitly provided empty selected_document_ids, reject with 400
+        if query_req.selected_document_ids is not None and len(query_req.selected_document_ids) == 0:
             raise HTTPException(
-                status_code=e.status_code,
-                detail={"error_code": e.error_code, "message": e.message}
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={"error_code": "NO_SOURCES_SELECTED", "message": "Vui lòng chọn ít nhất 1 tài liệu nguồn ở Cột Trái để thực hiện hỏi đáp."}
             )
 
-        # 3. Record User Message & Assistant Message atomically
+        # 1. Record User Message
         user_msg = ChatMessage(
             session_id=session.id,
             role="user",
@@ -160,10 +101,33 @@ class ChatService:
         )
         db.add(user_msg)
 
+        # Auto-update session title if default
         if session.title == "Cuộc trò chuyện mới":
             words = query_req.query.strip().split()
             session.title = " ".join(words[:6]) + ("..." if len(words) > 6 else "")
 
+        db.commit()
+
+        # 2. Retrieve Top-K course-scoped chunks (scoped by selected_document_ids if specified)
+        retriever = CourseScopedRetriever()
+        chunks = retriever.retrieve(
+            query=query_req.query,
+            course_id=session.course_id,
+            top_k=query_req.top_k,
+            selected_document_ids=query_req.selected_document_ids,
+        )
+
+        # 3. Generate Grounded Answer & Citations
+        generator = GroundedAnswerGenerator()
+        try:
+            res = generator.generate(query=query_req.query, chunks=chunks)
+        except LLMServiceError as e:
+            raise HTTPException(
+                status_code=e.status_code,
+                detail={"error_code": e.error_code, "message": e.message}
+            )
+
+        # 4. Record Assistant Message
         assistant_msg = ChatMessage(
             session_id=session.id,
             role="assistant",
@@ -227,73 +191,79 @@ class ChatService:
         if session.user_id != user.id and (not user.role or user.role.name != "ADMIN"):
             raise HTTPException(status_code=403, detail="Bạn không có quyền truy cập phiên trò chuyện này.")
 
-        CourseService.get_course_by_id(db=db, course_id=session.course_id, user=user)
+        # Guard: If user explicitly provided empty selected_document_ids, reject with 400
+        if query_req.selected_document_ids is not None and len(query_req.selected_document_ids) == 0:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={"error_code": "NO_SOURCES_SELECTED", "message": "Vui lòng chọn ít nhất 1 tài liệu nguồn ở Cột Trái để thực hiện hỏi đáp."}
+            )
 
-        valid_doc_ids = ChatService._resolve_valid_doc_ids(
-            db=db,
+        # 1. Record User Message
+        user_msg = ChatMessage(
+            session_id=session.id,
+            role="user",
+            content=query_req.query.strip(),
+            citations=[],
+            has_insufficient_info=False,
+        )
+        db.add(user_msg)
+
+        if session.title == "Cuộc trò chuyện mới":
+            words = query_req.query.strip().split()
+            session.title = " ".join(words[:6]) + ("..." if len(words) > 6 else "")
+
+        db.commit()
+
+        # 2. Retrieve Top-K course-scoped chunks (scoped by selected_document_ids if specified)
+        retriever = CourseScopedRetriever()
+        chunks = retriever.retrieve(
+            query=query_req.query,
             course_id=session.course_id,
+            top_k=query_req.top_k,
             selected_document_ids=query_req.selected_document_ids,
         )
 
-        def _event_generator() -> Generator[str, None, None]:
-            retriever = CourseScopedRetriever()
-            chunks = retriever.retrieve(
-                query=query_req.query,
-                course_id=session.course_id,
-                top_k=query_req.top_k,
-                selected_document_ids=valid_doc_ids,
-            ) if valid_doc_ids else []
+        # 3. Generate Grounded Answer & Citations
+        generator = GroundedAnswerGenerator()
+        try:
+            res = generator.generate(query=query_req.query, chunks=chunks)
+        except LLMServiceError as e:
+            err_payload = json.dumps({"error_code": e.error_code, "message": e.message}, ensure_ascii=False)
+            yield f"event: error\ndata: {err_payload}\n\n"
+            return
 
-            generator = GroundedAnswerGenerator()
-            try:
-                res = generator.generate(query=query_req.query, chunks=chunks)
-            except LLMServiceError as e:
-                err_payload = json.dumps({"error_code": e.error_code, "message": e.message}, ensure_ascii=False)
-                yield f"event: error\ndata: {err_payload}\n\n"
-                return
+        # 4. Save Assistant Message in DB
+        assistant_msg = ChatMessage(
+            session_id=session.id,
+            role="assistant",
+            content=res["text"],
+            citations=res["citations"],
+            has_insufficient_info=res["has_insufficient_info"],
+        )
+        db.add(assistant_msg)
+        db.commit()
+        db.refresh(assistant_msg)
 
-            user_msg = ChatMessage(
-                session_id=session.id,
-                role="user",
-                content=query_req.query.strip(),
-                citations=[],
-                has_insufficient_info=False,
-            )
-            db.add(user_msg)
+        # 5. Generator yields Server-Sent Events (SSE)
+        # Event: start
+        start_payload = json.dumps({"session_id": session.id, "query": query_req.query}, ensure_ascii=False)
+        yield f"event: start\ndata: {start_payload}\n\n"
 
-            if session.title == "Cuộc trò chuyện mới":
-                words = query_req.query.strip().split()
-                session.title = " ".join(words[:6]) + ("..." if len(words) > 6 else "")
+        # Event: token (stream words)
+        words = res["text"].split(" ")
+        for idx, w in enumerate(words):
+            token = w + (" " if idx < len(words) - 1 else "")
+            token_payload = json.dumps({"token": token}, ensure_ascii=False)
+            yield f"event: token\ndata: {token_payload}\n\n"
 
-            assistant_msg = ChatMessage(
-                session_id=session.id,
-                role="assistant",
-                content=res["text"],
-                citations=res["citations"],
-                has_insufficient_info=res["has_insufficient_info"],
-            )
-            db.add(assistant_msg)
-            db.commit()
-            db.refresh(assistant_msg)
-
-            start_payload = json.dumps({"session_id": session.id, "query": query_req.query}, ensure_ascii=False)
-            yield f"event: start\ndata: {start_payload}\n\n"
-
-            words = res["text"].split(" ")
-            for idx, w in enumerate(words):
-                token = w + (" " if idx < len(words) - 1 else "")
-                token_payload = json.dumps({"token": token}, ensure_ascii=False)
-                yield f"event: token\ndata: {token_payload}\n\n"
-
-            done_payload = json.dumps({
-                "id": assistant_msg.id,
-                "session_id": session.id,
-                "role": "assistant",
-                "content": assistant_msg.content,
-                "citations": assistant_msg.citations,
-                "has_insufficient_info": assistant_msg.has_insufficient_info,
-                "created_at": assistant_msg.created_at.isoformat(),
-            }, ensure_ascii=False)
-            yield f"event: done\ndata: {done_payload}\n\n"
-
-        return _event_generator()
+        # Event: done (full message metadata & citations)
+        done_payload = json.dumps({
+            "id": assistant_msg.id,
+            "session_id": session.id,
+            "role": "assistant",
+            "content": assistant_msg.content,
+            "citations": assistant_msg.citations,
+            "has_insufficient_info": assistant_msg.has_insufficient_info,
+            "created_at": assistant_msg.created_at.isoformat(),
+        }, ensure_ascii=False)
+        yield f"event: done\ndata: {done_payload}\n\n"

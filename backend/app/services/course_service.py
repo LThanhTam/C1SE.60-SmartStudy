@@ -145,7 +145,9 @@ class CourseService:
 
     @staticmethod
     def get_enrolled_students(db: Session, course_id: int, user: User) -> List[Dict[str, Any]]:
-        course = CourseService.get_course_by_id(db=db, course_id=course_id, user=user)
+        course = db.query(Course).filter(Course.id == course_id).first()
+        if not course:
+            raise HTTPException(status_code=404, detail="Không tìm thấy môn học.")
 
         enrollments = db.query(CourseEnrollment).filter(CourseEnrollment.course_id == course_id).all()
         results = []
