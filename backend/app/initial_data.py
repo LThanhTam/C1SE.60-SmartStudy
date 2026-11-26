@@ -1,5 +1,5 @@
 import logging
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 from app.database import engine, SessionLocal, Base
 from app.models.role import Role, RoleEnum
@@ -53,10 +53,31 @@ def _ensure_sqlite_columns() -> None:
                 logger.warning(f"Schema check warning on {table_name}: {exc}")
 
 
+def _ensure_attempt_answer_unique_index(bind=engine) -> None:
+    """Add the per-question answer constraint to existing databases when safe."""
+    if not inspect(bind).has_table("quiz_attempt_answers"):
+        return
+
+    with bind.begin() as conn:
+        has_duplicates = conn.execute(text(
+            "SELECT 1 FROM quiz_attempt_answers "
+            "GROUP BY attempt_id, question_id HAVING COUNT(*) > 1 LIMIT 1"
+        )).first()
+        if has_duplicates:
+            logger.warning("Skipping quiz answer uniqueness index because duplicate rows already exist")
+            return
+
+        conn.execute(text(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_attempt_question_answer "
+            "ON quiz_attempt_answers (attempt_id, question_id)"
+        ))
+
+
 def init_db(db: Session) -> None:
     # Create tables & ensure columns exist
     Base.metadata.create_all(bind=engine)
     _ensure_sqlite_columns()
+    _ensure_attempt_answer_unique_index()
 
     # Seed Roles
     default_roles = [

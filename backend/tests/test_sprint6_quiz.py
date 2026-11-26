@@ -138,6 +138,30 @@ def test_quiz_full_lifecycle_and_grading(client):
     assert len(result_data["results"]) == 3
     assert "explanation" in result_data["results"][0]
 
+    duplicate_answers = client.post(
+        f"/api/v1/quizzes/{quiz_id}/submit",
+        json={"answers": [
+            {"question_id": ans1, "selected_option": "A"},
+            {"question_id": ans1, "selected_option": "B"},
+        ]},
+        headers=stu_headers,
+    )
+    assert duplicate_answers.status_code == 422
+
+    foreign_question = client.post(
+        f"/api/v1/quizzes/{quiz_id}/submit",
+        json={"answers": [{"question_id": 999999, "selected_option": "A"}]},
+        headers=stu_headers,
+    )
+    assert foreign_question.status_code == 422
+
+    invalid_option = client.post(
+        f"/api/v1/quizzes/{quiz_id}/submit",
+        json={"answers": [{"question_id": ans1, "selected_option": "Z"}]},
+        headers=stu_headers,
+    )
+    assert invalid_option.status_code == 422
+
     # 5. Check Quiz Attempts History (SS-608)
     att_res = client.get(f"/api/v1/quizzes/{quiz_id}/attempts", headers=stu_headers)
     assert att_res.status_code == 200
