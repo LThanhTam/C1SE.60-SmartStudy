@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime, timezone
-from sqlalchemy import Column, Integer, Float, Boolean, String, Text, DateTime, ForeignKey, JSON
+from sqlalchemy import Column, Integer, Float, Boolean, String, Text, DateTime, ForeignKey, JSON, UniqueConstraint
 from sqlalchemy.orm import relationship
 from app.database import Base
 
@@ -92,3 +92,7 @@ class QuizAttemptAnswer(Base):
 
     attempt = relationship("QuizAttempt", back_populates="attempt_answers")
     question = relationship("QuizQuestion")
+
+    __table_args__ = (
+        UniqueConstraint("attempt_id", "question_id", name="uq_attempt_question_answer"),
+    )
