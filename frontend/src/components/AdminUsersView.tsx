@@ -1,198 +1,166 @@
-import React, { useState } from 'react';
-import { Shield, Search } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import type { User, RoleName } from '../types/auth';
+import { adminApi } from '../services/api';
+import { Search, ShieldAlert, CheckCircle2, XCircle, RefreshCw } from 'lucide-react';
 
-export interface AdminUserItem {
-  id: string;
-  name: string;
-  email: string;
-  role: 'STUDENT' | 'LECTURER' | 'ADMIN';
-  active: boolean;
-  createdAt: string;
-}
+export const AdminUsersView: React.FC = () => {
+  const [users, setUsers] = useState<User[]>([]);
+  const [roleFilter, setRoleFilter] = useState<string>('');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [actionMsg, setActionMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-interface AdminUsersViewProps {
-  users: AdminUserItem[];
-  onToggleStatus: (userId: string) => void;
-  onChangeRole: (userId: string, newRole: 'STUDENT' | 'LECTURER' | 'ADMIN') => void;
-}
+  const fetchUsers = async () => {
+    setIsLoading(true);
+    try {
+      const data = await adminApi.getUsers(roleFilter || undefined, searchQuery || undefined);
+      setUsers(data);
+    } catch {
+      setActionMsg({ type: 'error', text: 'Không thể tải danh sách người dùng' });
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
-export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
-  users,
-  onToggleStatus,
-  onChangeRole
-}) => {
-  const [search, setSearch] = useState('');
-  const [roleFilter, setRoleFilter] = useState('');
+  useEffect(() => {
+    fetchUsers();
+  }, [roleFilter]);
 
-  const filtered = users.filter((u) => {
-    const matchSearch =
-      u.name.toLowerCase().includes(search.toLowerCase()) ||
-      u.email.toLowerCase().includes(search.toLowerCase());
-    const matchRole = roleFilter ? u.role === roleFilter : true;
-    return matchSearch && matchRole;
-  });
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    fetchUsers();
+  };
+
+  const handleRoleChange = async (userId: string, newRole: RoleName) => {
+    try {
+      await adminApi.updateUserRole(userId, newRole);
+      setActionMsg({ type: 'success', text: `Đã cập nhật vai trò người dùng sang ${newRole}` });
+      fetchUsers();
+    } catch {
+      setActionMsg({ type: 'error', text: 'Cập nhật vai trò thất bại' });
+    }
+  };
+
+  const handleStatusToggle = async (userId: string, currentStatus: boolean) => {
+    try {
+      await adminApi.updateUserStatus(userId, !currentStatus);
+      const statusText = !currentStatus ? 'Kích hoạt' : 'Khóa';
+      setActionMsg({ type: 'success', text: `Đã ${statusText} tài khoản người dùng thành công` });
+      fetchUsers();
+    } catch {
+      setActionMsg({ type: 'error', text: 'Thay đổi trạng thái tài khoản thất bại' });
+    }
+  };
 
   return (
-    <div style={{ flex: 1, overflowY: 'auto', padding: '24px 16px' }}>
-      <div className="chat-container-max" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-        {/* Header */}
-        <div style={{
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border-color)',
-          borderRadius: '12px',
-          padding: '20px 24px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '12px'
-        }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-              <div style={{
-                width: '28px',
-                height: '28px',
-                borderRadius: '6px',
-                backgroundColor: 'var(--danger-bg)',
-                color: 'var(--danger-text)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}>
-                <Shield size={16} />
-              </div>
-              <h2 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>
-                Quản Trị Người Dùng & Phân Quyền RBAC
-              </h2>
-            </div>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: 0 }}>
-              Quản lý danh sách tài khoản toàn trường, gán vai trò Sinh viên / Giảng viên / Quản trị viên
-            </p>
-          </div>
-
-          <div style={{
-            fontSize: '12px',
-            fontFamily: 'var(--font-mono)',
-            padding: '4px 10px',
-            borderRadius: '6px',
-            backgroundColor: 'var(--danger-bg)',
-            color: 'var(--danger-text)',
-            border: '1px solid var(--danger-border)'
-          }}>
-            Đặc quyền Quản trị viên (Admin)
-          </div>
+    <div className="admin-view-container">
+      <div className="view-header">
+        <div>
+          <h2>Quản trị Người dùng & Phân quyền RBAC</h2>
+          <p>Xem danh sách tài khoản, chuyển đổi vai trò và kích hoạt/khóa tài khoản</p>
         </div>
+        <button className="btn btn-secondary" onClick={fetchUsers} disabled={isLoading}>
+          <RefreshCw size={16} className={isLoading ? 'spin' : ''} />
+          <span>Làm mới</span>
+        </button>
+      </div>
 
-        {/* Filters */}
-        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-          <div style={{ flex: 1, minWidth: '240px', position: 'relative' }}>
-            <Search size={15} style={{ position: 'absolute', left: '12px', top: '11px', color: 'var(--text-dim)' }} />
-            <input
-              type="text"
-              className="form-input"
-              style={{ paddingLeft: '36px' }}
-              placeholder="Tìm tài khoản theo email hoặc họ tên..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
+      {actionMsg && (
+        <div className={`alert alert-${actionMsg.type}`}>
+          {actionMsg.type === 'success' ? <CheckCircle2 size={18} /> : <ShieldAlert size={18} />}
+          <span>{actionMsg.text}</span>
+        </div>
+      )}
 
-          <select
-            className="form-input"
-            style={{ width: 'auto', minWidth: '160px', cursor: 'pointer' }}
-            value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value)}
-          >
+      <div className="filter-bar">
+        <form onSubmit={handleSearchSubmit} className="search-box">
+          <Search size={18} className="search-icon" />
+          <input
+            type="text"
+            placeholder="Tìm theo email hoặc họ tên..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+          <button type="submit" className="btn btn-primary btn-sm">Tìm kiếm</button>
+        </form>
+
+        <div className="role-filter">
+          <label>Lọc vai trò:</label>
+          <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
             <option value="">Tất cả vai trò</option>
-            <option value="STUDENT">Sinh viên (STUDENT)</option>
-            <option value="LECTURER">Giảng viên (LECTURER)</option>
-            <option value="ADMIN">Quản trị viên (ADMIN)</option>
+            <option value="ADMIN">ADMIN</option>
+            <option value="LECTURER">LECTURER</option>
+            <option value="STUDENT">STUDENT</option>
           </select>
         </div>
+      </div>
 
-        {/* Users Table */}
-        <div style={{
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border-color)',
-          borderRadius: '12px',
-          overflow: 'hidden'
-        }}>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
-              <thead>
-                <tr style={{
-                  borderBottom: '1px solid var(--border-color)',
-                  backgroundColor: 'var(--bg-main)',
-                  textAlign: 'left'
-                }}>
-                  <th style={{ padding: '12px 18px', color: 'var(--text-muted)', fontWeight: 600 }}>HỌ VÀ TÊN</th>
-                  <th style={{ padding: '12px 18px', color: 'var(--text-muted)', fontWeight: 600 }}>EMAIL TRƯỜNG</th>
-                  <th style={{ padding: '12px 18px', color: 'var(--text-muted)', fontWeight: 600 }}>VAI TRÒ (RBAC)</th>
-                  <th style={{ padding: '12px 18px', color: 'var(--text-muted)', fontWeight: 600 }}>TRẠNG THÁI</th>
-                  <th style={{ padding: '12px 18px', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'right' }}>THAO TÁC</th>
+      <div className="table-responsive">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Họ và tên</th>
+              <th>Email</th>
+              <th>Vai trò</th>
+              <th>Trạng thái</th>
+              <th>Ngày tạo</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            {isLoading ? (
+              <tr>
+                <td colSpan={6} className="text-center py-4">Đang tải danh sách người dùng...</td>
+              </tr>
+            ) : users.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="text-center py-4">Không tìm thấy người dùng nào phù hợp</td>
+              </tr>
+            ) : (
+              users.map((u) => (
+                <tr key={u.id}>
+                  <td>
+                    <strong>{u.full_name}</strong>
+                  </td>
+                  <td>{u.email}</td>
+                  <td>
+                    <select
+                      className="role-dropdown"
+                      value={u.role?.name || 'STUDENT'}
+                      onChange={(e) => handleRoleChange(u.id, e.target.value as RoleName)}
+                    >
+                      <option value="STUDENT">STUDENT</option>
+                      <option value="LECTURER">LECTURER</option>
+                      <option value="ADMIN">ADMIN</option>
+                    </select>
+                  </td>
+                  <td>
+                    <span className={`status-pill ${u.is_active ? 'active' : 'inactive'}`}>
+                      {u.is_active ? 'Đang hoạt động' : 'Đã khóa'}
+                    </span>
+                  </td>
+                  <td>{new Date(u.created_at).toLocaleDateString('vi-VN')}</td>
+                  <td>
+                    <button
+                      className={`btn btn-sm ${u.is_active ? 'btn-danger' : 'btn-success'}`}
+                      onClick={() => handleStatusToggle(u.id, u.is_active)}
+                    >
+                      {u.is_active ? (
+                        <>
+                          <XCircle size={14} /> Khóa
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 size={14} /> Mở khóa
+                        </>
+                      )}
+                    </button>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {filtered.map((u) => (
-                  <tr key={u.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-                    <td style={{ padding: '12px 18px', fontWeight: 500, color: 'var(--text-main)' }}>
-                      {u.name}
-                    </td>
-                    <td style={{ padding: '12px 18px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: '12.5px' }}>
-                      {u.email}
-                    </td>
-                    <td style={{ padding: '12px 18px' }}>
-                      <select
-                        value={u.role}
-                        onChange={(e) => onChangeRole(u.id, e.target.value as any)}
-                        style={{
-                          padding: '4px 8px',
-                          borderRadius: '6px',
-                          border: '1px solid var(--border-color)',
-                          backgroundColor: 'var(--bg-main)',
-                          color: 'var(--text-main)',
-                          fontSize: '12px',
-                          fontFamily: 'var(--font-sans)',
-                          cursor: 'pointer'
-                        }}
-                      >
-                        <option value="STUDENT">Sinh viên</option>
-                        <option value="LECTURER">Giảng viên</option>
-                        <option value="ADMIN">Quản trị viên</option>
-                      </select>
-                    </td>
-                    <td style={{ padding: '12px 18px' }}>
-                      <span style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        color: u.active ? 'var(--success-text)' : 'var(--danger-text)',
-                        fontSize: '12px',
-                        fontWeight: 500
-                      }}>
-                        ● {u.active ? 'Đang kích hoạt' : 'Đã khóa'}
-                      </span>
-                    </td>
-                    <td style={{ padding: '12px 18px', textAlign: 'right' }}>
-                      <button
-                        type="button"
-                        onClick={() => onToggleStatus(u.id)}
-                        className="btn-academic btn-outline"
-                        style={{
-                          padding: '4px 10px',
-                          fontSize: '12px',
-                          color: u.active ? 'var(--danger-text)' : 'var(--success-text)'
-                        }}
-                      >
-                        {u.active ? 'Khóa' : 'Kích hoạt'}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+              ))
+            )}
+          </tbody>
+        </table>
       </div>
     </div>
   );
