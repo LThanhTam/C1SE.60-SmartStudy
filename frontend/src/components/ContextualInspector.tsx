@@ -55,13 +55,11 @@ export const ContextualInspector: React.FC<ContextualInspectorProps> = ({
 }) => {
   const [copiedSnippet, setCopiedSnippet] = useState(false);
 
-  // Practice Quiz State (Server-side graded 20-question studio)
+  // Practice Quiz State
   const [isGeneratingQuiz, setIsGeneratingQuiz] = useState(false);
-  const [activeStudioQuizId, setActiveStudioQuizId] = useState<number | null>(null);
   const [quizQuestions, setQuizQuestions] = useState<QuizQuestionItem[] | null>(null);
   const [userAnswers, setUserAnswers] = useState<Record<number, number>>({});
-  const [studioResult, setStudioResult] = useState<any | null>(null);
-  const [studioError, setStudioError] = useState<string | null>(null);
+  const [isSubmitted, setIsSubmitted] = useState(false);
 
   if (!isOpen) return null;
 
@@ -71,77 +69,64 @@ export const ContextualInspector: React.FC<ContextualInspectorProps> = ({
     setTimeout(() => setCopiedSnippet(false), 2000);
   };
 
-  const selectedDocsList = documents.filter((d) => selectedDocIds.has(d.id) && d.status === 'indexed');
+  const selectedDocsList = documents.filter((d) => selectedDocIds.has(d.id));
 
-  // Generate 20-Question Practice Quiz scoped strictly to selected documents
+  // Generate Practice Quiz scoped strictly to selected documents
   const handleGenerateQuiz = async () => {
-    if (selectedDocsList.length === 0) {
-      setStudioError('Vui lòng chọn ít nhất 1 tài liệu đã lập chỉ mục ở Cột Trái trước khi tạo bài ôn tập.');
+    if (selectedDocIds.size === 0) {
+      alert('Vui lòng chọn ít nhất 1 tài liệu ở Cột Trái trước khi tạo bài ôn tập.');
       return;
     }
 
-    setStudioError(null);
     setIsGeneratingQuiz(true);
     setUserAnswers({});
-    setStudioResult(null);
+    setIsSubmitted(false);
 
     try {
-      const numericDocIds = selectedDocsList.map((d) => Number(d.id)).filter((n) => !isNaN(n));
-      const res = await quizApi.generatePracticeQuiz({
-        course_id: courseId || 1,
-        selected_document_ids: numericDocIds,
-        num_questions: 20,
-        difficulty: 'mixed',
-      });
+      const numericDocIds = Array.from(selectedDocIds).map(Number).filter((n) => !isNaN(n));
+      const res = await quizApi.generateQuiz(
+        courseId || 1,
+        `Đề ôn tập: ${courseCode}`,
+        5,
+        numericDocIds.length > 0 ? numericDocIds : undefined
+      );
 
       if (res && res.questions && res.questions.length > 0) {
-        setActiveStudioQuizId(res.id);
         setQuizQuestions(
           res.questions.map((q: any) => ({
             id: q.id,
             question_text: q.question_text,
             options: q.options,
-            correct_option_index: -1,
-            explanation: '',
-            source_document: q.source_doc_name || q.source_document || 'Tài liệu môn học',
-            source_page: q.source_page_number || q.source_page || 1
+            correct_option_index: q.correct_option_index ?? 0,
+            explanation: q.explanation || 'Trích xuất trực tiếp từ bài giảng.',
+            source_document: q.source_document || selectedDocsList[0]?.filename || 'Tài liệu môn học',
+            source_page: q.source_page || 1
           }))
         );
       }
     } catch (err: any) {
-      const detail = err.response?.data?.detail;
-      setStudioError(typeof detail === 'string' ? detail : 'Lỗi sinh đề thi ôn tập.');
+      const errorMsg = err.response?.data?.detail || err.message || 'Lỗi sinh đề thi ôn tập.';
+      alert(`⚠️ Lỗi tạo câu hỏi ôn tập: ${errorMsg}`);
     } finally {
       setIsGeneratingQuiz(false);
     }
   };
 
   const handleSelectAnswer = (qIndex: number, optIndex: number) => {
-    if (studioResult) return;
+    if (isSubmitted) return;
     setUserAnswers((prev) => ({ ...prev, [qIndex]: optIndex }));
   };
 
-  const handleSubmitQuiz = async () => {
-    if (!activeStudioQuizId || !quizQuestions) return;
-    setStudioError(null);
-    try {
-      const letters = ['A', 'B', 'C', 'D'] as const;
-      const payload = quizQuestions.map((q, idx) => ({
-        question_id: q.id,
-        selected_option: userAnswers[idx] !== undefined ? letters[userAnswers[idx]] : null,
-      }));
-      const res = await quizApi.submitQuiz(activeStudioQuizId, payload, 0);
-      setStudioResult(res);
-    } catch (err: any) {
-      const detail = err.response?.data?.detail;
-      setStudioError(typeof detail === 'string' ? detail : 'Không thể chấm điểm bài làm.');
-    }
+  const handleSubmitQuiz = () => {
+    setIsSubmitted(true);
   };
 
-  const isSubmitted = Boolean(studioResult);
-  const totalQuestions = studioResult?.total_questions || quizQuestions?.length || 0;
-  const correctCount = studioResult?.correct_count || 0;
-  const scorePercent = studioResult ? Math.round(studioResult.percentage) : 0;
+  // Compute Quiz Score
+  const totalQuestions = quizQuestions?.length || 0;
+  const correctCount = quizQuestions
+    ? quizQuestions.reduce((acc, q, idx) => (userAnswers[idx] === q.correct_option_index ? acc + 1 : acc), 0)
+    : 0;
+  const scorePercent = totalQuestions > 0 ? Math.round((correctCount / totalQuestions) * 100) : 0;
 
   return (
     <aside className="contextual-inspector-pane" aria-label="Trình xem nguồn và công cụ ôn tập">
@@ -438,13 +423,8 @@ export const ContextualInspector: React.FC<ContextualInspectorProps> = ({
               </h3>
             </div>
             <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: 0, lineHeight: 1.5 }}>
-              Tự động sinh 20 câu hỏi trắc nghiệm bám sát <strong>{selectedDocsList.length} tài liệu</strong> đang được chọn ở Bảng Nguồn bên trái và chấm điểm trên Backend.
+              Tự động sinh 5 câu hỏi trắc nghiệm bám sát <strong>{selectedDocIds.size} tài liệu</strong> đang được chọn ở Bảng Nguồn bên trái.
             </p>
-            {studioError && (
-              <div style={{ marginTop: '8px', fontSize: '11.5px', color: 'var(--danger-text)', backgroundColor: 'var(--danger-bg)', padding: '8px 10px', borderRadius: '6px', border: '1px solid var(--danger-border)' }}>
-                {studioError}
-              </div>
-            )}
 
             <button
               type="button"
@@ -479,9 +459,7 @@ export const ContextualInspector: React.FC<ContextualInspectorProps> = ({
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               {quizQuestions.map((q, qIdx) => {
                 const selectedOpt = userAnswers[qIdx];
-                const gradedItem = studioResult?.results?.[qIdx];
-                const rightIdx = gradedItem ? gradedItem.correct_answer : -1;
-                const isCorrect = isSubmitted && Boolean(gradedItem?.is_correct);
+                const isCorrect = isSubmitted && selectedOpt === q.correct_option_index;
 
                 return (
                   <div
@@ -519,7 +497,7 @@ export const ContextualInspector: React.FC<ContextualInspectorProps> = ({
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                       {q.options.map((opt, optIdx) => {
                         const isChosen = selectedOpt === optIdx;
-                        const isRightAnswer = isSubmitted && optIdx === rightIdx;
+                        const isRightAnswer = isSubmitted && optIdx === q.correct_option_index;
 
                         let optBg = 'var(--bg-surface)';
                         let optBorder = 'var(--border-color)';
@@ -579,7 +557,7 @@ export const ContextualInspector: React.FC<ContextualInspectorProps> = ({
                     </div>
 
                     {/* Explanation & Citation (Shows after submit) */}
-                    {isSubmitted && gradedItem && (
+                    {isSubmitted && (
                       <div style={{
                         marginTop: '10px',
                         padding: '10px',
@@ -592,7 +570,7 @@ export const ContextualInspector: React.FC<ContextualInspectorProps> = ({
                         <div style={{ fontWeight: 600, color: 'var(--text-main)', marginBottom: '4px' }}>
                           Giải thích căn cứ:
                         </div>
-                        <div style={{ lineHeight: 1.5, marginBottom: '6px' }}>{gradedItem.explanation}</div>
+                        <div style={{ lineHeight: 1.5, marginBottom: '6px' }}>{q.explanation}</div>
                         <div style={{
                           display: 'inline-flex',
                           alignItems: 'center',
@@ -603,7 +581,7 @@ export const ContextualInspector: React.FC<ContextualInspectorProps> = ({
                           fontWeight: 500
                         }}>
                           <FileText size={11} />
-                          <span>{gradedItem.source_doc_name || q.source_document} • Trang {gradedItem.source_page_number || q.source_page}</span>
+                          <span>{q.source_document} • Trang {q.source_page}</span>
                         </div>
                       </div>
                     )}
@@ -621,7 +599,7 @@ export const ContextualInspector: React.FC<ContextualInspectorProps> = ({
                     className="btn-academic btn-primary"
                     style={{ width: '100%', padding: '10px', fontSize: '13px', justifyContent: 'center' }}
                   >
-                    <span>Nộp bài & Chấm điểm ({Object.keys(userAnswers).length}/{quizQuestions.length})</span>
+                    <span>Nộp bài & Chấm điểm tức thì</span>
                   </button>
                 ) : (
                   <div style={{
@@ -633,16 +611,20 @@ export const ContextualInspector: React.FC<ContextualInspectorProps> = ({
                     textAlign: 'center'
                   }}>
                     <div style={{ fontSize: '16px', fontWeight: 700 }} className="font-mono">
-                      Điểm: {studioResult?.score_scale_10?.toFixed(1)}/10 ({correctCount}/{totalQuestions} câu • {studioResult?.grade_label})
+                      Kết quả: {correctCount}/{totalQuestions} ({scorePercent}%)
                     </div>
                     <div style={{ fontSize: '12px', marginTop: '4px' }}>
-                      {studioResult?.study_advice?.overall_summary}
+                      {scorePercent >= 80
+                        ? '🎉 Xuất sắc! Bạn đã nắm rất vững kiến thức từ các tài liệu đã chọn.'
+                        : scorePercent >= 60
+                        ? '👍 Đạt yêu cầu. Hãy xem lại các trang bài giảng được giải thích ở trên.'
+                        : '⚠️ Cần ôn tập thêm. Hãy tra cứu lại các slide trích dẫn để củng cố.'}
                     </div>
                     <button
                       type="button"
                       onClick={() => {
                         setUserAnswers({});
-                        setStudioResult(null);
+                        setIsSubmitted(false);
                       }}
                       className="btn-academic btn-outline"
                       style={{ marginTop: '10px', padding: '6px 12px', fontSize: '12px' }}
