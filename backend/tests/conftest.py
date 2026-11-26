@@ -26,11 +26,8 @@ TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engin
 @pytest.fixture(scope="session", autouse=True)
 def setup_test_db():
     test_chroma_dir = tempfile.mkdtemp(prefix="test_chroma_")
-    test_upload_dir = tempfile.mkdtemp(prefix="test_uploads_")
     orig_chroma_dir = settings.CHROMA_PERSIST_DIR
-    orig_upload_dir = settings.UPLOAD_DIR
     settings.CHROMA_PERSIST_DIR = test_chroma_dir
-    settings.UPLOAD_DIR = test_upload_dir
     vs_module._vector_store_instance = None
 
     Base.metadata.create_all(bind=engine)
@@ -40,10 +37,8 @@ def setup_test_db():
     yield
     Base.metadata.drop_all(bind=engine)
     settings.CHROMA_PERSIST_DIR = orig_chroma_dir
-    settings.UPLOAD_DIR = orig_upload_dir
     vs_module._vector_store_instance = None
     shutil.rmtree(test_chroma_dir, ignore_errors=True)
-    shutil.rmtree(test_upload_dir, ignore_errors=True)
 
 
 @pytest.fixture(scope="function")
