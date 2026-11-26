@@ -93,6 +93,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
             isOutOfScope: Boolean(m.has_insufficient_info),
             citations: (m.citations || []).map((c: any) => ({
               index: c.index,
+              documentId: c.document_id,
               doc: c.document_name,
               page: c.page_number,
               chunkId: `c_${c.document_id}_p${c.page_number}`,
@@ -325,6 +326,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                 const parsed = JSON.parse(dataLine.slice(6));
                 const citations: CitationData[] = (parsed.citations || []).map((c: any) => ({
                   index: c.index,
+                  documentId: c.document_id,
                   doc: c.document_name,
                   page: c.page_number,
                   chunkId: `c_${c.document_id}_p${c.page_number}`,
@@ -430,9 +432,9 @@ export const ChatView: React.FC<ChatViewProps> = ({
       .replace(/\[Nguồn\s*(\d+)\]/gi, '[$1]')
       .replace(/\[(\d+)\]\s*\1\./g, '[$1]')
       .replace(/\[(\d+)\]\s*\[\1\]/g, '[$1]')
-      .replace(/\[(\d+)\]\s*\[[^\n\r\[\]]+?[-–,]\s*Trang\s*\d+\]/g, '[$1]');
+      .replace(/\[(\d+)\]\s*\[[^\n\r[\]]+?[-–,]\s*Trang\s*\d+\]/g, '[$1]');
     // Regex splits by [1], [2] or [Doc - Trang X] - NO inner capturing group to avoid duplicate rendering
-    const citationRegex = /(\[\d+\]|\[[^\n\r\[\]]+?[-–,]\s*Trang\s*\d+\])/g;
+    const citationRegex = /(\[\d+\]|\[[^\n\r[\]]+?[-–,]\s*Trang\s*\d+\])/g;
 
     return (
       <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', lineHeight: 1.65 }}>
@@ -472,7 +474,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                 }
 
                 // Check for [Doc - Trang X] format
-                const pageMatch = part.match(/^\[([^\n\r\[\]]+?)\s*[-–,]\s*Trang\s*(\d+)\]$/);
+                const pageMatch = part.match(/^\[([^\n\r[\]]+?)\s*[-–,]\s*Trang\s*(\d+)\]$/);
                 if (pageMatch) {
                   const docName = pageMatch[1].trim();
                   const pageNo = parseInt(pageMatch[2], 10);

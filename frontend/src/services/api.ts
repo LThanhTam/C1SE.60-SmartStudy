@@ -112,6 +112,10 @@ export const courseApi = {
     const res = await apiClient.get(`/courses/${courseId}/students`);
     return res.data;
   },
+  getAnalytics: async (courseId: number): Promise<any> => {
+    const res = await apiClient.get(`/courses/${courseId}/analytics`);
+    return res.data;
+  },
   deleteCourse: async (courseId: number): Promise<void> => {
     await apiClient.delete(`/courses/${courseId}`);
   },
@@ -162,6 +166,12 @@ export const documentApi = {
     link.click();
     link.remove();
     window.URL.revokeObjectURL(blobUrl);
+  },
+  fetchDocumentBlobUrl: async (documentId: number): Promise<string> => {
+    const res = await apiClient.get(`/documents/${documentId}/download?inline=true`, {
+      responseType: 'blob',
+    });
+    return window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }));
   },
   deleteDocument: async (documentId: number): Promise<void> => {
     await apiClient.delete(`/documents/${documentId}`);

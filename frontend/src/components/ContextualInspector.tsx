@@ -8,7 +8,8 @@ import {
   Sparkles,
   RefreshCw,
   CheckCircle2,
-  XCircle
+  XCircle,
+  Eye
 } from 'lucide-react';
 import type { CitationData } from './CitationDrawer';
 import type { SourceDocumentItem } from './SourcesPanel';
@@ -33,6 +34,7 @@ interface ContextualInspectorProps {
   selectedDocForDetails: SourceDocumentItem | null;
   allCitations?: CitationData[];
   onSelectCitation?: (c: CitationData) => void;
+  onOpenFullCitation?: (c: CitationData) => void;
   selectedDocIds: Set<string>;
   documents: SourceDocumentItem[];
   courseCode: string;
@@ -48,6 +50,7 @@ export const ContextualInspector: React.FC<ContextualInspectorProps> = ({
   selectedDocForDetails,
   allCitations = [],
   onSelectCitation,
+  onOpenFullCitation,
   selectedDocIds,
   documents,
   courseCode,
@@ -268,6 +271,18 @@ export const ContextualInspector: React.FC<ContextualInspectorProps> = ({
                     Cosine: {Math.round(activeCitation.cosine * 100)}%
                   </span>
                 </div>
+
+                {activeCitation.documentId && onOpenFullCitation && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenFullCitation(activeCitation)}
+                    className="btn-academic btn-primary"
+                    style={{ width: '100%', marginTop: '10px', padding: '6px 10px', fontSize: '12px' }}
+                  >
+                    <Eye size={13} />
+                    <span>Mở trình xem trang PDF gốc (Trang {activeCitation.page})</span>
+                  </button>
+                )}
               </div>
 
               {/* Verbatim Snippet Box */}

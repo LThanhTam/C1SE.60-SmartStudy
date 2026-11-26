@@ -92,8 +92,39 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
   }, [courseId]);
 
   useEffect(() => {
-    loadDocuments();
-  }, [loadDocuments]);
+    let cancelled = false;
+    const initialFetch = async () => {
+      if (!courseId) return;
+      try {
+        const data = await documentApi.getDocuments(courseId);
+        if (!cancelled && Array.isArray(data)) {
+          setDocs(
+            data.map((d: any) => ({
+              id: d.id,
+              filename: d.file_name,
+              title: d.title,
+              pages: d.total_pages ?? d.page_count ?? 0,
+              chunks: d.total_chunks ?? d.chunk_count ?? 0,
+              size: `${Math.max(0.05, (d.file_size || 0) / (1024 * 1024)).toFixed(2)} MB`,
+              uploadedAt: new Date(d.created_at || Date.now()).toLocaleString('vi-VN'),
+              status: d.status,
+              errorMessage: d.error_message || undefined,
+              uploaderId: d.uploader_id ? String(d.uploader_id) : undefined,
+            }))
+          );
+        }
+      } catch (err: any) {
+        if (!cancelled) {
+          const detail = err.response?.data?.detail;
+          setErrorBanner(typeof detail === 'string' ? detail : 'Không thể tải danh sách tài liệu của môn học.');
+        }
+      }
+    };
+    initialFetch();
+    return () => {
+      cancelled = true;
+    };
+  }, [courseId]);
 
   // Poll if any document is PROCESSING/PENDING
   useEffect(() => {

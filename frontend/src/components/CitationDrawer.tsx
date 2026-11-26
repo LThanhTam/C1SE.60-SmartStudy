@@ -1,8 +1,10 @@
-import React, { useEffect } from 'react';
-import { X, FileText, Copy, Check, Bookmark } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { X, FileText, Copy, Check, Bookmark, Eye, EyeOff, Loader2, ExternalLink } from 'lucide-react';
+import { documentApi } from '../services/api';
 
 export interface CitationData {
   index?: number;
+  documentId?: number;
   doc: string;
   page: number;
   chunkId: string;
@@ -16,7 +18,11 @@ interface CitationDrawerProps {
 }
 
 export const CitationDrawer: React.FC<CitationDrawerProps> = ({ citation, onClose }) => {
-  const [copied, setCopied] = React.useState(false);
+  const [copied, setCopied] = useState(false);
+  const [showPdfPreview, setShowPdfPreview] = useState(false);
+  const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
+  const [isLoadingPdf, setIsLoadingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -28,6 +34,15 @@ export const CitationDrawer: React.FC<CitationDrawerProps> = ({ citation, onClos
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
+  // Clean up blob URL when citation changes or drawer closes
+  useEffect(() => {
+    return () => {
+      if (pdfBlobUrl) {
+        window.URL.revokeObjectURL(pdfBlobUrl);
+      }
+    };
+  }, [pdfBlobUrl]);
+
   if (!citation) return null;
 
   const handleCopy = () => {
@@ -36,7 +51,32 @@ export const CitationDrawer: React.FC<CitationDrawerProps> = ({ citation, onClos
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const handleTogglePdfPreview = async () => {
+    if (showPdfPreview) {
+      setShowPdfPreview(false);
+      return;
+    }
+    if (!citation.documentId) {
+      setPdfError('Không có mã định danh tài liệu gốc để mở trình xem PDF.');
+      return;
+    }
+    setPdfError(null);
+    setShowPdfPreview(true);
+    if (pdfBlobUrl) return;
+
+    setIsLoadingPdf(true);
+    try {
+      const url = await documentApi.fetchDocumentBlobUrl(citation.documentId);
+      setPdfBlobUrl(url);
+    } catch {
+      setPdfError('Không thể tải file PDF gốc từ máy chủ.');
+    } finally {
+      setIsLoadingPdf(false);
+    }
+  };
+
   const cosinePercent = Math.min(100, Math.max(0, Math.round(citation.cosine * 100)));
+  const pdfTargetUrl = pdfBlobUrl ? `${pdfBlobUrl}#page=${citation.page}` : null;
 
   return (
     <div
@@ -48,7 +88,10 @@ export const CitationDrawer: React.FC<CitationDrawerProps> = ({ citation, onClos
       aria-modal="true"
       aria-label="Căn cứ và trích dẫn bài giảng"
     >
-      <div className="citation-drawer-content">
+      <div
+        className="citation-drawer-content"
+        style={{ width: showPdfPreview ? 'min(760px, 100%)' : '440px' }}
+      >
         {/* Drawer Header */}
         <div style={{
           display: 'flex',
@@ -76,7 +119,7 @@ export const CitationDrawer: React.FC<CitationDrawerProps> = ({ citation, onClos
                 Căn Cứ Trích Dẫn Bài Giảng
               </h3>
               <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                Truy vết nguồn gốc tài liệu học thuật (Ground-Truth)
+                Truy vết nguồn gốc tài liệu học thuật & Xem trang PDF gốc
               </span>
             </div>
           </div>
@@ -125,61 +168,72 @@ export const CitationDrawer: React.FC<CitationDrawerProps> = ({ citation, onClos
               </span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ fontSize: '12.5px', color: 'var(--text-muted)', fontWeight: 500 }}>Mã phân đoạn (Chunk ID):</span>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', color: 'var(--text-sub)' }}>
-                {citation.chunkId}
-              </span>
-            </div>
-          </div>
-
-          {/* Cosine Similarity Bar */}
-          <div style={{
-            backgroundColor: 'var(--bg-main)',
-            border: '1px solid var(--border-color)',
-            borderRadius: '10px',
-            padding: '14px 16px'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-              <span style={{ fontSize: '12.5px', fontWeight: 500, color: 'var(--text-muted)' }}>
-                Độ tương đồng ngữ nghĩa (Cosine):
-              </span>
-              <span style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: '13px',
-                fontWeight: 700,
-                color: cosinePercent >= 80 ? 'var(--primary)' : 'var(--text-main)'
-              }}>
+              <span style={{ fontSize: '12.5px', color: 'var(--text-muted)', fontWeight: 500 }}>Độ tương đồng ngữ nghĩa:</span>
+              <span className="font-mono" style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--primary)' }}>
                 {cosinePercent}% ({citation.cosine.toFixed(3)})
               </span>
             </div>
-            <div style={{
-              width: '100%',
-              height: '8px',
-              backgroundColor: 'var(--border-subtle)',
-              borderRadius: '9999px',
-              overflow: 'hidden'
-            }}>
-              <div
-                style={{
-                  height: '100%',
-                  width: `${cosinePercent}%`,
-                  backgroundColor: 'var(--primary)',
-                  borderRadius: '9999px',
-                  transition: 'width 0.4s ease'
-                }}
-              />
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--text-dim)', marginTop: '6px' }}>
-              <span>Ngưỡng lọc tối thiểu: 55%</span>
-              <span>Độ khớp cao</span>
-            </div>
+
+            {citation.documentId && (
+              <div style={{ display: 'flex', gap: '8px', paddingTop: '6px', borderTop: '1px solid var(--border-subtle)' }}>
+                <button
+                  type="button"
+                  onClick={handleTogglePdfPreview}
+                  className="btn-academic btn-primary"
+                  style={{ flex: 1, padding: '7px 12px', fontSize: '12.5px' }}
+                >
+                  {showPdfPreview ? <EyeOff size={14} /> : <Eye size={14} />}
+                  <span>{showPdfPreview ? 'Ẩn trình xem PDF' : `Xem trang PDF gốc (Trang ${citation.page})`}</span>
+                </button>
+                {pdfTargetUrl && (
+                  <a
+                    href={pdfTargetUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn-academic btn-outline"
+                    style={{ padding: '7px 10px', fontSize: '12.5px', textDecoration: 'none' }}
+                    title="Mở PDF ở tab mới"
+                  >
+                    <ExternalLink size={14} />
+                  </a>
+                )}
+              </div>
+            )}
           </div>
+
+          {/* Embedded PDF Viewer Panel */}
+          {showPdfPreview && (
+            <div style={{
+              borderRadius: '10px',
+              border: '1px solid var(--border-color)',
+              backgroundColor: 'var(--bg-main)',
+              overflow: 'hidden',
+              minHeight: '380px',
+              display: 'flex',
+              flexDirection: 'column'
+            }}>
+              {isLoadingPdf ? (
+                <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', color: 'var(--text-muted)', fontSize: '13px', padding: '40px' }}>
+                  <Loader2 size={18} className="animate-spin" />
+                  <span>Đang tải file PDF gốc đến Trang {citation.page}...</span>
+                </div>
+              ) : pdfError ? (
+                <div style={{ padding: '20px', color: 'var(--danger-text)', fontSize: '13px' }}>{pdfError}</div>
+              ) : pdfTargetUrl ? (
+                <iframe
+                  src={pdfTargetUrl}
+                  title={`${citation.doc} - Trang ${citation.page}`}
+                  style={{ width: '100%', height: '420px', border: 'none' }}
+                />
+              ) : null}
+            </div>
+          )}
 
           {/* Verbatim Snippet Box */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', fontWeight: 600, color: 'var(--text-main)' }}>
-                <Bookmark size={14} className="text-blue-500" />
+                <Bookmark size={14} style={{ color: 'var(--primary)' }} />
                 <span>Nội dung trích dẫn nguyên văn</span>
               </div>
               <button
@@ -190,8 +244,8 @@ export const CitationDrawer: React.FC<CitationDrawerProps> = ({ citation, onClos
               >
                 {copied ? (
                   <>
-                    <Check size={13} style={{ color: '#10b981' }} />
-                    <span style={{ color: '#10b981' }}>Đã chép</span>
+                    <Check size={13} style={{ color: 'var(--success-text)' }} />
+                    <span style={{ color: 'var(--success-text)' }}>Đã chép</span>
                   </>
                 ) : (
                   <>

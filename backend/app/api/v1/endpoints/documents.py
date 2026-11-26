@@ -1,6 +1,6 @@
 import os
 from typing import List, Optional
-from fastapi import APIRouter, Depends, File, Form, UploadFile, status, HTTPException
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status, HTTPException
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
@@ -76,19 +76,23 @@ def reindex_pdf_document(
 @router.get("/documents/{document_id}/download")
 def download_document(
     document_id: int,
+    inline: bool = Query(False, description="Render inline in embedded PDF viewer"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
     """
     Download or stream PDF document to an authorized user (enrolled Student, Lecturer, or Admin).
+    Supports ?inline=true for embedded PDF page preview.
     """
     doc = DocumentService.get_document_by_id(db=db, document_id=document_id, user=current_user)
     if not doc.file_path or not os.path.exists(doc.file_path):
         raise HTTPException(status_code=404, detail="Tài liệu vật lý không tồn tại trên hệ thống.")
+    disposition = "inline" if inline else "attachment"
     return FileResponse(
         path=doc.file_path,
         media_type="application/pdf",
         filename=doc.file_name,
+        content_disposition_type=disposition,
     )
 
 

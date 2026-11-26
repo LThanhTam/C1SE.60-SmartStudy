@@ -12,7 +12,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Plus,
-  Trash2
+  Trash2,
+  TrendingUp
 } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -29,11 +30,23 @@ export interface ChatSession {
   title: string;
 }
 
+export type ActiveModuleType =
+  | 'chat'
+  | 'quiz'
+  | 'docs'
+  | 'ingestion'
+  | 'analytics'
+  | 'students'
+  | 'benchmark'
+  | 'admin_users';
+
 interface SidebarProps {
   collapsed: boolean;
   onToggleCollapse: () => void;
-  activeModule: 'chat' | 'quiz' | 'docs' | 'ingestion' | 'students' | 'benchmark' | 'admin_users';
-  onSelectModule: (mod: 'chat' | 'quiz' | 'docs' | 'ingestion' | 'students' | 'benchmark' | 'admin_users') => void;
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
+  activeModule: ActiveModuleType;
+  onSelectModule: (mod: ActiveModuleType) => void;
   user: { name: string; email: string; role: 'STUDENT' | 'LECTURER' | 'ADMIN' };
   onLogout: () => void;
   courses: Course[];
@@ -52,6 +65,8 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({
   collapsed,
   onToggleCollapse,
+  mobileOpen = false,
+  onCloseMobile,
   activeModule,
   onSelectModule,
   user,
@@ -68,8 +83,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onDeleteSession,
   onQuickSwitchRole
 }) => {
+  const handleSelectNav = (mod: ActiveModuleType) => {
+    onSelectModule(mod);
+    if (onCloseMobile) onCloseMobile();
+  };
+
   return (
-    <aside className={`app-sidebar ${collapsed ? 'collapsed' : ''}`}>
+    <>
+      <div
+        className={`sidebar-mobile-backdrop ${mobileOpen ? 'open' : ''}`}
+        onClick={onCloseMobile}
+      />
+      <aside className={`app-sidebar ${collapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}>
       {/* Sidebar Header */}
       <div className="sidebar-header">
         {!collapsed && (
@@ -264,8 +289,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
               <button
                 type="button"
+                className={`nav-tab-btn ${activeModule === 'analytics' ? 'active' : ''}`}
+                onClick={() => handleSelectNav('analytics')}
+                title={collapsed ? 'Tiến độ & Phân tích học tập' : undefined}
+              >
+                <TrendingUp size={16} />
+                {!collapsed && <span>Tiến độ & Phân tích</span>}
+              </button>
+
+              <button
+                type="button"
                 className={`nav-tab-btn ${activeModule === 'benchmark' ? 'active' : ''}`}
-                onClick={() => onSelectModule('benchmark')}
+                onClick={() => handleSelectNav('benchmark')}
                 title={collapsed ? 'Báo cáo Hiệu năng RAG' : undefined}
               >
                 <BarChart3 size={16} />
@@ -309,8 +344,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
               <button
                 type="button"
+                className={`nav-tab-btn ${activeModule === 'analytics' ? 'active' : ''}`}
+                onClick={() => handleSelectNav('analytics')}
+                title={collapsed ? 'Phân tích Lớp học & Điểm yếu' : undefined}
+              >
+                <TrendingUp size={16} />
+                {!collapsed && <span>Phân tích Lớp học</span>}
+              </button>
+
+              <button
+                type="button"
                 className={`nav-tab-btn ${activeModule === 'students' ? 'active' : ''}`}
-                onClick={() => onSelectModule('students')}
+                onClick={() => handleSelectNav('students')}
                 title={collapsed ? 'Sinh viên Ghi danh' : undefined}
               >
                 <Users size={16} />
@@ -364,8 +409,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
               <button
                 type="button"
+                className={`nav-tab-btn ${activeModule === 'analytics' ? 'active' : ''}`}
+                onClick={() => handleSelectNav('analytics')}
+                title={collapsed ? 'Phân tích Học tập' : undefined}
+              >
+                <TrendingUp size={16} />
+                {!collapsed && <span>Phân tích Học tập</span>}
+              </button>
+
+              <button
+                type="button"
                 className={`nav-tab-btn ${activeModule === 'chat' ? 'active' : ''}`}
-                onClick={() => onSelectModule('chat')}
+                onClick={() => handleSelectNav('chat')}
                 title={collapsed ? 'Trợ lý AI Giám sát' : undefined}
               >
                 <MessageSquare size={16} />
@@ -510,5 +565,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
         )}
       </div>
     </aside>
+    </>
   );
 };

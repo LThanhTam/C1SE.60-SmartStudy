@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { Sidebar } from './Sidebar';
-import type { Course, ChatSession } from './Sidebar';
+import type { Course, ChatSession, ActiveModuleType } from './Sidebar';
 import { Header } from './Header';
 import { NotebookWorkspace } from './NotebookWorkspace';
 import { CitationDrawer } from './CitationDrawer';
 import type { CitationData } from './CitationDrawer';
 import { QuizView } from './QuizView';
 import { DocumentsView } from './DocumentsView';
+import { AnalyticsView } from './AnalyticsView';
 import { StudentsView } from './StudentsView';
 import type { StudentItem } from './StudentsView';
 import { AdminUsersView } from './AdminUsersView';
@@ -80,9 +81,8 @@ export const UnifiedRAGApp: React.FC = () => {
     : clientUser;
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [activeModule, setActiveModule] = useState<
-    'chat' | 'quiz' | 'docs' | 'ingestion' | 'students' | 'benchmark' | 'admin_users'
-  >('chat');
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [activeModule, setActiveModule] = useState<ActiveModuleType>('chat');
 
   const [courses, setCourses] = useState<ExtendedCourse[]>([PLACEHOLDER_COURSE]);
   const [selectedCourse, setSelectedCourse] = useState<ExtendedCourse>(PLACEHOLDER_COURSE);
@@ -390,6 +390,8 @@ export const UnifiedRAGApp: React.FC = () => {
       <Sidebar
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
+        mobileOpen={mobileSidebarOpen}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
         activeModule={activeModule}
         onSelectModule={setActiveModule}
         user={activeUser}
@@ -411,6 +413,7 @@ export const UnifiedRAGApp: React.FC = () => {
         <Header
           selectedCourse={selectedCourse}
           role={activeUser.role}
+          onToggleMobileSidebar={() => setMobileSidebarOpen((v) => !v)}
         />
 
         {backendError && (
@@ -450,11 +453,22 @@ export const UnifiedRAGApp: React.FC = () => {
               pendingAssistantPrompt={pendingAssistantPrompt}
               onConsumePendingPrompt={() => setPendingAssistantPrompt(null)}
               onNavigateToQuiz={() => setActiveModule('quiz')}
+              onOpenFullCitation={setActiveCitation}
+            />
+          )}
+
+          {activeModule === 'analytics' && (
+            <AnalyticsView
+              courseId={selectedCourse.id}
+              courseCode={selectedCourse.code}
+              isLecturerOrAdmin={activeUser.role !== 'STUDENT'}
+              onAskAssistant={handleAskAssistantFromQuiz}
             />
           )}
 
           {activeModule === 'quiz' && (
             <QuizView
+              key={selectedCourse.id}
               courseId={selectedCourse.id}
               courseCode={selectedCourse.code}
               isLecturerOrAdmin={activeUser.role !== 'STUDENT'}

@@ -206,7 +206,7 @@ QUY TẮC BẮT BUỘC:
                             "Content-Type": "application/json",
                         },
                         json={
-                            "model": "gpt-4o-mini",
+                            "model": settings.OPENAI_MODEL or "gpt-4o-mini",
                             "temperature": 0.25,
                             "max_tokens": 4000,
                             "messages": [
@@ -222,7 +222,8 @@ QUY TẮC BẮT BUỘC:
 
         if provider == "gemini" and settings.GEMINI_API_KEY:
             try:
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={settings.GEMINI_API_KEY}"
+                gemini_model = settings.GEMINI_MODEL or "gemini-2.0-flash"
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{gemini_model}:generateContent?key={settings.GEMINI_API_KEY}"
                 with httpx.Client(timeout=60.0) as client:
                     res = client.post(
                         url,

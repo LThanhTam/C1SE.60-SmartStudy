@@ -27,9 +27,10 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onToggleMobileSidebar}
-            className="btn-academic btn-subtle md:hidden"
+            className="btn-academic btn-subtle mobile-menu-btn"
             style={{ width: '32px', height: '32px', padding: 0 }}
-            title="Mở thanh bên"
+            title="Mở thanh điều hướng"
+            aria-label="Mở thanh điều hướng"
           >
             <Menu size={16} />
           </button>

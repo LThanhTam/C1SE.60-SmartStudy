@@ -402,3 +402,39 @@ def test_part3_and_part4_quiz_20_and_30_grading_and_study_advisor(client, db_ses
     assert perf_data["grade_label"] == "Xuất sắc"
     assert perf_data["study_advice"]["is_perfect_score"] is True
     assert perf_data["study_advice"]["weak_topics"] == []
+
+    # 6. Verify Course Analytics Dashboard API (Class scope for Lecturer, Personal scope for Student)
+    lec_analytics = client.get(f"/api/v1/courses/{course_id}/analytics", headers=lec_headers)
+    assert lec_analytics.status_code == 200
+    a_data = lec_analytics.json()
+    assert a_data["scope"] == "class"
+    assert a_data["overview"]["total_attempts"] >= 2
+    assert a_data["overview"]["indexed_documents"] >= 1
+    assert len(a_data["grade_distribution"]) == 4
+    assert len(a_data["top_weak_topics"]) >= 1
+    assert len(a_data["student_progress"]) >= 1
+
+    stu_analytics = client.get(f"/api/v1/courses/{course_id}/analytics", headers=stu_headers)
+    assert stu_analytics.status_code == 200
+    assert stu_analytics.json()["scope"] == "personal"
+
+    # 7. Verify Security Headers, Inline PDF Viewer header & Unaccented Vietnamese Hybrid RAG Search
+    inline_dl = client.get(f"/api/v1/documents/{doc_id}/download?inline=true", headers=stu_headers)
+    assert inline_dl.status_code == 200
+    assert "inline" in inline_dl.headers.get("content-disposition", "").lower()
+    assert inline_dl.headers.get("x-content-type-options") == "nosniff"
+    assert "x-process-time-ms" in inline_dl.headers
+
+    sess = client.post(
+        f"/api/v1/courses/{course_id}/chat-sessions",
+        json={"title": "Test tieng Viet khong dau"},
+        headers=stu_headers,
+    ).json()
+    unaccented_q = client.post(
+        f"/api/v1/chat-sessions/{sess['id']}/query",
+        json={"query": "yeu cau chuc nang va phi chuc nang la gi", "selected_document_ids": [doc_id]},
+        headers=stu_headers,
+    )
+    assert unaccented_q.status_code == 200
+    assert unaccented_q.json()["has_insufficient_info"] is False
+    assert len(unaccented_q.json()["citations"]) >= 1

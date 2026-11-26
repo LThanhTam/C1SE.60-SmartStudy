@@ -47,11 +47,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   useEffect(() => {
-    refreshUser();
+    let cancelled = false;
+    const verifySession = async () => {
+      try {
+        if (localStorage.getItem('smartstudy_access_token')) {
+          const currentUser = await authApi.getMe();
+          if (!cancelled) {
+            setUser(currentUser);
+            localStorage.setItem('smartstudy_user', JSON.stringify(currentUser));
+          }
+        }
+      } catch {
+        if (!cancelled) logout();
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    };
+    verifySession();
 
     const handleForceLogout = () => logout();
     window.addEventListener('auth-logout', handleForceLogout);
-    return () => window.removeEventListener('auth-logout', handleForceLogout);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('auth-logout', handleForceLogout);
+    };
   }, []);
 
   const login = async (payload: LoginPayload) => {
@@ -96,6 +115,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 };
 
+// oxlint-disable-next-line react/only-export-components
 export const useAuth = () => {
   const context = useContext(AuthContext);
   if (!context) {

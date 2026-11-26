@@ -69,9 +69,9 @@ class GroundedMockLLMService(BaseLLMService):
 
 
 class OpenAILLMService(BaseLLMService):
-    def __init__(self, api_key: str, model: str = "gpt-4o-mini"):
+    def __init__(self, api_key: str, model: Optional[str] = None):
         self.api_key = api_key
-        self.model = model
+        self.model = model or settings.OPENAI_MODEL or "gpt-4o-mini"
 
     def generate_response(self, system_instruction: str, user_prompt: str) -> str:
         url = "https://api.openai.com/v1/chat/completions"
@@ -107,9 +107,9 @@ class OpenAILLMService(BaseLLMService):
 
 
 class GeminiLLMService(BaseLLMService):
-    def __init__(self, api_key: str, model: str = "gemini-1.5-flash"):
+    def __init__(self, api_key: str, model: Optional[str] = None):
         self.api_key = api_key
-        self.model = model
+        self.model = model or settings.GEMINI_MODEL or "gemini-2.0-flash"
 
     def generate_response(self, system_instruction: str, user_prompt: str) -> str:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent?key={self.api_key}"

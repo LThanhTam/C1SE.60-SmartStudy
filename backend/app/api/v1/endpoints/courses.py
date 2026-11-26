@@ -6,6 +6,7 @@ from app.database import get_db
 from app.models.user import User
 from app.schemas.course import CourseCreate, CourseResponse, CourseEnroll
 from app.services.course_service import CourseService
+from app.services.analytics_service import AnalyticsService
 from app.core.rbac import get_current_active_user, require_roles
 
 router = APIRouter()
@@ -69,6 +70,18 @@ def get_course_students(
     Get all enrolled students in a course.
     """
     return CourseService.get_enrolled_students(db=db, course_id=course_id, user=current_user)
+
+
+@router.get("/{course_id}/analytics")
+def get_course_analytics(
+    course_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """
+    Get course learning analytics (class-wide for Lecturer/Admin, personal progress for Student).
+    """
+    return AnalyticsService.get_course_analytics(db=db, course_id=course_id, user=current_user)
 
 
 @router.delete("/{course_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -22,6 +22,7 @@ interface NotebookWorkspaceProps {
   pendingAssistantPrompt?: string | null;
   onConsumePendingPrompt?: () => void;
   onNavigateToQuiz?: () => void;
+  onOpenFullCitation?: (c: CitationData) => void;
 }
 
 const MAX_SIZE_BYTES = 25 * 1024 * 1024;
@@ -41,6 +42,7 @@ export const NotebookWorkspace: React.FC<NotebookWorkspaceProps> = ({
   onDocumentsMutated,
   pendingAssistantPrompt,
   onConsumePendingPrompt,
+  onOpenFullCitation,
 }) => {
   const [documents, setDocuments] = useState<SourceDocumentItem[]>([]);
   const [selectedDocIds, setSelectedDocIds] = useState<Set<string>>(new Set());
@@ -91,8 +93,29 @@ export const NotebookWorkspace: React.FC<NotebookWorkspaceProps> = ({
   }, [courseId]);
 
   useEffect(() => {
-    fetchCourseDocuments(false);
-  }, [fetchCourseDocuments, documentsRefreshKey]);
+    let cancelled = false;
+    const initDocs = async () => {
+      if (!courseId) return;
+      try {
+        const realDocs = await documentApi.getDocuments(courseId);
+        if (!cancelled && Array.isArray(realDocs)) {
+          const mapped = realDocs.map(mapBackendDoc);
+          setDocuments(mapped);
+          const indexedIds = mapped.filter((d) => d.status === 'indexed').map((d) => d.id);
+          setSelectedDocIds(new Set(indexedIds));
+        }
+      } catch {
+        if (!cancelled) {
+          setDocuments([]);
+          setSelectedDocIds(new Set());
+        }
+      }
+    };
+    initDocs();
+    return () => {
+      cancelled = true;
+    };
+  }, [courseId, documentsRefreshKey]);
 
   // Poll if any document is currently in processing state
   useEffect(() => {
@@ -308,6 +331,7 @@ export const NotebookWorkspace: React.FC<NotebookWorkspaceProps> = ({
         onChangeTab={setRightPaneTab}
         activeCitation={activeCitation}
         selectedDocForDetails={selectedDocForDetails}
+        onOpenFullCitation={onOpenFullCitation}
         selectedDocIds={selectedDocIds}
         documents={documents}
         courseCode={courseCode}

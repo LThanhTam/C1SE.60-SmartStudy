@@ -708,3 +708,85 @@ body, header, aside, main, div, button, input, select, textarea {
   padding: 24px;
   box-shadow: var(--shadow-sm);
 }
+
+/* ── Quiz 2-Column Layout & Mobile Responsive Breakpoints ── */
+.quiz-taking-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 18px;
+  align-items: start;
+}
+
+.mobile-menu-btn {
+  display: none;
+}
+
+.sidebar-mobile-backdrop {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .mobile-menu-btn {
+    display: inline-flex;
+  }
+
+  .app-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    height: 100vh;
+    transform: translateX(-100%);
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    z-index: 55;
+    box-shadow: var(--shadow-lg);
+  }
+
+  .app-sidebar.mobile-open {
+    transform: translateX(0);
+    width: 280px;
+  }
+
+  .sidebar-mobile-backdrop.open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background-color: rgba(15, 23, 42, 0.45);
+    backdrop-filter: blur(2px);
+    z-index: 50;
+  }
+
+  .workspace-topbar {
+    padding: 0 14px;
+  }
+
+  .sources-panel {
+    width: 220px;
+  }
+
+  .contextual-inspector-pane {
+    position: fixed;
+    top: 64px;
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+    width: min(370px, 92vw);
+    box-shadow: var(--shadow-lg);
+  }
+
+  .quiz-taking-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .sources-panel:not(.collapsed) {
+    position: fixed;
+    top: 64px;
+    left: 0;
+    bottom: 0;
+    width: min(290px, 85vw);
+    z-index: 45;
+    box-shadow: var(--shadow-lg);
+  }
+}

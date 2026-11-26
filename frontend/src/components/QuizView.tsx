@@ -194,11 +194,39 @@ export const QuizView: React.FC<QuizViewProps> = ({
   }, [courseId]);
 
   useEffect(() => {
-    setPhase('setup');
-    setQuizResult(null);
-    setActiveQuiz(null);
-    loadSetupData();
-  }, [loadSetupData, documentsRefreshKey]);
+    let cancelled = false;
+    const initSetup = async () => {
+      if (!courseId) return;
+      try {
+        const [docsRes, quizzesRes, attemptsRes] = await Promise.all([
+          documentApi.getDocuments(courseId),
+          quizApi.getQuizzes(courseId).catch(() => []),
+          quizApi.getCourseAttempts(courseId).catch(() => []),
+        ]);
+        if (cancelled) return;
+        if (Array.isArray(docsRes)) {
+          const onlyIndexed: IndexedDocOption[] = docsRes
+            .filter((d: any) => d.status === 'INDEXED')
+            .map((d: any) => ({
+              id: d.id,
+              file_name: d.file_name,
+              total_pages: d.total_pages ?? d.page_count ?? 1,
+              total_chunks: d.total_chunks ?? d.chunk_count ?? 0,
+            }));
+          setIndexedDocs(onlyIndexed);
+          setSelectedDocIds(new Set(onlyIndexed.map((d) => d.id)));
+        }
+        if (Array.isArray(quizzesRes)) setSavedQuizzes(quizzesRes);
+        if (Array.isArray(attemptsRes)) setAttemptHistory(attemptsRes);
+      } catch {
+        if (!cancelled) setIndexedDocs([]);
+      }
+    };
+    initSetup();
+    return () => {
+      cancelled = true;
+    };
+  }, [courseId, documentsRefreshKey]);
 
   // Live timer during exam taking
   useEffect(() => {
@@ -364,6 +392,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
 
   const openSourceExcerpt = (item: {
     source_doc_name: string;
+    source_document_id?: number;
     source_page_number: number;
     source_snippet?: string;
     explanation?: string;
@@ -372,6 +401,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
     if (!onOpenCitation) return;
     onOpenCitation({
       index: item.question_index || 1,
+      documentId: item.source_document_id,
       doc: item.source_doc_name,
       page: item.source_page_number,
       chunkId: `quiz_p${item.source_page_number}`,
@@ -975,12 +1005,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
           )}
 
           {/* Main 2-Column Exam Workspace: Questions + Navigator Grid 1-30 */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'minmax(0, 1fr) 280px',
-            gap: '18px',
-            alignItems: 'start'
-          }}>
+          <div className="quiz-taking-layout">
             {/* Left: Question Area */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               {displayMode === 'single' ? (
