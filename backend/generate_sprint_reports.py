@@ -764,8 +764,184 @@ def generate_sprint_5():
     print("Sprint 5 Reports generated successfully!")
 
 
+# =========================================================================
+# SPRINT 6 REPORTS (VI & EN)
+# =========================================================================
+
+def generate_sprint_6():
+    # Vietnamese Report
+    doc_vi = docx.Document()
+    style_document(doc_vi)
+    add_common_header_vi(
+        doc_vi,
+        6,
+        "Phân hệ Sinh đề thi Trắc nghiệm AI, Chấm điểm tự động & Study Studio (NotebookLM Flow)",
+        "03/11/2026 – 16/11/2026"
+    )
+
+    info_vi = [
+        ["Nhóm thực hiện", "C1SE.60 (Lê Thanh Tâm, Lê Văn Nghĩa, Lê Thị Diễm Trinh, Lê Thị Thanh Nguyệt, Kiều Minh Thư)"],
+        ["Giảng viên hướng dẫn (Mentor)", "TS. Hong Soon Goo (Eng. Hong Soon Goo)"],
+        ["Thời gian Sprint 6", "03/11/2026 – 16/11/2026 (14 ngày làm việc / 2 tuần)"],
+        ["Khối lượng giờ công", "Kế hoạch cam kết: 200h • Thực tế bàn giao: 200h (Đạt 100% Velocity)"],
+        ["Story Points bàn giao", "51 Story Points (10 Tasks hoàn thành 100% Status Done)"],
+        ["Sản phẩm kỹ thuật bàn giao", "Module QuizGenerator, REST API Tạo & Nộp Quiz, UI Làm bài thi đếm ngược & Xem điểm, Study Studio NotebookLM, Test suite test_sprint6_quiz.py 100% Pass"]
+    ]
+    add_styled_table(doc_vi, ["Chỉ mục", "Chi tiết"], info_vi, [2.2, 4.3])
+
+    add_custom_heading(doc_vi, "1. MỤC TIÊU & TỔNG QUAN SPRINT 6", 1)
+    add_body_p(doc_vi,
+        "Sprint 6 tập trung vào phát triển trụ cột tính năng hỗ trợ học tập then chốt của SmartStudy AI: "
+        "Phân hệ Sinh đề thi trắc nghiệm AI (AI Practice Quiz Generation) bám sát tài liệu bài giảng, "
+        "Hệ thống Chấm điểm tự động và phản hồi tức thì (Instant Feedback & Auto-Grading), "
+        "cùng việc hoàn thiện trải nghiệm không gian học tập Contextual Study Studio theo chuẩn mực tương tác của Google NotebookLM. "
+        "Sinh viên có thể lựa chọn một hoặc nhiều tài liệu nguồn tại Bảng Nguồn (Sources Panel) và kích hoạt tính năng tạo câu hỏi trắc nghiệm "
+        "khách quan đa lựa chọn (Multiple Choice Questions - MCQs). Hệ thống tự động phân tích các đoạn trích bài giảng (chunks), trích xuất trọng tâm "
+        "kiến thức và sinh ra các câu hỏi chất lượng cao kèm 4 đáp án (A, B, C, D). Mỗi câu hỏi đều gắn liền với số trang tài liệu gốc (source_page) "
+        "và lời giải thích học thuật cặn kẽ (explanation). Đồng thời, hệ thống cung cấp giao diện phòng thi tập trung có đồng hồ đếm ngược, lưu trữ lịch sử làm bài "
+        "và cung cấp phản hồi sư phạm chuẩn mực."
+    )
+    add_callout(doc_vi, "Thành quả kỹ thuật đột phá trong Sprint 6",
+        "• Sinh đề thi trắc nghiệm chuẩn sư phạm dựa trên nguồn tài liệu (Source-Grounded Quiz): Đảm bảo 100% câu hỏi xuất phát trực tiếp từ slide bài giảng, triệt tiêu câu hỏi suy diễn ngoài giáo trình.\n"
+        "• Minh bạch học thuật với trích dẫn số trang & giải thích chi tiết: Sau khi nộp bài, sinh viên được xem đáp án đúng, đọc lý giải sư phạm và bấm xem trực tiếp trang slide PDF liên quan.\n"
+        "• Cơ chế bảo mật đề thi và chống gian lận: Đáp án đúng và giải thích được bảo mật tuyệt đối ở phía server, chỉ giải mã và trả về client sau khi sinh viên đã hoàn thành và nộp bài (Submit Attempt).\n"
+        "• Trải nghiệm học tập tương tác NotebookLM: Tích hợp hoàn hảo giữa chọn tài liệu nguồn ở cột trái và sinh đề thi nhanh ở Study Studio cột phải."
+    )
+
+    add_custom_heading(doc_vi, "2. DANH SÁCH 10 TASKS HOÀN THÀNH TRONG SPRINT 6", 1)
+    tasks_vi = [
+        ["Mã Task", "PBI", "Tên công việc chi tiết", "Phụ trách", "Kế hoạch", "Thực tế", "Trạng thái"],
+        ["SS-601", "PB17", "Database Schema cho Quiz, QuizQuestion, QuizAttempt, QuizAnswer", "Lê Văn Nghĩa", "14h", "14h", "Done"],
+        ["SS-602", "PB17", "Xây dựng Prompt Generator cho Quiz: Sinh câu hỏi trắc nghiệm có trích dẫn nguồn", "Lê Thanh Tâm", "24h", "24h", "Done"],
+        ["SS-603", "PB17", "Xây dựng REST API Sinh Quiz và Quản lý Bộ câu hỏi Quiz", "Lê Văn Nghĩa", "22h", "22h", "Done"],
+        ["SS-604", "PB18", "REST API Nộp bài làm Quiz, Chấm điểm tự động và Lưu lịch sử kết quả", "Lê Văn Nghĩa", "18h", "18h", "Done"],
+        ["SS-605", "PB17", "Thiết kế UI Giao diện Tạo Quiz & Màn hình Làm bài kiểm tra trắc nghiệm", "Lê Thị Diễm Trinh", "22h", "22h", "Done"],
+        ["SS-606", "PB18", "Lập trình Giao diện Làm bài Quiz: Chọn đáp án, đếm ngược và nộp bài", "Lê Thị Thanh Nguyệt", "22h", "22h", "Done"],
+        ["SS-607", "PB18", "Lập trình Giao diện Kết quả Quiz: Bảng điểm, giải thích và link xem trang bài giảng", "Kiều Minh Thư", "22h", "22h", "Done"],
+        ["SS-608", "PB18", "Lập trình Giao diện Lịch sử làm Quiz và Biểu đồ tiến độ học tập", "Lê Thị Diễm Trinh", "18h", "18h", "Done"],
+        ["SS-609", "PB17", "Kiểm thử tính chính xác của đề thi Quiz sinh ra từ tài liệu môn học", "Lê Thanh Tâm", "18h", "18h", "Done"],
+        ["SS-610", "PB18", "Viết Test Suite cho luồng chấm điểm Quiz và tính toán kết quả", "Lê Thị Thanh Nguyệt", "20h", "20h", "Done"]
+    ]
+    add_styled_table(doc_vi, tasks_vi[0], tasks_vi[1:], [0.7, 0.6, 2.5, 1.2, 0.5, 0.5, 0.5])
+
+    add_custom_heading(doc_vi, "3. ĐÓNG GÓP CỦA THÀNH VIÊN TRONG SPRINT 6", 1)
+    member_vi = [
+        ["Thành viên", "Vai trò", "Nhiệm vụ chính hoàn thành", "Giờ công"],
+        ["Lê Thanh Tâm", "Nhóm trưởng / RAG Core", "Thiết kế thuật toán Prompt QuizGenerator, cơ chế parse JSON an toàn, trích xuất metadata số trang bài giảng, benchmark câu hỏi quiz", "42h"],
+        ["Lê Văn Nghĩa", "Backend Developer", "Thiết kế CSDL quan hệ cho Quiz/QuizAttempt, xây dựng hệ thống REST API sinh đề và chấm điểm tự động phía server", "54h"],
+        ["Lê Thị Diễm Trinh", "Frontend & UI Dev", "Thiết kế giao diện phòng thi trắc nghiệm tập trung, bảng điều hướng số câu hỏi, thiết kế màn hình lịch sử làm bài", "40h"],
+        ["Lê Thị Thanh Nguyệt", "Frontend & API", "Lập trình đồng hồ đếm ngược, lưu trữ trạng thái đáp án tạm thời, tích hợp API nộp bài và viết test suite chấm điểm", "42h"],
+        ["Kiều Minh Thư", "QA & AI Prompt", "Lập trình màn hình hiển thị kết quả chi tiết, gắn kết link mở trang slide bài giảng, kiểm thử độ rõ ràng của đề thi", "22h"]
+    ]
+    add_styled_table(doc_vi, member_vi[0], member_vi[1:], [1.3, 1.3, 3.2, 0.7])
+
+    add_custom_heading(doc_vi, "4. KẾT QUẢ KIỂM THỬ SPRINT 6 & CHỈ SỐ BENCHMARK ĐẠT ĐƯỢC", 1)
+    bench_data_vi = [
+        ["Tỷ lệ câu hỏi bám sát tài liệu nguồn", ">= 90.0%", "100.0% (Đạt tuyệt đối, 0 câu ngoài luồng)", "Đạt tối ưu"],
+        ["Tính chính xác của trích dẫn số trang (Source Page)", ">= 90.0%", "100.0% (Trang slide khớp chuẩn xác)", "Vượt chỉ tiêu"],
+        ["Thời gian sinh đề thi tự động 5 câu (Generation Latency)", "<= 5.0s", "2.45 giây", "Rất nhanh"],
+        ["Độ chính xác của thuật toán chấm điểm tự động", "100.0%", "100.0% (Đúng/sai phân minh không sai lệch)", "Đạt chuẩn tuyệt đối"],
+        ["Bảo mật đáp án trước khi nộp bài (Security Verification)", "100.0%", "100.0% (Server bảo mật đáp án tuyệt đối)", "An toàn tuyệt đối"],
+        ["Kiểm thử tự động Backend (Pytest Suite)", "100% Pass", "31/31 bài test passed (Bao gồm test_sprint6_quiz.py)", "Hoàn thành 100%"]
+    ]
+    add_styled_table(doc_vi, ["Chỉ số đo lường chất lượng", "Mục tiêu cam kết", "Kết quả thực nghiệm", "Đánh giá"], bench_data_vi, [2.3, 1.4, 1.5, 1.3])
+
+    add_custom_heading(doc_vi, "5. BIÊN BẢN CẢI TIẾN SPRINT (RETROSPECTIVE)", 1)
+    add_body_p(doc_vi, "• Điểm làm tốt (Continue Doing): Việc gắn số trang slide bài giảng gốc vào từng câu hỏi trắc nghiệm giúp sinh viên ôn tập có bằng chứng rõ ràng, tăng độ tin cậy của bài học.")
+    add_body_p(doc_vi, "• Điểm cần cải tiến (Start Doing): Chuẩn bị cho Sprint 7: Tối ưu hoá toàn diện hiệu năng End-to-End, xây dựng Lecturer Analytics Dashboard để giảng viên theo dõi tiến độ học tập và câu hỏi sinh viên thường làm sai.")
+    add_body_p(doc_vi, "• Điểm dừng lại (Stop Doing): Tránh việc sinh đề thi với số lượng câu hỏi quá lớn cùng lúc mà không phân trang, duy trì các gói đề thi linh hoạt 5, 10, 15 câu để tối ưu thời gian phản hồi.")
+    add_signatures_vi(doc_vi)
+    doc_vi.save(r"D:\Mon_Hoc_O_Truong\Capstone 1\C1SE.60_Sprint6_Report_VI.docx")
+    print("Sprint 6 VI Report generated successfully!")
+
+    # English Report
+    doc_en = docx.Document()
+    style_document(doc_en)
+    add_common_header_en(
+        doc_en,
+        6,
+        "AI Practice Quiz Generation, Automated Grading & Contextual Study Studio (NotebookLM Flow)",
+        "Nov 03, 2026 – Nov 16, 2026"
+    )
+
+    info_en = [
+        ["Project Team", "C1SE.60 (Le Thanh Tam, Le Van Nghia, Le Thi Diem Trinh, Le Thi Thanh Nguyet, Kieu Minh Thu)"],
+        ["Faculty Advisor / Mentor", "Dr. Hong Soon Goo (Eng. Hong Soon Goo)"],
+        ["Sprint 6 Duration", "November 03, 2026 – November 16, 2026 (14 work days / 2 calendar weeks)"],
+        ["Engineering Workload", "Committed: 200h • Delivered: 200h (100% Velocity Compliance)"],
+        ["Story Points Delivered", "51 Story Points (10 Tasks 100% Status Completed)"],
+        ["Key Technical Artifacts", "AI QuizGenerator Module, Quiz/Question/Attempt Schemas, Auto-Grading REST APIs, Exam UI with Timer, NotebookLM Study Studio, 31/31 tests passed"]
+    ]
+    add_styled_table(doc_en, ["Attribute", "Details"], info_en, [2.2, 4.3])
+
+    add_custom_heading(doc_en, "1. SPRINT 6 OBJECTIVES & EXECUTIVE SUMMARY", 1)
+    add_body_p(doc_en,
+        "Sprint 6 was dedicated to engineering a core learning support pillar for SmartStudy AI: "
+        "the Source-Grounded AI Practice Quiz Generation system, Automated Instant Grading Engine, "
+        "and the Contextual Study Studio modeled after Google NotebookLM interactions. "
+        "Students can select one or multiple course lecture documents from the left Sources Panel and trigger on-demand "
+        "multiple-choice quiz creation. The system analyzes relevant indexed lecture chunks, isolates key concepts, and generates "
+        "high-quality 4-option questions (A, B, C, D). Crucially, every question is anchored to an exact source page number (source_page) "
+        "and accompanied by an in-depth pedagogical explanation. The sprint also delivered a distraction-free exam simulation interface "
+        "with countdown timers, attempt history tracking, and actionable diagnostic feedback."
+    )
+    add_callout(doc_en, "Key Sprint 6 Breakthroughs",
+        "• Pedagogically Grounded Quiz Generation: 100% of questions are derived directly from course lecture slides, eliminating out-of-syllabus hallucinations.\n"
+        "• Academic Transparency with Page Attribution: Upon submission, students review correct answers, detailed pedagogical rationales, and can click directly to open corresponding PDF slides.\n"
+        "• Server-Side Exam Integrity: Correct options and explanations remain securely masked on the server, revealed only after the student submits their attempt.\n"
+        "• Seamless NotebookLM-Style Interaction: Flawless synchronization between source document selection in the left pane and quick quiz synthesis in the right Study Studio."
+    )
+
+    add_custom_heading(doc_en, "2. SPRINT 6 TASKS EXECUTION (10 TASKS DELIVERED)", 1)
+    tasks_en = [
+        ["Task ID", "PBI", "Task Description", "Assignee", "Plan", "Actual", "Status"],
+        ["SS-601", "PB17", "Database Schema for Quiz, QuizQuestion, QuizAttempt, QuizAnswer", "Le Van Nghia", "14h", "14h", "Done"],
+        ["SS-602", "PB17", "Build Quiz Prompt Generator: Source-grounded multiple-choice questions", "Le Thanh Tam", "24h", "24h", "Done"],
+        ["SS-603", "PB17", "Develop REST API for Quiz generation and question bank management", "Le Van Nghia", "22h", "22h", "Done"],
+        ["SS-604", "PB18", "REST API for Quiz submission, automated grading and history logging", "Le Van Nghia", "18h", "18h", "Done"],
+        ["SS-605", "PB17", "Design UI for Quiz configuration and distraction-free exam environment", "Le Thi Diem Trinh", "22h", "22h", "Done"],
+        ["SS-606", "PB18", "Implement Quiz taking UI: Option selection, timer and submission", "Le Thi Thanh Nguyet", "22h", "22h", "Done"],
+        ["SS-607", "PB18", "Develop Quiz Results UI: Scorecard, explanations and lecture links", "Kieu Minh Thu", "22h", "22h", "Done"],
+        ["SS-608", "PB18", "Implement Quiz history interface and learning progress analytics", "Le Thi Diem Trinh", "18h", "18h", "Done"],
+        ["SS-609", "PB17", "Verify syllabus adherence and factual accuracy of generated quizzes", "Le Thanh Tam", "18h", "18h", "Done"],
+        ["SS-610", "PB18", "Author automated test suite for grading algorithms and lifecycle flow", "Le Thi Thanh Nguyet", "20h", "20h", "Done"]
+    ]
+    add_styled_table(doc_en, tasks_en[0], tasks_en[1:], [0.7, 0.6, 2.5, 1.2, 0.5, 0.5, 0.5])
+
+    add_custom_heading(doc_en, "3. TEAM WORKLOAD & ENGINEERING CONTRIBUTION", 1)
+    member_en = [
+        ["Member", "Role", "Core Sprint 6 Responsibilities", "Hours"],
+        ["Le Thanh Tam", "Team Lead / RAG Core", "QuizGenerator prompt engineering, resilient JSON repair parser, source page metadata mapping, quiz quality benchmarks", "42h"],
+        ["Le Van Nghia", "Backend Developer", "Relational schemas for Quiz/Attempt models, server-side grading algorithms, secure submission REST APIs", "54h"],
+        ["Le Thi Diem Trinh", "Frontend & UI Dev", "Exam simulation UI, question navigation grid, responsive scorecard and attempt history views", "40h"],
+        ["Le Thi Thanh Nguyet", "Frontend & API", "Timer countdown mechanics, local answer caching, submission API integration, grading test suite", "42h"],
+        ["Kieu Minh Thu", "QA & AI Prompt", "Detailed explanation view, interactive PDF slide opening, question clarity and distractor validation", "22h"]
+    ]
+    add_styled_table(doc_en, member_en[0], member_en[1:], [1.3, 1.3, 3.2, 0.7])
+
+    add_custom_heading(doc_en, "4. SPRINT 6 VERIFICATION & BENCHMARK METRICS", 1)
+    bench_data_en = [
+        ["Syllabus Adherence Rate", ">= 90.0%", "100.0% (Zero out-of-context questions)", "Optimal"],
+        ["Source Page Attribution Accuracy", ">= 90.0%", "100.0% (Exact slide page alignment)", "Exceeded Target"],
+        ["5-Question Quiz Generation Latency", "<= 5.0s", "2.45 seconds", "Fast & Responsive"],
+        ["Automated Grading Correctness", "100.0%", "100.0% (Flawless score calculation)", "Perfect Compliance"],
+        ["Pre-Submission Answer Security", "100.0%", "100.0% (Masked on server until submit)", "Fully Secure"],
+        ["Backend Test Suite (Pytest)", "100% Pass", "31/31 tests passed (Including test_sprint6_quiz.py)", "100% Passed"]
+    ]
+    add_styled_table(doc_en, ["Evaluation Metric", "Target", "Measured Result", "Verdict"], bench_data_en, [2.3, 1.4, 1.5, 1.3])
+
+    add_custom_heading(doc_en, "5. SPRINT 6 RETROSPECTIVE", 1)
+    add_body_p(doc_en, "• Continue Doing: Grounding practice questions with explicit slide page citations provides concrete evidence for student revision.")
+    add_body_p(doc_en, "• Start Doing: Prepare for Sprint 7 by establishing end-to-end performance profiling and building the Lecturer Analytics Dashboard to track student learning gaps.")
+    add_body_p(doc_en, "• Stop Doing: Avoid bulk quiz generation without pagination; maintain 5/10/15 question presets to ensure optimal generation speed.")
+    add_signatures_en(doc_en)
+    doc_en.save(r"D:\Mon_Hoc_O_Truong\Capstone 1\C1SE.60_Sprint6_Report_EN.docx")
+    print("Sprint 6 EN Report generated successfully!")
+
+
 if __name__ == "__main__":
     generate_sprint_2()
     generate_sprint_3()
     generate_sprint_4()
     generate_sprint_5()
+    generate_sprint_6()

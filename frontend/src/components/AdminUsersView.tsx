@@ -12,12 +12,14 @@ export interface AdminUserItem {
 
 interface AdminUsersViewProps {
   users: AdminUserItem[];
+  currentUserEmail?: string;
   onToggleStatus: (userId: string) => void;
   onChangeRole: (userId: string, newRole: 'STUDENT' | 'LECTURER' | 'ADMIN') => void;
 }
 
 export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
   users,
+  currentUserEmail,
   onToggleStatus,
   onChangeRole
 }) => {
@@ -133,10 +135,25 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((u) => (
+                {filtered.map((u) => {
+                  const isSelf = Boolean(currentUserEmail && u.email.toLowerCase() === currentUserEmail.toLowerCase());
+                  return (
                   <tr key={u.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
                     <td style={{ padding: '12px 18px', fontWeight: 500, color: 'var(--text-main)' }}>
-                      {u.name}
+                      {u.name}{' '}
+                      {isSelf && (
+                        <span style={{
+                          fontSize: '11px',
+                          fontFamily: 'var(--font-mono)',
+                          color: 'var(--primary)',
+                          backgroundColor: 'var(--primary-subtle)',
+                          padding: '2px 6px',
+                          borderRadius: '4px',
+                          marginLeft: '6px'
+                        }}>
+                          Bạn
+                        </span>
+                      )}
                     </td>
                     <td style={{ padding: '12px 18px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: '12.5px' }}>
                       {u.email}
@@ -144,6 +161,7 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                     <td style={{ padding: '12px 18px' }}>
                       <select
                         value={u.role}
+                        disabled={isSelf}
                         onChange={(e) => onChangeRole(u.id, e.target.value as any)}
                         style={{
                           padding: '4px 8px',
@@ -153,7 +171,8 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                           color: 'var(--text-main)',
                           fontSize: '12px',
                           fontFamily: 'var(--font-sans)',
-                          cursor: 'pointer'
+                          cursor: isSelf ? 'not-allowed' : 'pointer',
+                          opacity: isSelf ? 0.65 : 1
                         }}
                       >
                         <option value="STUDENT">Sinh viên</option>
@@ -176,19 +195,21 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                     <td style={{ padding: '12px 18px', textAlign: 'right' }}>
                       <button
                         type="button"
+                        disabled={isSelf}
                         onClick={() => onToggleStatus(u.id)}
                         className="btn-academic btn-outline"
                         style={{
                           padding: '4px 10px',
                           fontSize: '12px',
-                          color: u.active ? 'var(--danger-text)' : 'var(--success-text)'
+                          color: isSelf ? 'var(--text-dim)' : u.active ? 'var(--danger-text)' : 'var(--success-text)'
                         }}
                       >
-                        {u.active ? 'Khóa' : 'Kích hoạt'}
+                        {isSelf ? 'Đang dùng' : u.active ? 'Khóa' : 'Kích hoạt'}
                       </button>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

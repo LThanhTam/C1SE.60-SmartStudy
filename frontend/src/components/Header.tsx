@@ -65,42 +65,28 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-        {/* Collection & Engine metadata (Desktop) */}
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-          fontSize: '11.5px',
+      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
+        {/* Grounded RAG Retrieval Config Badge */}
+        <span style={{
+          padding: '4px 9px',
+          borderRadius: '6px',
+          backgroundColor: 'var(--bg-surface)',
+          border: '1px solid var(--border-color)',
+          fontSize: '12px',
           fontFamily: 'var(--font-mono)',
-          color: 'var(--text-muted)'
+          color: 'var(--text-muted)',
+          whiteSpace: 'nowrap'
         }}>
-          <span style={{
-            padding: '3px 8px',
-            borderRadius: '4px',
-            backgroundColor: 'var(--bg-surface)',
-            border: '1px solid var(--border-color)',
-            display: 'none'
-          }} className="sm:inline-block">
-            Collection: {selectedCourse.collection}
-          </span>
-
-          <span style={{
-            padding: '3px 8px',
-            borderRadius: '4px',
-            backgroundColor: 'var(--bg-surface)',
-            border: '1px solid var(--border-color)'
-          }}>
-            Top-K=4 • Cosine &ge; 0.55
-          </span>
-        </div>
+          Top-K=4 • Cosine &ge; 0.55
+        </span>
 
         {/* Role Badge */}
         <span style={{
-          fontSize: '11.5px',
+          fontSize: '12px',
           fontWeight: 600,
-          padding: '3px 8px',
+          padding: '4px 10px',
           borderRadius: '6px',
+          whiteSpace: 'nowrap',
           backgroundColor: role === 'ADMIN' ? 'var(--danger-bg)' : role === 'LECTURER' ? 'var(--primary-subtle)' : 'var(--success-bg)',
           color: role === 'ADMIN' ? 'var(--danger-text)' : role === 'LECTURER' ? 'var(--primary)' : 'var(--success-text)',
           border: `1px solid ${role === 'ADMIN' ? 'var(--danger-border)' : role === 'LECTURER' ? 'var(--citation-border)' : 'var(--success-border)'}`

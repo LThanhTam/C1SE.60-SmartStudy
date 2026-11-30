@@ -83,6 +83,9 @@ export const UnifiedRAGApp: React.FC = () => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [activeModule, setActiveModule] = useState<ActiveModuleType>('chat');
+  const [isAuthReady, setIsAuthReady] = useState<boolean>(() =>
+    Boolean(localStorage.getItem('smartstudy_access_token'))
+  );
 
   const [courses, setCourses] = useState<ExtendedCourse[]>([PLACEHOLDER_COURSE]);
   const [selectedCourse, setSelectedCourse] = useState<ExtendedCourse>(PLACEHOLDER_COURSE);
@@ -162,18 +165,32 @@ export const UnifiedRAGApp: React.FC = () => {
           }
         }
         await refreshCourses();
+        setDocumentsRefreshKey((k) => k + 1);
       } catch (err: any) {
         if (!err.response) {
           setBackendError('Không thể kết nối tới Backend FastAPI. Vui lòng khởi chạy uvicorn app.main:app --port 8000.');
         }
+      } finally {
+        setIsAuthReady(true);
       }
     };
     initAuthAndCourses();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Auto-close mobile drawer when viewport resizes back to desktop
   useEffect(() => {
-    if (!selectedCourse?.id) return;
+    const handleResize = () => {
+      if (window.innerWidth > 960) {
+        setMobileSidebarOpen(false);
+      }
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  useEffect(() => {
+    if (!isAuthReady || !selectedCourse?.id) return;
     let isMounted = true;
     chatApi.getSessions(selectedCourse.id).then((sessions) => {
       if (!isMounted) return;
@@ -198,7 +215,7 @@ export const UnifiedRAGApp: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [selectedCourse?.id]);
+  }, [isAuthReady, selectedCourse?.id]);
 
   const handleCreateNewSession = async () => {
     try {
@@ -367,16 +384,16 @@ export const UnifiedRAGApp: React.FC = () => {
       {toastMessage && (
         <div style={{
           position: 'fixed',
-          top: '20px',
+          bottom: '24px',
           right: '24px',
           zIndex: 100,
           backgroundColor: 'var(--success-bg)',
           border: '1px solid var(--success-border)',
           color: 'var(--success-text)',
-          borderRadius: '8px',
+          borderRadius: '10px',
           padding: '10px 16px',
           fontSize: '13.5px',
-          boxShadow: 'var(--shadow-md)',
+          boxShadow: 'var(--shadow-lg)',
           display: 'flex',
           alignItems: 'center',
           gap: '8px',
@@ -433,7 +450,18 @@ export const UnifiedRAGApp: React.FC = () => {
         )}
 
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-          {activeModule === 'chat' && (
+          {!isAuthReady ? (
+            <div style={{
+              flex: 1,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'var(--text-muted)',
+              fontSize: '14px'
+            }}>
+              Đang xác thực phiên học tập và tải tài liệu môn học...
+            </div>
+          ) : activeModule === 'chat' && (
             <NotebookWorkspace
               courseCode={selectedCourse.code}
               courseTitle={selectedCourse.title}
@@ -500,6 +528,7 @@ export const UnifiedRAGApp: React.FC = () => {
           {activeModule === 'admin_users' && (
             <AdminUsersView
               users={adminUsers}
+              currentUserEmail={activeUser.email}
               onToggleStatus={async (userId) => {
                 const target = adminUsers.find((u) => u.id === userId);
                 if (!target) return;
@@ -529,7 +558,11 @@ export const UnifiedRAGApp: React.FC = () => {
           )}
 
           {activeModule === 'benchmark' && (
-            <BenchmarkView isAdmin={activeUser.role === 'ADMIN'} courseId={selectedCourse.id} />
+            <BenchmarkView
+              isAdmin={activeUser.role === 'ADMIN'}
+              canRunBenchmark={activeUser.role !== 'STUDENT'}
+              courseId={selectedCourse.id}
+            />
           )}
         </div>
       </div>

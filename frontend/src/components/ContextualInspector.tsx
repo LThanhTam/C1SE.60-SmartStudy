@@ -300,8 +300,8 @@ export const ContextualInspector: React.FC<ContextualInspectorProps> = ({
                   >
                     {copiedSnippet ? (
                       <>
-                        <Check size={11} style={{ color: '#10b981' }} />
-                        <span style={{ color: '#10b981' }}>Đã sao chép</span>
+                        <Check size={11} style={{ color: 'var(--success-text)' }} />
+                        <span style={{ color: 'var(--success-text)' }}>Đã sao chép</span>
                       </>
                     ) : (
                       <>

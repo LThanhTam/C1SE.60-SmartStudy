@@ -16,6 +16,7 @@ import {
   TrendingUp
 } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
+import { BrandMark } from './BrandMark';
 
 export interface Course {
   id: number;
@@ -99,14 +100,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div className="sidebar-header">
         {!collapsed && (
           <div className="brand-badge">
-            <div className="brand-logo-icon">
-              <Shield size={18} />
-            </div>
+            <BrandMark size={30} />
             <div>
-              <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-main)', display: 'block', lineHeight: 1.2 }}>
+              <span style={{ fontSize: '15px', fontWeight: 600, letterSpacing: '-0.015em', color: 'var(--text-main)', display: 'block', lineHeight: 1.2 }}>
                 SmartStudy AI
               </span>
-              <span style={{ fontSize: '11px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
+              <span style={{ fontSize: '11.5px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
                 CMU-SE 450
               </span>
             </div>
@@ -114,8 +113,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
         )}
 
         {collapsed && (
-          <div className="brand-logo-icon" style={{ margin: '0 auto' }}>
-            <Shield size={18} />
+          <div style={{ margin: '0 auto', color: 'var(--text-main)' }}>
+            <BrandMark size={28} />
           </div>
         )}
 
@@ -125,6 +124,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           className="btn-academic btn-subtle"
           style={{ width: '28px', height: '28px', padding: 0 }}
           title={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+          aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
         >
           {collapsed ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
         </button>
@@ -132,76 +132,65 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Sidebar Body */}
       <div style={{ flex: 1, overflowY: 'auto', padding: collapsed ? '12px 6px' : '14px 12px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        {/* Role Demo Quick Switcher (when expanded) */}
+        {/* Role Demo Quick Switcher (Segmented Control) */}
         {!collapsed && (
           <div style={{
             backgroundColor: 'var(--bg-main)',
             border: '1px solid var(--border-color)',
-            borderRadius: '8px',
-            padding: '8px 10px'
+            borderRadius: '10px',
+            padding: '8px'
           }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-              <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                Vai trò đang dùng:
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '7px', padding: '0 2px' }}>
+              <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--text-muted)' }}>
+                Chế độ Demo (RBAC)
               </span>
               <span style={{
                 fontSize: '11px',
-                fontWeight: 700,
+                fontFamily: 'var(--font-mono)',
+                fontWeight: 600,
                 color: user.role === 'ADMIN' ? 'var(--danger-text)' : user.role === 'LECTURER' ? 'var(--primary)' : 'var(--success-text)'
               }}>
                 {user.role}
               </span>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '4px' }}>
-              <button
-                type="button"
-                onClick={() => onQuickSwitchRole('STUDENT')}
-                style={{
-                  padding: '4px 2px',
-                  borderRadius: '4px',
-                  border: '1px solid var(--border-color)',
-                  backgroundColor: user.role === 'STUDENT' ? 'var(--primary-subtle)' : 'transparent',
-                  color: user.role === 'STUDENT' ? 'var(--primary)' : 'var(--text-muted)',
-                  fontSize: '11px',
-                  fontWeight: user.role === 'STUDENT' ? 600 : 400,
-                  cursor: 'pointer'
-                }}
-              >
-                Sinh viên
-              </button>
-              <button
-                type="button"
-                onClick={() => onQuickSwitchRole('LECTURER')}
-                style={{
-                  padding: '4px 2px',
-                  borderRadius: '4px',
-                  border: '1px solid var(--border-color)',
-                  backgroundColor: user.role === 'LECTURER' ? 'var(--primary-subtle)' : 'transparent',
-                  color: user.role === 'LECTURER' ? 'var(--primary)' : 'var(--text-muted)',
-                  fontSize: '11px',
-                  fontWeight: user.role === 'LECTURER' ? 600 : 400,
-                  cursor: 'pointer'
-                }}
-              >
-                Giảng viên
-              </button>
-              <button
-                type="button"
-                onClick={() => onQuickSwitchRole('ADMIN')}
-                style={{
-                  padding: '4px 2px',
-                  borderRadius: '4px',
-                  border: '1px solid var(--border-color)',
-                  backgroundColor: user.role === 'ADMIN' ? 'var(--primary-subtle)' : 'transparent',
-                  color: user.role === 'ADMIN' ? 'var(--primary)' : 'var(--text-muted)',
-                  fontSize: '11px',
-                  fontWeight: user.role === 'ADMIN' ? 600 : 400,
-                  cursor: 'pointer'
-                }}
-              >
-                Admin
-              </button>
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(3, 1fr)',
+              gap: '3px',
+              backgroundColor: 'var(--bg-surface)',
+              padding: '3px',
+              borderRadius: '8px',
+              border: '1px solid var(--border-subtle)'
+            }}>
+              {([
+                { id: 'STUDENT', label: 'Sinh viên' },
+                { id: 'LECTURER', label: 'Giảng viên' },
+                { id: 'ADMIN', label: 'Admin' }
+              ] as const).map((item) => {
+                const isActive = user.role === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onQuickSwitchRole(item.id)}
+                    style={{
+                      padding: '5px 4px',
+                      borderRadius: '6px',
+                      border: isActive ? '1px solid var(--border-color)' : '1px solid transparent',
+                      backgroundColor: isActive ? 'var(--bg-surface-elevated)' : 'transparent',
+                      color: isActive ? 'var(--primary)' : 'var(--text-muted)',
+                      fontSize: '11.5px',
+                      fontWeight: isActive ? 600 : 500,
+                      cursor: 'pointer',
+                      boxShadow: isActive ? 'var(--shadow-sm)' : 'none',
+                      transition: 'all 0.15s ease'
+                    }}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}
@@ -209,15 +198,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {/* Course Selection Dropdown */}
         {!collapsed && (
           <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-              <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', padding: '0 2px' }}>
+              <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--text-muted)' }}>
                 Phân vùng môn học
               </span>
               {user.role === 'STUDENT' ? (
                 <button
                   type="button"
                   onClick={onOpenEnrollModal}
-                  style={{ background: 'none', border: 'none', color: 'var(--primary)', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+                  style={{ background: 'none', border: 'none', color: 'var(--primary)', fontSize: '12px', fontWeight: 600, cursor: 'pointer', padding: 0 }}
                   title="Tham gia môn học bằng mã"
                 >
                   + Ghi danh
@@ -226,7 +215,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 <button
                   type="button"
                   onClick={onOpenCreateCourseModal}
-                  style={{ background: 'none', border: 'none', color: 'var(--primary)', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+                  style={{ background: 'none', border: 'none', color: 'var(--primary)', fontSize: '12px', fontWeight: 600, cursor: 'pointer', padding: 0 }}
                   title="Tạo môn học mới"
                 >
                   + Thêm môn
@@ -260,7 +249,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 type="button"
                 className={`nav-tab-btn ${activeModule === 'chat' ? 'active' : ''}`}
-                onClick={() => onSelectModule('chat')}
+                onClick={() => handleSelectNav('chat')}
                 title={collapsed ? 'Trợ lý AI Hỏi đáp (RAG Chat)' : undefined}
               >
                 <MessageSquare size={16} />
@@ -270,7 +259,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 type="button"
                 className={`nav-tab-btn ${activeModule === 'quiz' ? 'active' : ''}`}
-                onClick={() => onSelectModule('quiz')}
+                onClick={() => handleSelectNav('quiz')}
                 title={collapsed ? 'Ôn tập Trắc nghiệm' : undefined}
               >
                 <HelpCircle size={16} />
@@ -280,7 +269,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 type="button"
                 className={`nav-tab-btn ${activeModule === 'docs' ? 'active' : ''}`}
-                onClick={() => onSelectModule('docs')}
+                onClick={() => handleSelectNav('docs')}
                 title={collapsed ? 'Giáo trình & Slide' : undefined}
               >
                 <FileText size={16} />
@@ -315,7 +304,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 type="button"
                 className={`nav-tab-btn ${activeModule === 'chat' ? 'active' : ''}`}
-                onClick={() => onSelectModule('chat')}
+                onClick={() => handleSelectNav('chat')}
                 title={collapsed ? 'Trợ lý AI Hỏi đáp' : undefined}
               >
                 <MessageSquare size={16} />
@@ -325,7 +314,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 type="button"
                 className={`nav-tab-btn ${activeModule === 'ingestion' ? 'active' : ''}`}
-                onClick={() => onSelectModule('ingestion')}
+                onClick={() => handleSelectNav('ingestion')}
                 title={collapsed ? 'Quản lý Giáo trình & Upload' : undefined}
               >
                 <Database size={16} />
@@ -335,7 +324,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 type="button"
                 className={`nav-tab-btn ${activeModule === 'quiz' ? 'active' : ''}`}
-                onClick={() => onSelectModule('quiz')}
+                onClick={() => handleSelectNav('quiz')}
                 title={collapsed ? 'Soạn & Sinh Đề thi Quiz' : undefined}
               >
                 <HelpCircle size={16} />
@@ -365,7 +354,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 type="button"
                 className={`nav-tab-btn ${activeModule === 'benchmark' ? 'active' : ''}`}
-                onClick={() => onSelectModule('benchmark')}
+                onClick={() => handleSelectNav('benchmark')}
                 title={collapsed ? 'Báo cáo Benchmark RAG' : undefined}
               >
                 <BarChart3 size={16} />
@@ -380,7 +369,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 type="button"
                 className={`nav-tab-btn ${activeModule === 'admin_users' ? 'active' : ''}`}
-                onClick={() => onSelectModule('admin_users')}
+                onClick={() => handleSelectNav('admin_users')}
                 title={collapsed ? 'Quản trị Người dùng & RBAC' : undefined}
               >
                 <Shield size={16} />
@@ -390,7 +379,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 type="button"
                 className={`nav-tab-btn ${activeModule === 'benchmark' ? 'active' : ''}`}
-                onClick={() => onSelectModule('benchmark')}
+                onClick={() => handleSelectNav('benchmark')}
                 title={collapsed ? 'Cấu hình RAG & Benchmark' : undefined}
               >
                 <Sliders size={16} />
@@ -400,7 +389,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 type="button"
                 className={`nav-tab-btn ${activeModule === 'ingestion' ? 'active' : ''}`}
-                onClick={() => onSelectModule('ingestion')}
+                onClick={() => handleSelectNav('ingestion')}
                 title={collapsed ? 'Giáo trình Toàn trường' : undefined}
               >
                 <Database size={16} />

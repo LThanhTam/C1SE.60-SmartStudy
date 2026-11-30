@@ -15,10 +15,15 @@ import { apiClient } from '../services/api';
 
 interface BenchmarkViewProps {
   isAdmin: boolean;
+  canRunBenchmark?: boolean;
   courseId?: number;
 }
 
-export const BenchmarkView: React.FC<BenchmarkViewProps> = ({ isAdmin, courseId = 1 }) => {
+export const BenchmarkView: React.FC<BenchmarkViewProps> = ({
+  isAdmin,
+  canRunBenchmark = isAdmin,
+  courseId = 1
+}) => {
   const [isRunning, setIsRunning] = useState(false);
   const [logs, setLogs] = useState<string[]>([]);
   const [metrics, setMetrics] = useState<{
@@ -113,16 +118,29 @@ export const BenchmarkView: React.FC<BenchmarkViewProps> = ({ isAdmin, courseId 
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={handleRunEvaluation}
-            disabled={isRunning}
-            className="btn-academic btn-primary"
-            style={{ fontSize: '13px', padding: '8px 16px' }}
-          >
-            <Play size={14} className={isRunning ? 'animate-spin' : ''} />
-            <span>{isRunning ? 'Đang chạy đánh giá thực nghiệm...' : 'Chạy Đánh Giá Trực Tiếp'}</span>
-          </button>
+          {canRunBenchmark ? (
+            <button
+              type="button"
+              onClick={handleRunEvaluation}
+              disabled={isRunning}
+              className="btn-academic btn-primary"
+              style={{ fontSize: '13px', padding: '8px 16px' }}
+            >
+              <Play size={14} className={isRunning ? 'animate-spin' : ''} />
+              <span>{isRunning ? 'Đang chạy đánh giá thực nghiệm...' : 'Chạy Đánh Giá Trực Tiếp'}</span>
+            </button>
+          ) : (
+            <span style={{
+              fontSize: '12px',
+              color: 'var(--text-muted)',
+              backgroundColor: 'var(--bg-main)',
+              border: '1px solid var(--border-color)',
+              borderRadius: '8px',
+              padding: '6px 12px'
+            }}>
+              Chỉ Giảng viên / Quản trị viên có quyền chạy kiểm thử trực tiếp
+            </span>
+          )}
         </div>
 
         {errorMsg && (
@@ -159,7 +177,7 @@ export const BenchmarkView: React.FC<BenchmarkViewProps> = ({ isAdmin, courseId 
           </div>
         )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '12px' }}>
           <div style={{
             backgroundColor: 'var(--bg-surface)',
             border: '1px solid var(--border-color)',

@@ -70,6 +70,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const skipNextFetchSessionIdRef = useRef<string | null>(null);
 
   const selectedCount = selectedDocIds.size;
   const isZeroSources = selectedCount === 0;
@@ -78,6 +79,11 @@ export const ChatView: React.FC<ChatViewProps> = ({
   useEffect(() => {
     if (!activeSessionId) {
       setMessages([]);
+      return;
+    }
+    // Prevent newly auto-created session from wiping the in-flight user message & stream
+    if (skipNextFetchSessionIdRef.current === String(activeSessionId)) {
+      skipNextFetchSessionIdRef.current = null;
       return;
     }
     let isMounted = true;
@@ -203,8 +209,9 @@ export const ChatView: React.FC<ChatViewProps> = ({
       let currentSessionId = activeSessionId;
       if (!currentSessionId || currentSessionId.startsWith('s_') || currentSessionId === 's1') {
         const newSession = await chatApi.createSession(courseId || 1, query.slice(0, 30));
-        currentSessionId = newSession.id;
-        if (onSessionCreated) onSessionCreated(newSession.id);
+        currentSessionId = String(newSession.id);
+        skipNextFetchSessionIdRef.current = currentSessionId;
+        if (onSessionCreated) onSessionCreated(currentSessionId);
       }
 
       abortControllerRef.current = new AbortController();
@@ -467,7 +474,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                     );
                   }
                   return (
-                    <span key={idx} className="font-mono text-[11px] text-blue-600 dark:text-blue-400 font-semibold">
+                    <span key={idx} className="font-mono" style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: 600 }}>
                       [{citationIndex}]
                     </span>
                   );
@@ -560,7 +567,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
               style={{ padding: '4px 10px', fontSize: '12px' }}
               title="Mở Studio Ôn tập trắc nghiệm"
             >
-              <BookOpen size={13} className="text-blue-500" />
+              <BookOpen size={13} style={{ color: 'var(--primary)' }} />
               <span>Ôn tập (Studio)</span>
             </button>
           )}
@@ -645,7 +652,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                     className="btn-academic btn-outline"
                     style={{ textAlign: 'left', padding: '8px 12px', fontSize: '12.5px', justifyContent: 'flex-start', borderRadius: '8px' }}
                   >
-                    <BookOpen size={14} className="text-blue-500" />
+                    <BookOpen size={14} style={{ color: 'var(--primary)' }} />
                     <span>Tiêu chuẩn Vấn đề Kỹ thuật Phức tạp (CMU-SE 450)</span>
                   </button>
 
@@ -656,7 +663,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                     className="btn-academic btn-outline"
                     style={{ textAlign: 'left', padding: '8px 12px', fontSize: '12.5px', justifyContent: 'flex-start', borderRadius: '8px' }}
                   >
-                    <Paperclip size={14} className="text-blue-500" />
+                    <Paperclip size={14} style={{ color: 'var(--primary)' }} />
                     <span>Quy trình hoạt động của Citation Mapping Engine</span>
                   </button>
 
@@ -815,8 +822,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
                           >
                             {copiedId === msg.id ? (
                               <>
-                                <Check size={12} style={{ color: '#10b981' }} />
-                                <span style={{ color: '#10b981' }}>Đã sao chép</span>
+                                <Check size={12} style={{ color: 'var(--success-text)' }} />
+                                <span style={{ color: 'var(--success-text)' }}>Đã sao chép</span>
                               </>
                             ) : (
                               <>
@@ -855,7 +862,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
       {/* Input Area */}
       <div className="chat-input-area">
         <div className="chat-container-max">
-          <div style={{ position: 'relative' }}>
+          <div className="chat-composer-shell">
             <textarea
               ref={textareaRef}
               rows={1}
