@@ -1,4 +1,5 @@
 import json
+import re
 import statistics
 import time
 from typing import List, Dict, Any, Optional
@@ -72,12 +73,25 @@ class BenchmarkEvaluator:
                 if recall_hit:
                     recall_hits += 1
 
-                # 2. Citation Accuracy evaluation
-                cited_tuples = [(c["document_name"].lower(), c["page_number"]) for c in answer_dict["citations"]]
-                citation_acc = any(
-                    (expected_page == p and (expected_doc.lower() in d or d in expected_doc.lower()))
-                    for d, p in cited_tuples
-                ) if expected_page > 0 else (len(cited_tuples) > 0)
+                # 2. Citation Accuracy evaluation (strictly checks inline [n] tags actually used in generated text)
+                raw_answer_text = answer_dict.get("text", "")
+                used_indices = {int(m) for m in re.findall(r"\[(\d+)\]", raw_answer_text)}
+                citation_by_index = {
+                    int(c.get("index", idx)): (c["document_name"].lower(), c["page_number"])
+                    for idx, c in enumerate(answer_dict.get("citations", []), 1)
+                }
+
+                has_valid_inline_citations = bool(used_indices) and all(
+                    idx in citation_by_index for idx in used_indices
+                )
+                if has_valid_inline_citations and not answer_dict.get("has_insufficient_info", False):
+                    cited_tuples = [citation_by_index[idx] for idx in used_indices]
+                    citation_acc = any(
+                        (expected_page == p and (expected_doc.lower() in d or d in expected_doc.lower()))
+                        for d, p in cited_tuples
+                    ) if expected_page > 0 else (len(cited_tuples) > 0)
+                else:
+                    citation_acc = False
 
                 if citation_acc:
                     citation_hits += 1
