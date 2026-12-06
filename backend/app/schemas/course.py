@@ -22,7 +22,7 @@ class CourseUpdate(BaseModel):
 
 
 class CourseEnroll(BaseModel):
-    enrollment_code: str = Field(..., min_length=4, max_length=20)
+    enrollment_code: str = Field(..., min_length=1, max_length=50)
 
 
 class CourseResponse(CourseBase):

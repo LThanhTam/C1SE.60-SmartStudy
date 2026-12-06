@@ -67,8 +67,7 @@ class QuizService:
             total_questions=len(raw_questions),
         )
         db.add(quiz)
-        db.commit()
-        db.refresh(quiz)
+        db.flush()
 
         for idx, q_data in enumerate(raw_questions, 1):
             corr_idx = int(q_data["correct_option_index"])
@@ -582,6 +581,7 @@ class QuizService:
         role_name = user.role.name if user.role else "STUDENT"
         query = (
             db.query(QuizAttempt)
+            .options(joinedload(QuizAttempt.quiz))
             .join(Quiz, QuizAttempt.quiz_id == Quiz.id)
             .filter(Quiz.course_id == course_id)
         )

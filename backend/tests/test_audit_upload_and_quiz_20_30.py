@@ -70,7 +70,7 @@ def test_part1_and_part2_upload_validation_reindex_and_cascading_delete(client, 
     enr = client.post("/api/v1/courses/enroll", json={"enrollment_code": enroll_code}, headers=stu_headers)
     assert enr.status_code == 200
 
-    # 1. Outsider (unenrolled) student cannot upload PDF (403), while enrolled student CAN upload, re-index & delete their own PDF!
+    # 1. Both outsider AND enrolled student are strictly forbidden (403) from uploading PDFs!
     fake_pdf = io.BytesIO(b"%PDF-1.4 dummy")
     outsider_up = client.post(
         f"/api/v1/courses/{course_id}/documents",
@@ -79,26 +79,21 @@ def test_part1_and_part2_upload_validation_reindex_and_cascading_delete(client, 
     )
     assert outsider_up.status_code == 403
 
-    # Build a small valid PDF for student1 to upload, re-index, and delete
     stu_doc_pdf = fitz.open()
     stu_page = stu_doc_pdf.new_page()
     stu_page.insert_text(
         (50, 72),
-        "Tai lieu on tap ca nhan cua Sinh vien: Kien truc phan mem gom 3 tang Presentation, Business Logic va Data Access Layer.",
+        "Tai lieu on tap: Kien truc phan mem gom 3 tang Presentation, Business Logic va Data Access Layer.",
     )
     stu_pdf_bytes = stu_doc_pdf.tobytes()
     stu_doc_pdf.close()
 
     stu_up = client.post(
         f"/api/v1/courses/{course_id}/documents",
-        files={"file": ("Student_Personal_Notes.pdf", io.BytesIO(stu_pdf_bytes), "application/pdf")},
+        files={"file": ("Student_Attempt.pdf", io.BytesIO(stu_pdf_bytes), "application/pdf")},
         headers=stu_headers,
     )
-    assert stu_up.status_code == 201
-    stu_doc_id = stu_up.json()["id"]
-    assert stu_up.json()["status"] == "INDEXED"
-    assert client.post(f"/api/v1/documents/{stu_doc_id}/reindex", headers=stu_headers).status_code == 200
-    assert client.delete(f"/api/v1/documents/{stu_doc_id}", headers=stu_headers).status_code == 204
+    assert stu_up.status_code == 403
 
     # 2. Fake .exe / .txt renamed to .pdf -> rejected (400) by %PDF- magic bytes check
     exe_as_pdf = io.BytesIO(b"MZ\x90\x00\x03\x00\x00\x00This is a Windows executable disguised as PDF")
@@ -190,10 +185,12 @@ def test_part1_and_part2_upload_validation_reindex_and_cascading_delete(client, 
     assert len(rag_data["citations"]) >= 1
     assert rag_data["citations"][0]["document_id"] == doc_id
 
-    # 8. Re-index endpoint works cleanly
+    # 8. Re-index endpoint works cleanly for Lecturer, forbidden (403) for Student
+    assert client.post(f"/api/v1/documents/{doc_id}/reindex", headers=stu_headers).status_code == 403
     reindex_res = client.post(f"/api/v1/documents/{doc_id}/reindex", headers=lec_headers)
     assert reindex_res.status_code == 200
     assert reindex_res.json()["status"] == "INDEXED"
+    assert reindex_res.json()["lifecycle_status"] == "indexed"
 
     # 9. Cascading Delete: Student forbidden (403), Lecturer deletes (204)
     assert client.delete(f"/api/v1/documents/{doc_id}", headers=stu_headers).status_code == 403

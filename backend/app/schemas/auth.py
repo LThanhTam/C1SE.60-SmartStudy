@@ -14,13 +14,19 @@ class TokenRefresh(BaseModel):
     refresh_token: str
 
 
-class TokenPayload(BaseModel):
-    sub: Optional[str] = None
-    role: Optional[str] = None
-    exp: Optional[int] = None
-    type: Optional[str] = None
-
-
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str
+    confirm_password: Optional[str] = None
+
+
+class ChangePasswordResponse(BaseModel):
+    status: str = "success"
+    message: str
+    access_token: Optional[str] = None
+    refresh_token: Optional[str] = None

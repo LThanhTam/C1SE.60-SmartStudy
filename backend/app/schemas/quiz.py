@@ -92,14 +92,6 @@ class QuizQuestionResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
-class QuizQuestionStudentView(BaseModel):
-    id: int
-    question_index: int = 1
-    question_text: str
-    options: List[str]
-    topic: Optional[str] = None
-
-
 class QuizResponse(BaseModel):
     id: int
     course_id: int

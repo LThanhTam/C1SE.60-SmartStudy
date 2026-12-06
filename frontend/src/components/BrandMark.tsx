@@ -1,25 +1,60 @@
-import React from 'react';
+import React, { useId } from 'react';
 
 interface BrandMarkProps {
   size?: number;
+  className?: string;
+  style?: React.CSSProperties;
 }
 
 /**
- * Geometric ring mark dealt by tasteskill 2.5.1 (mark: ring).
- * Crisp concentric academic ring in high-contrast monochrome/accent.
+ * Geometric angular S / bolt brand mark in high-contrast monochrome metallic gradient.
  */
-export const BrandMark: React.FC<BrandMarkProps> = ({ size = 28 }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 32 32"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-    aria-hidden="true"
-    style={{ flexShrink: 0 }}
-  >
-    <rect width="32" height="32" rx="8" fill="currentColor" />
-    <circle cx="16" cy="16" r="8.5" stroke="var(--bg-main)" strokeWidth="2.4" />
-    <circle cx="16" cy="16" r="3" fill="var(--primary)" />
-  </svg>
-);
+export const BrandMark: React.FC<BrandMarkProps> = ({
+  size = 28,
+  className,
+  style,
+}) => {
+  const rawId = useId();
+  const gradId = `ss-brand-grad-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const computedWidth = Number((size * (31.5 / 48.5)).toFixed(2));
+
+  return (
+    <svg
+      {...(!className ? { width: computedWidth, height: size } : {})}
+      viewBox="0 0 31.5 48.5"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+      className={className}
+      style={{ flexShrink: 0, display: 'block', ...style }}
+    >
+      <defs>
+        <linearGradient
+          id={gradId}
+          x1="8"
+          y1="0"
+          x2="34.1"
+          y2="28.9"
+          gradientUnits="userSpaceOnUse"
+        >
+          <stop offset="0" stopColor="#9e9e9e" />
+          <stop offset="0.28" stopColor="#a6a6a6" />
+          <stop offset="0.34" stopColor="#a3a3a3" />
+          <stop offset="0.40" stopColor="#3a3a3a" />
+          <stop offset="0.55" stopColor="#414141" />
+          <stop offset="0.60" stopColor="#7a7a7a" />
+          <stop offset="0.68" stopColor="#8e8e8e" />
+          <stop offset="0.80" stopColor="#a9a9a9" />
+          <stop offset="0.95" stopColor="#c4c4c4" />
+          <stop offset="1" stopColor="#cccccc" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M21.5 0 L21.5 19.5 L31.5 19.5 L31.5 29 L10 48.5 L10 28.5 L0.5 28.5 L0.5 18.5 Z"
+        fill={`url(#${gradId})`}
+      />
+      <rect x="0.5" y="18.5" width="9" height="10" fill="#fdfdfd" />
+      <rect x="22" y="19.5" width="9.5" height="9.5" fill="#fdfdfd" />
+    </svg>
+  );
+};

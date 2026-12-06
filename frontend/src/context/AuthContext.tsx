@@ -10,6 +10,7 @@ interface AuthContextType {
   register: (payload: RegisterPayload) => Promise<void>;
   logout: () => void;
   refreshUser: () => Promise<void>;
+  updateUser: (updatedUser: User) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -17,7 +18,13 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(() => {
     const saved = localStorage.getItem('smartstudy_user');
-    return saved ? JSON.parse(saved) : null;
+    if (!saved) return null;
+    try {
+      return JSON.parse(saved);
+    } catch {
+      localStorage.removeItem('smartstudy_user');
+      return null;
+    }
   });
   const [token, setToken] = useState<string | null>(() => {
     return localStorage.getItem('smartstudy_access_token');
@@ -66,10 +73,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     verifySession();
 
     const handleForceLogout = () => logout();
+    const handleAuthUpdated = () => {
+      const savedUser = localStorage.getItem('smartstudy_user');
+      const savedToken = localStorage.getItem('smartstudy_access_token');
+      if (savedUser && savedToken) {
+        try {
+          setUser(JSON.parse(savedUser));
+          setToken(savedToken);
+        } catch {
+          // ignore
+        }
+      }
+    };
     window.addEventListener('auth-logout', handleForceLogout);
+    window.addEventListener('auth-updated', handleAuthUpdated);
     return () => {
       cancelled = true;
       window.removeEventListener('auth-logout', handleForceLogout);
+      window.removeEventListener('auth-updated', handleAuthUpdated);
     };
   }, []);
 
@@ -98,6 +119,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const updateUser = (updatedUser: User) => {
+    setUser(updatedUser);
+    localStorage.setItem('smartstudy_user', JSON.stringify(updatedUser));
+    window.dispatchEvent(new Event('auth-updated'));
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -108,6 +135,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         register,
         logout,
         refreshUser,
+        updateUser,
       }}
     >
       {children}

@@ -1,4 +1,5 @@
 import json
+import logging
 import time
 from typing import List, Optional, Generator
 from fastapi import HTTPException, status
@@ -15,8 +16,11 @@ from app.schemas.chat import (
     CitationItem,
 )
 from app.services.course_service import CourseService
+from app.services.rag_config_service import RAGConfigService
 from app.rag.retriever import CourseScopedRetriever
 from app.rag.generator import GroundedAnswerGenerator, LLMServiceError
+
+logger = logging.getLogger(__name__)
 
 
 class ChatService:
@@ -132,11 +136,14 @@ class ChatService:
         )
 
         # 1. Retrieve Top-K course-scoped chunks (scoped strictly to course_id & valid_doc_ids)
+        rag_cfg = RAGConfigService.get_config(db)
+        effective_top_k = query_req.top_k if query_req.top_k is not None else rag_cfg.top_k
         retriever = CourseScopedRetriever()
         chunks = retriever.retrieve(
             query=query_req.query,
             course_id=session.course_id,
-            top_k=query_req.top_k,
+            top_k=effective_top_k,
+            threshold=rag_cfg.cosine_threshold,
             selected_document_ids=valid_doc_ids,
         ) if valid_doc_ids else []
 
@@ -235,55 +242,75 @@ class ChatService:
             selected_document_ids=query_req.selected_document_ids,
         )
 
+        rag_cfg = RAGConfigService.get_config(db)
+        effective_top_k = query_req.top_k if query_req.top_k is not None else rag_cfg.top_k
+        effective_threshold = rag_cfg.cosine_threshold
+
         def _event_generator() -> Generator[str, None, None]:
             retriever = CourseScopedRetriever()
             chunks = retriever.retrieve(
                 query=query_req.query,
                 course_id=session.course_id,
-                top_k=query_req.top_k,
+                top_k=effective_top_k,
+                threshold=effective_threshold,
                 selected_document_ids=valid_doc_ids,
             ) if valid_doc_ids else []
-
-            generator = GroundedAnswerGenerator()
-            try:
-                res = generator.generate(query=query_req.query, chunks=chunks)
-            except LLMServiceError as e:
-                err_payload = json.dumps({"error_code": e.error_code, "message": e.message}, ensure_ascii=False)
-                yield f"event: error\ndata: {err_payload}\n\n"
-                return
-
-            user_msg = ChatMessage(
-                session_id=session.id,
-                role="user",
-                content=query_req.query.strip(),
-                citations=[],
-                has_insufficient_info=False,
-            )
-            db.add(user_msg)
-
-            if session.title == "Cuộc trò chuyện mới":
-                words = query_req.query.strip().split()
-                session.title = " ".join(words[:6]) + ("..." if len(words) > 6 else "")
-
-            assistant_msg = ChatMessage(
-                session_id=session.id,
-                role="assistant",
-                content=res["text"],
-                citations=res["citations"],
-                has_insufficient_info=res["has_insufficient_info"],
-            )
-            db.add(assistant_msg)
-            db.commit()
-            db.refresh(assistant_msg)
 
             start_payload = json.dumps({"session_id": session.id, "query": query_req.query}, ensure_ascii=False)
             yield f"event: start\ndata: {start_payload}\n\n"
 
-            words = res["text"].split(" ")
-            for idx, w in enumerate(words):
-                token = w + (" " if idx < len(words) - 1 else "")
-                token_payload = json.dumps({"token": token}, ensure_ascii=False)
-                yield f"event: token\ndata: {token_payload}\n\n"
+            generator = GroundedAnswerGenerator()
+            final_res = None
+            try:
+                for ev in generator.stream_generate(query=query_req.query, chunks=chunks):
+                    if ev.get("type") == "token":
+                        token_payload = json.dumps({"token": ev["token"]}, ensure_ascii=False)
+                        yield f"event: token\ndata: {token_payload}\n\n"
+                    elif ev.get("type") == "done":
+                        final_res = ev
+            except LLMServiceError as e:
+                err_payload = json.dumps({"error_code": e.error_code, "message": e.message}, ensure_ascii=False)
+                yield f"event: error\ndata: {err_payload}\n\n"
+                return
+            except Exception as exc:
+                logger.warning("Unexpected error during RAG SSE stream: %s", exc)
+                err_payload = json.dumps({"error_code": "STREAM_ERROR", "message": "Lỗi xử lý luồng phản hồi AI."}, ensure_ascii=False)
+                yield f"event: error\ndata: {err_payload}\n\n"
+                return
+
+            if not final_res:
+                return
+
+            try:
+                user_msg = ChatMessage(
+                    session_id=session.id,
+                    role="user",
+                    content=query_req.query.strip(),
+                    citations=[],
+                    has_insufficient_info=False,
+                )
+                db.add(user_msg)
+
+                if session.title == "Cuộc trò chuyện mới":
+                    words = query_req.query.strip().split()
+                    session.title = " ".join(words[:6]) + ("..." if len(words) > 6 else "")
+
+                assistant_msg = ChatMessage(
+                    session_id=session.id,
+                    role="assistant",
+                    content=final_res["text"],
+                    citations=final_res["citations"],
+                    has_insufficient_info=final_res["has_insufficient_info"],
+                )
+                db.add(assistant_msg)
+                db.commit()
+                db.refresh(assistant_msg)
+            except Exception as exc:
+                db.rollback()
+                logger.warning("Failed to persist streamed chat messages: %s", exc)
+                err_payload = json.dumps({"error_code": "DB_ERROR", "message": "Không thể lưu lịch sử cuộc trò chuyện."}, ensure_ascii=False)
+                yield f"event: error\ndata: {err_payload}\n\n"
+                return
 
             done_payload = json.dumps({
                 "id": assistant_msg.id,

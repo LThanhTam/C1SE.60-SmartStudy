@@ -1,23 +1,20 @@
-import React, { useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import {
-  FileText,
-  ShieldCheck,
-  CheckCircle2,
-  ArrowRight,
+  AlertTriangle,
   BookOpen,
-  GraduationCap,
-  Sliders,
-  Users,
-  Sparkles,
-  Plus,
+  CheckCircle2,
   ChevronDown,
-  Upload,
-  MessageSquareText,
   ClipboardCheck,
-  AlertTriangle
+  FileText,
+  GraduationCap,
+  MessageSquareText,
+  Sliders,
+  Upload,
+  Users,
+  X,
 } from 'lucide-react';
-import { ThemeToggle } from './ThemeToggle';
 import { BrandMark } from './BrandMark';
+import '../styles/landing.css';
 
 interface LandingViewProps {
   onOpenLogin: () => void;
@@ -25,54 +22,7 @@ interface LandingViewProps {
   onOpenEnroll: () => void;
 }
 
-interface FlowNode {
-  id: string;
-  label: string;
-  detail: string;
-  pathIndex: number;
-}
-
-const FLOW_INPUTS: FlowNode[] = [
-  {
-    id: 'slides',
-    label: 'Slide PDF bài giảng',
-    detail: 'PyMuPDF bóc tách văn bản giữ nguyên số trang từng slide để đối chiếu chính xác.',
-    pathIndex: 0
-  },
-  {
-    id: 'syllabus',
-    label: 'Đề cương môn học',
-    detail: 'Phân vùng vector độc lập theo từng lớp học phần, không trộn lẫn kiến thức giữa các môn.',
-    pathIndex: 1
-  },
-  {
-    id: 'notes',
-    label: 'Tài liệu tham khảo',
-    detail: 'Recursive Chunker tách đoạn 600 ký tự (overlap 100) và lập chỉ mục tức thì vào ChromaDB.',
-    pathIndex: 2
-  }
-];
-
-const FLOW_OUTPUTS: FlowNode[] = [
-  {
-    id: 'cited',
-    label: 'Trích dẫn số trang',
-    detail: 'Mọi nhận định gắn kèm thẻ [1], [2] bấm mở xem ngay nguyên văn đoạn trích và điểm Cosine.',
-    pathIndex: 0
-  },
-  {
-    id: 'quiz',
-    label: 'Trắc nghiệm ôn tập',
-    detail: 'Sinh câu hỏi 4 đáp án bám sát slide bài giảng, chấm điểm tự động và chỉ rõ lỗ hổng kiến thức.',
-    pathIndex: 1
-  },
-  {
-    id: 'guardrail',
-    label: 'Chống ảo giác AI',
-    detail: 'Tự động từ chối suy diễn khi điểm tương đồng Cosine < 0.55 hoặc kiến thức nằm ngoài giáo trình.',
-    pathIndex: 2
-  }
-];
+type InfoTabKey = 'about' | 'architecture' | 'features' | 'faq';
 
 interface DemoScenario {
   id: string;
@@ -89,21 +39,24 @@ interface DemoScenario {
   }>;
 }
 
+const CLOUDFRONT_HERO_VIDEO =
+  'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260808_112712_da9d53df-6d27-4b12-bdf6-aa9dc2622bdf.mp4';
+
 const DEMO_SCENARIOS: DemoScenario[] = [
   {
     id: 'guardrail',
-    chipLabel: 'Cơ chế chống ảo giác RAG',
+    chipLabel: 'Chống ảo giác RAG',
     question: 'Hệ thống xử lý thế nào khi sinh viên hỏi kiến thức không có trong giáo trình?',
     answerParts: [
       {
         text: 'Trước khi tổng hợp câu trả lời, SmartStudy AI truy xuất Top-K = 4 đoạn văn bản có độ tương đồng Cosine ≥ 0.55 từ ChromaDB',
-        citationId: 1
+        citationId: 1,
       },
       {
         text: '. Nếu không tìm thấy ngữ cảnh đạt ngưỡng trong các tài liệu môn học đang chọn, cơ chế phòng vệ Guardrail sẽ tự động từ chối suy diễn để đảm bảo 0% ảo giác',
-        citationId: 2
+        citationId: 2,
       },
-      { text: '.' }
+      { text: '.' },
     ],
     citations: [
       {
@@ -112,7 +65,7 @@ const DEMO_SCENARIOS: DemoScenario[] = [
         page: 14,
         score: '0.89',
         excerpt:
-          'Hệ thống Grounded RAG truy xuất Top-K = 4 đoạn văn bản có độ tương đồng Cosine >= 0.55 từ ChromaDB trước khi tổng hợp câu trả lời, buộc mọi nhận định đều gắn kèm trích dẫn số trang.'
+          'Hệ thống Grounded RAG truy xuất Top-K = 4 đoạn văn bản có độ tương đồng Cosine >= 0.55 từ ChromaDB trước khi tổng hợp câu trả lời, buộc mọi nhận định đều gắn kèm trích dẫn số trang.',
       },
       {
         id: 2,
@@ -120,24 +73,24 @@ const DEMO_SCENARIOS: DemoScenario[] = [
         page: 6,
         score: '0.84',
         excerpt:
-          'Cơ chế phòng vệ chống ảo giác (Insufficient-Information Guardrail) sẽ tự động từ chối trả lời khi không tìm thấy ngữ cảnh đạt ngưỡng trong giáo trình môn học đã được giảng viên phê duyệt.'
-      }
-    ]
+          'Cơ chế phòng vệ chống ảo giác (Insufficient-Information Guardrail) sẽ tự động từ chối trả lời khi không tìm thấy ngữ cảnh đạt ngưỡng trong giáo trình môn học đã được giảng viên phê duyệt.',
+      },
+    ],
   },
   {
     id: 'requirements',
-    chipLabel: 'Yêu cầu phần mềm (CMU-SE 450)',
+    chipLabel: 'Yêu cầu CMU-SE 450',
     question: 'Phân loại Yêu cầu chức năng (FR) và Phi chức năng (NFR) trong tài liệu môn học?',
     answerParts: [
       {
         text: 'Theo Chương 1 giáo trình Kỹ thuật phần mềm, Yêu cầu chức năng (FR) định nghĩa các hành vi cụ thể, dịch vụ và tính năng mà hệ thống phải thực hiện',
-        citationId: 1
+        citationId: 1,
       },
       {
         text: '; trong khi Yêu cầu phi chức năng (NFR) xác định các tiêu chuẩn chất lượng như hiệu năng, bảo mật, độ tin cậy và ràng buộc vận hành',
-        citationId: 2
+        citationId: 2,
       },
-      { text: '.' }
+      { text: '.' },
     ],
     citations: [
       {
@@ -146,7 +99,7 @@ const DEMO_SCENARIOS: DemoScenario[] = [
         page: 1,
         score: '0.97',
         excerpt:
-          'Yêu cầu chức năng (Functional Requirements - FR): Định nghĩa các hành vi cụ thể, dịch vụ và chức năng mà hệ thống phần mềm phải cung cấp cho người dùng.'
+          'Yêu cầu chức năng (Functional Requirements - FR): Định nghĩa các hành vi cụ thể, dịch vụ và chức năng mà hệ thống phần mềm phải cung cấp cho người dùng.',
       },
       {
         id: 2,
@@ -154,22 +107,22 @@ const DEMO_SCENARIOS: DemoScenario[] = [
         page: 2,
         score: '0.91',
         excerpt:
-          'Yêu cầu phi chức năng (Non-Functional Requirements - NFR): Xác định các tiêu chuẩn chất lượng (hiệu năng, bảo mật, khả năng mở rộng) và ràng buộc hệ thống.'
-      }
-    ]
+          'Yêu cầu phi chức năng (Non-Functional Requirements - NFR): Xác định các tiêu chuẩn chất lượng (hiệu năng, bảo mật, khả năng mở rộng) và ràng buộc hệ thống.',
+      },
+    ],
   },
   {
     id: 'out_of_scope',
-    chipLabel: 'Thử câu hỏi ngoài giáo trình',
+    chipLabel: 'Câu hỏi ngoài giáo trình',
     question: 'Giá cổ phiếu công nghệ hôm nay tăng hay giảm bao nhiêu phần trăm?',
     isGuardrail: true,
     answerParts: [
       {
-        text: 'Tài liệu học tập hiện tại không cung cấp đủ thông tin để trả lời câu hỏi này. Vui lòng đặt câu hỏi liên quan đến 3 tài liệu bài giảng môn CMU-SE 450 bạn đã chọn hoặc tải thêm giáo trình phù hợp.'
-      }
+        text: 'Tài liệu học tập hiện tại không cung cấp đủ thông tin để trả lời câu hỏi này. Vui lòng đặt câu hỏi liên quan đến 3 tài liệu bài giảng môn CMU-SE 450 bạn đã chọn hoặc tải thêm giáo trình phù hợp.',
+      },
     ],
-    citations: []
-  }
+    citations: [],
+  },
 ];
 
 const HOW_STEPS = [
@@ -177,20 +130,20 @@ const HOW_STEPS = [
     step: '01',
     icon: Upload,
     title: 'Ghi danh lớp & tải tài liệu PDF',
-    desc: 'Giảng viên tải slide bài giảng theo môn học, hoặc sinh viên nhập mã lớp (ví dụ SS450A) để mở ngay kho giáo trình đã lập chỉ mục.'
+    desc: 'Giảng viên tải slide bài giảng theo môn học, hoặc sinh viên nhập mã lớp (ví dụ SS450A) để mở ngay kho giáo trình đã lập chỉ mục.',
   },
   {
     step: '02',
     icon: MessageSquareText,
     title: 'Tick chọn nguồn & hỏi đáp RAG',
-    desc: 'Chọn đúng tập tài liệu cần tra cứu ở Bảng Nguồn. SmartStudy AI trả lời dạng streaming kèm trích dẫn [1], [2] đối chiếu thẳng số trang gốc.'
+    desc: 'Chọn đúng tập tài liệu cần tra cứu ở Bảng Nguồn. SmartStudy AI trả lời dạng streaming kèm trích dẫn [1], [2] đối chiếu thẳng số trang gốc.',
   },
   {
     step: '03',
     icon: ClipboardCheck,
     title: 'Sinh Quiz ôn tập & lấp lỗ hổng',
-    desc: 'Tạo đề trắc nghiệm tự động từ chính slide vừa học, chấm điểm tức thì, thống kê chủ đề yếu và nối lại khung chat để ôn sâu.'
-  }
+    desc: 'Tạo đề trắc nghiệm tự động từ chính slide vừa học, chấm điểm tức thì, thống kê chủ đề yếu và nối lại khung chat để ôn sâu.',
+  },
 ];
 
 const ROLE_TABS = {
@@ -201,8 +154,8 @@ const ROLE_TABS = {
     points: [
       'Hỏi đáp trực tiếp trên giáo trình PDF của từng môn học với trích dẫn [1], [2] bấm mở xem ngay trang gốc.',
       'Tạo bài luyện tập trắc nghiệm từ tài liệu môn học, chấm điểm tự động và giải thích chi tiết từng đáp án.',
-      'Theo dõi tiến độ học tập, phát hiện lỗ hổng kiến thức và hỏi lại trợ lý AI ngay từ câu làm sai.'
-    ]
+      'Theo dõi tiến độ học tập, phát hiện lỗ hổng kiến thức và hỏi lại trợ lý AI ngay từ câu làm sai.',
+    ],
   },
   LECTURER: {
     label: 'Giảng viên',
@@ -211,8 +164,8 @@ const ROLE_TABS = {
     points: [
       'Tải lên slide, đề cương PDF theo từng phân vùng môn học; hệ thống tự tách đoạn và lập chỉ mục vector.',
       'Sinh bộ đề trắc nghiệm chuẩn hóa từ chính tài liệu giảng dạy, duyệt và phát hành cho sinh viên trong lớp.',
-      'Quản lý danh sách sinh viên ghi danh bằng mã lớp và xem thống kê mức độ hiểu bài của cả lớp.'
-    ]
+      'Quản lý danh sách sinh viên ghi danh bằng mã lớp và xem thống kê mức độ hiểu bài của cả lớp.',
+    ],
   },
   ADMIN: {
     label: 'Quản trị viên',
@@ -221,50 +174,86 @@ const ROLE_TABS = {
     points: [
       'Quản lý tài khoản, kích hoạt hoặc phân quyền Sinh viên, Giảng viên và Quản trị viên tập trung.',
       'Chạy kiểm thử Benchmark RAG đo lường Recall@4, độ trễ truy vấn vector và tỷ lệ kích hoạt Guardrail.',
-      'Giám sát kho giáo trình toàn trường và kiểm định chất lượng hệ thống theo tiêu chuẩn ISO-9126.'
-    ]
-  }
+      'Giám sát kho giáo trình toàn trường và kiểm định chất lượng hệ thống theo tiêu chuẩn ISO-9126.',
+    ],
+  },
 } as const;
 
 const FAQ_ITEMS = [
   {
     q: 'SmartStudy AI khác gì so với ChatGPT thông thường?',
-    a: 'Thay vì trả lời từ tri thức chung dễ bịa thông tin, SmartStudy AI chỉ truy xuất từ chính các file PDF bài giảng bạn tick chọn trong môn học (Grounded RAG), luôn đính kèm số trang gốc và chủ động từ chối trả lời khi vượt ngoài tài liệu.'
+    a: 'Thay vì trả lời từ tri thức chung dễ bịa thông tin, SmartStudy AI chỉ truy xuất từ chính các file PDF bài giảng bạn tick chọn trong môn học (Grounded RAG), luôn đính kèm số trang gốc và chủ động từ chối trả lời khi vượt ngoài tài liệu.',
   },
   {
     q: 'Tài liệu PDF giữa các môn học có bị lẫn vào nhau không?',
-    a: 'Không. Mỗi môn học được cô lập bằng một phân vùng vector (CourseScopedRetriever) riêng trên ChromaDB. Khi bạn đang ở môn CMU-SE 450, trợ lý chỉ tìm kiếm trong tập nguồn bạn chọn của môn đó.'
+    a: 'Không. Mỗi môn học được cô lập bằng một phân vùng vector (CourseScopedRetriever) riêng trên ChromaDB. Khi bạn đang ở môn CMU-SE 450, trợ lý chỉ tìm kiếm trong tập nguồn bạn chọn của môn đó.',
   },
   {
     q: 'Cơ chế chống ảo giác (Guardrail) hoạt động dựa trên ngưỡng nào?',
-    a: 'Hệ thống kiểm tra điểm tương đồng Cosine của Top-K = 4 đoạn văn bản truy xuất được. Nếu không có đoạn nào đạt ngưỡng Cosine ≥ 0.55, Guardrail lập tức kích hoạt và thông báo không đủ dữ kiện trong giáo trình.'
+    a: 'Hệ thống kiểm tra điểm tương đồng Cosine của Top-K = 4 đoạn văn bản truy xuất được. Nếu không có đoạn nào đạt ngưỡng Cosine ≥ 0.55, Guardrail lập tức kích hoạt và thông báo không đủ dữ kiện trong giáo trình.',
   },
   {
     q: 'Sinh viên tham gia lớp học của giảng viên bằng cách nào?',
-    a: 'Sau khi đăng nhập, bạn bấm nút "Ghi danh" và nhập mã lớp do giảng viên cung cấp (ví dụ mã mẫu SS450A cho môn CMU-SE 450) để truy cập ngay toàn bộ tài liệu và đề ôn tập của lớp.'
+    a: 'Sau khi đăng nhập, bạn bấm nút "Ghi danh" và nhập mã lớp do giảng viên cung cấp (ví dụ mã mẫu SS450A cho môn CMU-SE 450) để truy cập ngay toàn bộ tài liệu và đề ôn tập của lớp.',
   },
   {
-    q: 'Hệ thống có hỗ trợ dùng thử nhanh mà không cần cấu hình phức tạp không?',
-    a: 'Có. Ở màn hình Đăng nhập có sẵn tài khoản thử nghiệm cho cả 3 vai trò Sinh viên, Giảng viên và Quản trị viên, đồng thời hỗ trợ chế độ RAG nội bộ (local embedding) chạy mượt ngay trên máy cá nhân.'
-  }
+    q: 'Hệ thống có hỗ trợ chạy nội bộ mà không phụ thuộc LLM bên ngoài không?',
+    a: 'Có. Hệ thống hỗ trợ embedding cục bộ (Sentence-Transformers) kết hợp ChromaDB phân vùng theo lớp học và đầy đủ các màn hình đánh giá Benchmark hiệu năng.',
+  },
 ];
 
 export const LandingView: React.FC<LandingViewProps> = ({
   onOpenLogin,
   onOpenRegister,
-  onOpenEnroll
+  onOpenEnroll,
 }) => {
-  const [activeFlowIndex, setActiveFlowIndex] = useState<number>(0);
-  const [activeFlowSide, setActiveFlowSide] = useState<'input' | 'output'>('output');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [activeInfoTab, setActiveInfoTab] = useState<InfoTabKey | null>(null);
   const [activeScenarioId, setActiveScenarioId] = useState<string>('guardrail');
   const [activeCitationId, setActiveCitationId] = useState<number>(1);
   const [activeRoleTab, setActiveRoleTab] = useState<'STUDENT' | 'LECTURER' | 'ADMIN'>('STUDENT');
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
-  const currentFlowNote =
-    activeFlowSide === 'input'
-      ? FLOW_INPUTS[activeFlowIndex] || FLOW_INPUTS[0]
-      : FLOW_OUTPUTS[activeFlowIndex] || FLOW_OUTPUTS[0];
+  const rawMaskId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const lg1MaskId = `ss-lg1-mask-${rawMaskId}`;
+  const lg2MaskId = `ss-lg2-mask-${rawMaskId}`;
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMenuOpen(false);
+        setActiveInfoTab(null);
+      }
+    };
+
+    const handleResize = () => {
+      if (window.innerHeight > 0 && window.innerWidth / window.innerHeight > 1.1) {
+        setMenuOpen(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', handleResize);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', handleResize);
+    };
+  }, []);
+
+  const openInfoModal = (tab: InfoTabKey) => {
+    setMenuOpen(false);
+    setActiveInfoTab(tab);
+  };
+
+  const handleMenuEnroll = () => {
+    setMenuOpen(false);
+    onOpenEnroll();
+  };
+
+  const handleMenuLogin = () => {
+    setMenuOpen(false);
+    onOpenLogin();
+  };
 
   const currentScenario =
     DEMO_SCENARIOS.find((s) => s.id === activeScenarioId) || DEMO_SCENARIOS[0];
@@ -272,818 +261,707 @@ export const LandingView: React.FC<LandingViewProps> = ({
     currentScenario.citations.find((c) => c.id === activeCitationId) ||
     currentScenario.citations[0] ||
     null;
-
   const currentRole = ROLE_TABS[activeRoleTab];
 
-  const handleSelectScenario = (scenarioId: string) => {
-    setActiveScenarioId(scenarioId);
-    setActiveCitationId(1);
-  };
-
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        display: 'flex',
-        flexDirection: 'column',
-        backgroundColor: 'var(--bg-main)',
-        color: 'var(--text-main)'
-      }}
-    >
-      <a className="skip-link" href="#main-content">
-        Bỏ qua tới nội dung chính
-      </a>
-
-      {/* Fixed Opaque Navbar */}
-      <header className="ts-nav">
-        <div className="ts-wrap ts-nav-inner">
-          <a
-            href="#top"
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '10px',
-              textDecoration: 'none',
-              color: 'var(--text-main)'
-            }}
+    <>
+      <div className={`ss-stage ${menuOpen ? 'is-open' : ''}`}>
+        {/* Full-bleed Looping Video Plate + Measured Edge/Bottom Fades */}
+        <div className="plate" aria-hidden="true">
+          <video
+            className="plate-video"
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="auto"
+            aria-hidden="true"
           >
-            <BrandMark size={30} />
-            <span
-              style={{
-                fontFamily: 'var(--font-display)',
-                fontSize: '18px',
-                fontWeight: 600,
-                letterSpacing: '-0.02em'
-              }}
-            >
-              SmartStudy AI
-            </span>
+            <source src={CLOUDFRONT_HERO_VIDEO} type="video/mp4" />
+          </video>
+        </div>
+
+        {/* Single-Viewport Header Bar */}
+        <header className="topbar">
+          <a href="#top" className="brand" aria-label="SmartStudy AI Trang chủ">
+            <BrandMark className="brand-svg" />
           </a>
 
-          <nav className="ts-nav-links" aria-label="Điều hướng chính">
-            <a className="ts-nav-link" href="#live-demo">
-              Hỏi đáp thử
-            </a>
-            <a className="ts-nav-link" href="#quy-trinh">
-              Quy trình
-            </a>
-            <a className="ts-nav-link" href="#vai-tro">
-              Vai trò
-            </a>
-            <a className="ts-nav-link" href="#faq">
+          <nav className="links" aria-label="Điều hướng chính">
+            <button type="button" onClick={() => openInfoModal('about')}>
+              Giới thiệu
+            </button>
+            <button type="button" onClick={() => openInfoModal('features')}>
+              Tính năng
+            </button>
+            <button type="button" onClick={() => openInfoModal('faq')}>
               FAQ
-            </a>
-            <button
-              type="button"
-              onClick={onOpenEnroll}
-              style={{
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                fontFamily: 'var(--font-sans)'
-              }}
-              className="ts-nav-link"
-            >
+            </button>
+            <button type="button" onClick={onOpenEnroll}>
               Ghi danh
             </button>
           </nav>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <ThemeToggle />
+          <button type="button" className="pill pill-nav" onClick={onOpenLogin}>
+            <span>Đăng nhập</span>
+          </button>
 
+          <button
+            type="button"
+            id="burger"
+            className="burger"
+            aria-expanded={menuOpen}
+            aria-controls="menu"
+            aria-label={menuOpen ? 'Đóng menu' : 'Mở menu'}
+            onClick={() => setMenuOpen((prev) => !prev)}
+          >
+            <i />
+            <i />
+          </button>
+        </header>
+
+        {/* Mobile Portrait Overlay Menu */}
+        <nav id="menu" className="menu" aria-hidden={!menuOpen}>
+          <div className="menu-inner">
+            <p className="menu-eyebrow">Menu</p>
+            <ul className="menu-list">
+              <li>
+                <button type="button" className="menu-link" onClick={() => openInfoModal('about')}>
+                  Giới thiệu
+                </button>
+              </li>
+              <li>
+                <button type="button" className="menu-link" onClick={() => openInfoModal('features')}>
+                  Tính năng
+                </button>
+              </li>
+              <li>
+                <button type="button" className="menu-link" onClick={() => openInfoModal('faq')}>
+                  FAQ
+                </button>
+              </li>
+              <li>
+                <button type="button" className="menu-link" onClick={handleMenuEnroll}>
+                  Ghi danh
+                </button>
+              </li>
+            </ul>
+            <div className="menu-foot">
+              <button type="button" className="pill" onClick={handleMenuLogin}>
+                <span>Bắt đầu ngay</span>
+              </button>
+              <button
+                type="button"
+                className="menu-ghost"
+                onClick={() => openInfoModal('architecture')}
+              >
+                Xem kiến trúc RAG
+              </button>
+            </div>
+          </div>
+        </nav>
+
+        {/* Left Hero Typography Column */}
+        <main className="hero">
+          <h1 className="headline">
+            <span>Tầng Tri Thức</span> <span>Chuẩn Giáo Trình</span>
+          </h1>
+          <p className="sub">
+            <span>Nền tảng Grounded RAG giúp bạn học tập từ giáo trình,</span>{' '}
+            <span>trích dẫn số trang PDF và ôn tập không ảo giác.</span>
+          </p>
+          <div className="actions">
+            <button type="button" className="pill pill-cta" onClick={onOpenLogin}>
+              <span>Bắt đầu ngay</span>
+            </button>
             <button
               type="button"
-              onClick={onOpenRegister}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: 'var(--text-muted)',
-                fontSize: '14.5px',
-                fontWeight: 500,
-                cursor: 'pointer',
-                padding: '8px 10px'
-              }}
+              className="ghost"
+              onClick={() => openInfoModal('architecture')}
             >
-              Đăng ký
+              Xem kiến trúc RAG
             </button>
+          </div>
+        </main>
 
-            <button
-              type="button"
-              onClick={onOpenLogin}
-              className="ts-btn ts-btn-primary"
-            >
-              <span>Đăng nhập</span>
-              <ArrowRight size={15} />
-            </button>
+        {/* Bottom Technology & Academic Strip */}
+        <div className="logos" aria-label="Nền tảng công nghệ và học thuật">
+          <div className="lg lg1">
+            <svg viewBox="0 0 30 31" fill="none" aria-hidden="true">
+              <defs>
+                <mask id={lg1MaskId}>
+                  <rect width="30" height="31" fill="#ffffff" />
+                  <circle cx="19.5" cy="10.5" r="5.1" fill="#000000" />
+                </mask>
+              </defs>
+              <rect
+                x="2"
+                y="2.5"
+                width="26"
+                height="26"
+                rx="5.5"
+                fill="currentColor"
+                mask={`url(#${lg1MaskId})`}
+              />
+              <circle cx="19.5" cy="10.5" r="2.7" fill="currentColor" />
+            </svg>
+            <span className="word">cmu-se 450</span>
+          </div>
+
+          <div className="lg lg2">
+            <svg viewBox="0 0 25 30" fill="none" aria-hidden="true">
+              <defs>
+                <mask id={lg2MaskId}>
+                  <rect width="25" height="30" fill="#000000" />
+                  <circle cx="13.5" cy="15" r="10.5" fill="#ffffff" />
+                  <path
+                    d="M13.5 4.5 A5.25 5.25 0 0 1 13.5 15 A5.25 5.25 0 0 0 13.5 25.5 L25 25.5 L25 4.5 Z"
+                    fill="#000000"
+                  />
+                  <circle cx="13.5" cy="20.25" r="2.1" fill="#ffffff" />
+                </mask>
+              </defs>
+              <rect x="0.5" y="2.5" width="4.5" height="25" rx="2.25" fill="currentColor" />
+              <circle cx="13.5" cy="15" r="10.5" fill="currentColor" mask={`url(#${lg2MaskId})`} />
+              <circle cx="13.5" cy="9.75" r="2.1" fill="currentColor" />
+            </svg>
+            <span className="word">
+              chromadb
+              <span className="dot" />
+            </span>
+          </div>
+
+          <div className="lg lg3">
+            <svg viewBox="0 0 28 28" fill="none" aria-hidden="true">
+              <circle cx="14" cy="14" r="12.35" stroke="currentColor" strokeWidth="3.1" />
+              <path
+                d="M5.5 17.5 C9.5 10.5, 16.5 10.5, 22.5 16.5"
+                stroke="currentColor"
+                strokeWidth="2.8"
+                strokeLinecap="round"
+              />
+              <path
+                d="M8 22 C11.5 16.5, 17 16.5, 20.5 21"
+                stroke="currentColor"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+              />
+            </svg>
+            <span className="word">grounded</span>
+          </div>
+
+          <div className="lg lg4">
+            <svg viewBox="0 0 28 25.5" fill="none" aria-hidden="true">
+              <path
+                d="M2 12 C5.5 4.5, 10.5 4.5, 14 10.5 C17.5 16.5, 22.5 16.5, 26 9.5 L26 14 C22.5 19.5, 17.5 19.5, 14 14 C10.5 8.5, 5.5 8.5, 2 14.5 Z"
+                fill="currentColor"
+              />
+              <path
+                d="M2 17.5 C6 13.5, 10.5 13.5, 14 17.5 C17.5 21.5, 22 21.5, 26 17.5"
+                stroke="currentColor"
+                strokeWidth="3.05"
+                strokeLinecap="round"
+              />
+              <path
+                d="M3.5 23 C7.2 19.8, 10.8 19.8, 14 22.6 C17.2 25.4, 21 25.2, 24.5 22.4"
+                stroke="currentColor"
+                strokeWidth="3.05"
+                strokeLinecap="round"
+              />
+            </svg>
+            <span className="word">duytan.edu</span>
           </div>
         </div>
-      </header>
+      </div>
 
-      <main id="main-content">
-        {/* ═══ SCREEN 1: VEILGUARD-INSPIRED 2-COLUMN HERO + RAG NODE-FLOW DIAGRAM ═══ */}
-        <section id="top" className="ts-hero">
-          <div className="ts-wrap">
-            <div className="ts-hero-grid">
-              {/* Left 5 cols: Crisp 3-line headline, value prop, dual CTAs, trust metrics */}
-              <div className="ts-hero-enter" style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
-                <div className="ts-eyebrow">
-                  <span className="ts-breathe-dot" />
-                  <span>CMU-SE 450 • CAPSTONE PROJECT 1 • ĐẠI HỌC DUY TÂN</span>
-                </div>
-
-                <h1 className="ts-h1">
-                  Trợ lý RAG
-                  <br />
-                  bám sát giáo trình
-                  <br />
-                  cho từng môn học.
-                </h1>
-
-                <p className="ts-lead">
-                  Biến slide PDF và đề cương bài giảng thành không gian hỏi đáp có trích dẫn số trang chính xác, tự động từ chối suy diễn ngoài nguồn và sinh đề ôn tập tức thì.
-                </p>
-
-                <div
-                  className="ts-btn-row-mobile"
-                  style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', paddingTop: '4px' }}
-                >
+      {/* Minimal #050505 Info Overlay Modal (Nav & View Architecture) */}
+      {activeInfoTab && (
+        <div
+          className="ss-info-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setActiveInfoTab(null);
+          }}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Thông tin hệ thống SmartStudy AI"
+        >
+          <div className="ss-info-modal">
+            <div className="ss-info-header">
+              <div className="ss-info-tabs" role="tablist" aria-label="Danh mục thông tin">
+                {(
+                  [
+                    { id: 'about', label: 'Giới thiệu' },
+                    { id: 'architecture', label: 'Kiến trúc RAG' },
+                    { id: 'features', label: 'Tính năng' },
+                    { id: 'faq', label: 'FAQ' },
+                  ] as const
+                ).map((tab) => (
                   <button
+                    key={tab.id}
                     type="button"
-                    onClick={onOpenLogin}
-                    className="ts-btn ts-btn-primary"
+                    role="tab"
+                    aria-selected={activeInfoTab === tab.id}
+                    className={`ss-info-tab ${activeInfoTab === tab.id ? 'is-active' : ''}`}
+                    onClick={() => setActiveInfoTab(tab.id)}
                   >
-                    <span>Vào không gian học tập</span>
-                    <ArrowRight size={16} />
+                    {tab.label}
                   </button>
-
-                  <button
-                    type="button"
-                    onClick={onOpenEnroll}
-                    className="ts-btn ts-btn-tonal"
-                  >
-                    <Users size={15} />
-                    <span>Ghi danh bằng mã lớp</span>
-                  </button>
-                </div>
-
-                <div
-                  style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    gap: '20px',
-                    paddingTop: '14px',
-                    borderTop: '1px solid var(--border-color)',
-                    fontSize: '13.5px',
-                    color: 'var(--text-muted)'
-                  }}
-                >
-                  <span>
-                    <strong style={{ color: 'var(--text-main)', fontFamily: 'var(--font-mono)' }}>100%</strong> Recall@4
-                  </span>
-                  <span>
-                    <strong style={{ color: 'var(--text-main)', fontFamily: 'var(--font-mono)' }}>2.2 ms</strong> truy vấn vector
-                  </span>
-                  <span>
-                    <strong style={{ color: 'var(--text-main)', fontFamily: 'var(--font-mono)' }}>0.0%</strong> ảo giác ngoài nguồn
-                  </span>
-                </div>
+                ))}
               </div>
 
-              {/* Right 6 cols: VeilGuard-inspired Interactive RAG Node-Flow Diagram */}
-              <div className="ts-hero-enter-delay">
-                <div className="vg-flow-card" aria-label="Sơ đồ luồng xử lý Grounded RAG của SmartStudy AI">
-                  <div className="vg-flow-header">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span
-                        style={{
-                          fontFamily: 'var(--font-mono)',
-                          fontSize: '11.5px',
-                          fontWeight: 600,
-                          color: 'var(--primary)',
-                          backgroundColor: 'var(--primary-subtle)',
-                          padding: '3px 8px',
-                          borderRadius: '6px'
-                        }}
-                      >
-                        GROUNDED RAG PIPELINE
-                      </span>
-                    </div>
-                    <span
+              <button
+                type="button"
+                className="ss-info-close"
+                onClick={() => setActiveInfoTab(null)}
+                aria-label="Đóng cửa sổ thông tin"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="ss-info-body">
+              {activeInfoTab === 'about' && (
+                <>
+                  <div>
+                    <p
                       style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '6px',
                         fontFamily: 'var(--font-mono)',
-                        fontSize: '11.5px',
-                        color: 'var(--text-muted)'
+                        fontSize: '12px',
+                        color: '#a7a6a6',
+                        marginBottom: '6px',
                       }}
                     >
-                      <span className="ts-breathe-dot" />
-                      <span>Cosine ≥ 0.55</span>
-                    </span>
+                      CMU-SE 450 • CAPSTONE PROJECT 1 • NHÓM C1SE.60 • ĐẠI HỌC DUY TÂN
+                    </p>
+                    <h2 style={{ fontSize: '24px', fontWeight: 500, margin: '0 0 10px 0' }}>
+                      SmartStudy AI — Trợ lý Học tập Grounded RAG
+                    </h2>
+                    <p style={{ fontSize: '14.5px', lineHeight: 1.65, color: '#a7a6a6', margin: 0 }}>
+                      Hệ thống biến giáo trình và slide PDF bài giảng thành không gian hỏi đáp có
+                      kiểm chứng theo từng phân vùng môn học. Mọi câu trả lời đều gắn trích dẫn số
+                      trang PDF và kích hoạt lớp phòng vệ Guardrail khi dữ kiện nằm ngoài tài liệu.
+                    </p>
                   </div>
 
-                  {/* Interactive 3-column Node Flow */}
-                  <div className="vg-flow-stage">
-                    {/* Connecting SVG Curves (VeilGuard line-draw animation) */}
-                    <svg
-                      className="vg-flow-svg"
-                      viewBox="0 0 560 224"
-                      preserveAspectRatio="none"
-                      aria-hidden="true"
-                    >
-                      {/* Left inputs -> Center hub */}
-                      <path
-                        d="M 168 38 C 218 38, 224 112, 242 112"
-                        className={`vg-flow-path ${activeFlowIndex === 0 ? 'vg-flow-path--active' : ''}`}
-                      />
-                      <path
-                        d="M 168 112 L 242 112"
-                        className={`vg-flow-path ${activeFlowIndex === 1 ? 'vg-flow-path--active' : ''}`}
-                      />
-                      <path
-                        d="M 168 186 C 218 186, 224 112, 242 112"
-                        className={`vg-flow-path ${activeFlowIndex === 2 ? 'vg-flow-path--active' : ''}`}
-                      />
-                      {/* Center hub -> Right verified outputs */}
-                      <path
-                        d="M 318 112 C 336 112, 342 38, 392 38"
-                        className={`vg-flow-path ${activeFlowIndex === 0 ? 'vg-flow-path--active' : ''}`}
-                      />
-                      <path
-                        d="M 318 112 L 392 112"
-                        className={`vg-flow-path ${activeFlowIndex === 1 ? 'vg-flow-path--active' : ''}`}
-                      />
-                      <path
-                        d="M 318 112 C 336 112, 342 186, 392 186"
-                        className={`vg-flow-path ${activeFlowIndex === 2 ? 'vg-flow-path--active' : ''}`}
-                      />
-                    </svg>
-
-                    {/* Left Column: Input Sources */}
-                    <div className="vg-flow-col">
-                      {FLOW_INPUTS.map((item, idx) => {
-                        const isActive = activeFlowIndex === idx;
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onMouseEnter={() => {
-                              setActiveFlowIndex(idx);
-                              setActiveFlowSide('input');
-                            }}
-                            onClick={() => {
-                              setActiveFlowIndex(idx);
-                              setActiveFlowSide('input');
-                            }}
-                            className={`vg-node-pill ${isActive ? 'is-active' : ''}`}
-                            style={{ animationDelay: `${0.12 + idx * 0.1}s` }}
-                          >
-                            <FileText size={15} style={{ color: 'var(--primary)', flexShrink: 0 }} />
-                            <span>{item.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {/* Center Column: SmartStudy RAG + Guardrail Hub */}
-                    <div className="vg-hub-wrap">
-                      <div className="vg-hub" title="SmartStudy Grounded RAG Engine">
-                        <ShieldCheck size={28} />
-                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', fontWeight: 700, letterSpacing: '0.04em' }}>
-                          RAG HUB
-                        </span>
-                      </div>
-                      <span className="vg-hub-caption">ChromaDB • Top-K=4</span>
-                    </div>
-
-                    {/* Right Column: Verified Outputs */}
-                    <div className="vg-flow-col">
-                      {FLOW_OUTPUTS.map((item, idx) => {
-                        const isActive = activeFlowIndex === idx;
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onMouseEnter={() => {
-                              setActiveFlowIndex(idx);
-                              setActiveFlowSide('output');
-                            }}
-                            onClick={() => {
-                              setActiveFlowIndex(idx);
-                              setActiveFlowSide('output');
-                            }}
-                            className={`vg-node-pill vg-node-pill--output ${isActive ? 'is-active' : ''}`}
-                            style={{ animationDelay: `${0.55 + idx * 0.12}s` }}
-                          >
-                            <CheckCircle2 size={15} style={{ flexShrink: 0 }} />
-                            <span>{item.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Interactive Flow Inspector Caption */}
-                  <div className="vg-flow-footer">
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: '1 1 240px' }}>
-                      <Sparkles size={14} style={{ color: 'var(--primary)', flexShrink: 0 }} />
-                      <span>
-                        <strong style={{ color: 'var(--text-main)' }}>{currentFlowNote.label}:</strong>{' '}
-                        {currentFlowNote.detail}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ═══ SCREEN 2: DEEPTHINK-INSPIRED LIVE GROUNDED Q&A COMPOSER PREVIEW ═══ */}
-        <section id="live-demo" className="ts-section ts-section-surface">
-          <div className="ts-wrap">
-            <div style={{ maxWidth: '720px', marginBottom: '36px' }}>
-              <div className="ts-eyebrow" style={{ marginBottom: '12px' }}>
-                <span>TRẢI NGHIỆM TRỰC TIẾP • LIVE GROUNDED REASONING</span>
-              </div>
-              <h2 className="ts-h2">
-                Hỏi từ giáo trình.{' '}
-                <span style={{ color: 'var(--text-muted)' }}>Kiểm chứng ngay từng số trang.</span>
-              </h2>
-            </div>
-
-            <div className="dt-composer-shell">
-              {/* Top Bar: Prompt Selector & Source Context Pill (DeepThink style) */}
-              <div
-                style={{
-                  padding: '16px 20px',
-                  borderBottom: '1px solid var(--border-color)',
-                  backgroundColor: 'var(--bg-surface)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: '12px'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  <span
+                  <div
                     style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      padding: '5px 10px',
-                      borderRadius: '999px',
-                      backgroundColor: 'var(--primary-subtle)',
-                      color: 'var(--primary)',
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: '12px',
-                      fontWeight: 600
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+                      gap: '12px',
                     }}
                   >
-                    <Plus size={13} />
-                    <span>3 nguồn PDF (CMU-SE 450)</span>
-                  </span>
+                    {[
+                      { value: '100%', label: 'Độ phủ truy xuất Recall@4' },
+                      { value: '2.2 ms', label: 'Độ trễ tìm kiếm ChromaDB' },
+                      { value: '0.0%', label: 'Tỷ lệ ảo giác ngoài nguồn' },
+                      { value: '62+', label: 'Kiểm thử Frontend tự động' },
+                    ].map((stat) => (
+                      <div key={stat.value} className="ss-info-panel">
+                        <div
+                          style={{
+                            fontFamily: 'var(--font-mono)',
+                            fontSize: '24px',
+                            fontWeight: 600,
+                            color: '#fafafa',
+                            marginBottom: '6px',
+                          }}
+                        >
+                          {stat.value}
+                        </div>
+                        <div style={{ fontSize: '12.5px', lineHeight: 1.45, color: '#a7a6a6' }}>
+                          {stat.label}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
 
-                  {DEMO_SCENARIOS.map((sc) => {
-                    const active = sc.id === activeScenarioId;
-                    return (
+              {activeInfoTab === 'architecture' && (
+                <>
+                  <div>
+                    <h2 style={{ fontSize: '20px', fontWeight: 500, margin: '0 0 8px 0' }}>
+                      Luồng xử lý Grounded RAG & Kiểm chứng trích dẫn
+                    </h2>
+                    <p style={{ fontSize: '14px', color: '#a7a6a6', margin: 0 }}>
+                      Chọn một kịch bản mẫu bên dưới để quan sát cách SmartStudy AI truy xuất Top-K =
+                      4 đoạn văn bản (Cosine ≥ 0.55) hoặc từ chối suy diễn ngoài giáo trình.
+                    </p>
+                  </div>
+
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                    {DEMO_SCENARIOS.map((sc) => (
                       <button
                         key={sc.id}
                         type="button"
-                        onClick={() => handleSelectScenario(sc.id)}
-                        className={`dt-sample-pill ${active ? 'is-active' : ''}`}
+                        className={`ss-info-tab ${activeScenarioId === sc.id ? 'is-active' : ''}`}
+                        onClick={() => {
+                          setActiveScenarioId(sc.id);
+                          setActiveCitationId(1);
+                        }}
                       >
                         {sc.chipLabel}
                       </button>
-                    );
-                  })}
-                </div>
-
-                <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: '12px',
-                    color: 'var(--text-muted)'
-                  }}
-                >
-                  <span className="ts-breathe-dot" />
-                  <span>Grounded RAG Active</span>
-                </span>
-              </div>
-
-              {/* Body: Multi-turn Q&A + Live Citation Verification */}
-              <div style={{ padding: '24px 20px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-                {/* Student Question Bubble */}
-                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                  <div
-                    style={{
-                      backgroundColor: 'var(--primary)',
-                      color: '#ffffff',
-                      padding: '11px 16px',
-                      borderRadius: '14px',
-                      fontSize: '14.5px',
-                      lineHeight: 1.5,
-                      maxWidth: '82%'
-                    }}
-                  >
-                    {currentScenario.question}
+                    ))}
                   </div>
-                </div>
 
-                {/* Assistant Grounded Response */}
-                <div
-                  style={{
-                    backgroundColor: currentScenario.isGuardrail ? 'var(--guardrail-bg)' : 'var(--bg-surface)',
-                    border: `1px solid ${currentScenario.isGuardrail ? 'var(--guardrail-border)' : 'var(--border-color)'}`,
-                    borderRadius: '14px',
-                    padding: '18px 20px',
-                    fontSize: '14.5px',
-                    lineHeight: 1.65,
-                    color: currentScenario.isGuardrail ? 'var(--guardrail-text)' : 'var(--text-main)'
-                  }}
-                >
-                  {currentScenario.isGuardrail && (
+                  <div className="ss-info-panel" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                      <div
+                        style={{
+                          background: '#ffffff',
+                          color: '#050505',
+                          padding: '10px 14px',
+                          borderRadius: '14px',
+                          fontSize: '13.5px',
+                          fontWeight: 500,
+                          maxWidth: '85%',
+                        }}
+                      >
+                        {currentScenario.question}
+                      </div>
+                    </div>
+
                     <div
                       style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        fontFamily: 'var(--font-mono)',
-                        fontSize: '11.5px',
-                        fontWeight: 700,
-                        marginBottom: '8px'
+                        borderRadius: '12px',
+                        padding: '14px 16px',
+                        border: `1px solid ${
+                          currentScenario.isGuardrail
+                            ? 'rgba(245, 158, 11, 0.35)'
+                            : 'rgba(255, 255, 255, 0.12)'
+                        }`,
+                        background: currentScenario.isGuardrail
+                          ? 'rgba(245, 158, 11, 0.09)'
+                          : '#080808',
+                        color: currentScenario.isGuardrail ? '#fcd34d' : '#fafafa',
+                        fontSize: '14px',
+                        lineHeight: 1.65,
                       }}
                     >
-                      <AlertTriangle size={14} />
-                      <span>ANTI-HALLUCINATION GUARDRAIL KÍCH HOẠT (COSINE &lt; 0.55)</span>
-                    </div>
-                  )}
+                      {currentScenario.isGuardrail && (
+                        <div
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            fontFamily: 'var(--font-mono)',
+                            fontSize: '11.5px',
+                            fontWeight: 600,
+                            marginBottom: '6px',
+                          }}
+                        >
+                          <AlertTriangle size={14} />
+                          <span>ANTI-HALLUCINATION GUARDRAIL KÍCH HOẠT (COSINE &lt; 0.55)</span>
+                        </div>
+                      )}
 
-                  <p style={{ margin: currentScenario.citations.length > 0 ? '0 0 12px 0' : 0 }}>
-                    {currentScenario.answerParts.map((part, idx) => (
-                      <React.Fragment key={idx}>
-                        {part.text}
-                        {part.citationId !== undefined && (
-                          <>
-                            {' '}
+                      <p style={{ margin: currentScenario.citations.length > 0 ? '0 0 12px 0' : 0 }}>
+                        {currentScenario.answerParts.map((part, idx) => (
+                          <React.Fragment key={idx}>
+                            {part.text}
+                            {part.citationId !== undefined && (
+                              <>
+                                {' '}
+                                <button
+                                  type="button"
+                                  onClick={() => setActiveCitationId(part.citationId!)}
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    minWidth: '22px',
+                                    height: '20px',
+                                    padding: '0 6px',
+                                    borderRadius: '999px',
+                                    border:
+                                      activeCitationId === part.citationId
+                                        ? '1px solid #ffffff'
+                                        : '1px solid rgba(255,255,255,0.24)',
+                                    background:
+                                      activeCitationId === part.citationId
+                                        ? '#ffffff'
+                                        : 'rgba(255,255,255,0.08)',
+                                    color:
+                                      activeCitationId === part.citationId ? '#050505' : '#fafafa',
+                                    fontFamily: 'var(--font-mono)',
+                                    fontSize: '11px',
+                                    fontWeight: 600,
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  {part.citationId}
+                                </button>
+                              </>
+                            )}
+                          </React.Fragment>
+                        ))}
+                      </p>
+
+                      {currentScenario.citations.length > 0 && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                          {currentScenario.citations.map((c) => (
                             <button
+                              key={c.id}
                               type="button"
-                              onClick={() => setActiveCitationId(part.citationId!)}
-                              className="inline-citation-badge"
+                              onClick={() => setActiveCitationId(c.id)}
+                              className="ss-info-tab"
                               style={{
-                                borderColor: activeCitationId === part.citationId ? 'var(--primary)' : undefined,
-                                backgroundColor: activeCitationId === part.citationId ? 'var(--citation-hover-bg)' : undefined
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                fontFamily: 'var(--font-mono)',
+                                fontSize: '11.5px',
+                                background:
+                                  activeCitationId === c.id ? '#ffffff' : 'rgba(255,255,255,0.05)',
+                                color: activeCitationId === c.id ? '#050505' : '#fafafa',
                               }}
-                              aria-label={`Xem trích dẫn nguồn ${part.citationId}`}
                             >
-                              {part.citationId}
+                              <FileText size={12} />
+                              <span>
+                                [{c.id}] {c.file} • Trang {c.page}
+                              </span>
                             </button>
-                          </>
-                        )}
-                      </React.Fragment>
-                    ))}
-                  </p>
+                          ))}
+                        </div>
+                      )}
+                    </div>
 
-                  {currentScenario.citations.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                      {currentScenario.citations.map((c) => {
-                        const isSelected = activeCitationId === c.id;
-                        return (
-                          <button
-                            key={c.id}
-                            type="button"
-                            onClick={() => setActiveCitationId(c.id)}
-                            className="citation-badge"
+                    {currentCitation && (
+                      <div
+                        style={{
+                          borderRadius: '10px',
+                          border: '1px solid rgba(255,255,255,0.1)',
+                          background: '#050505',
+                          padding: '12px 14px',
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: '8px',
+                            marginBottom: '6px',
+                            fontFamily: 'var(--font-mono)',
+                            fontSize: '12px',
+                          }}
+                        >
+                          <span style={{ color: '#fafafa' }}>
+                            Nguồn [{currentCitation.id}] • {currentCitation.file} (Trang{' '}
+                            {currentCitation.page})
+                          </span>
+                          <span style={{ color: '#6ee7b7' }}>Cosine {currentCitation.score}</span>
+                        </div>
+                        <p style={{ margin: 0, fontSize: '13px', lineHeight: 1.55, color: '#a7a6a6' }}>
+                          “{currentCitation.excerpt}”
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+
+              {activeInfoTab === 'features' && (
+                <>
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+                      gap: '12px',
+                    }}
+                  >
+                    {HOW_STEPS.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <div key={item.step} className="ss-info-panel">
+                          <div
                             style={{
-                              margin: 0,
-                              borderColor: isSelected ? 'var(--primary)' : undefined,
-                              backgroundColor: isSelected ? 'var(--citation-hover-bg)' : undefined
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              marginBottom: '10px',
                             }}
                           >
-                            <FileText size={12} />
-                            <span>
-                              [{c.id}] {c.file} • Trang {c.page}
+                            <span
+                              style={{
+                                fontFamily: 'var(--font-mono)',
+                                fontSize: '12px',
+                                fontWeight: 700,
+                                color: '#fafafa',
+                                padding: '3px 8px',
+                                borderRadius: '6px',
+                                background: 'rgba(255,255,255,0.08)',
+                              }}
+                            >
+                              {item.step}
                             </span>
+                            <Icon size={17} style={{ color: '#a7a6a6' }} />
+                          </div>
+                          <h3 style={{ fontSize: '15px', fontWeight: 600, margin: '0 0 6px 0' }}>
+                            {item.title}
+                          </h3>
+                          <p style={{ fontSize: '13px', lineHeight: 1.55, color: '#a7a6a6', margin: 0 }}>
+                            {item.desc}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="ss-info-panel">
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '14px' }}>
+                      {(['STUDENT', 'LECTURER', 'ADMIN'] as const).map((key) => {
+                        const roleInfo = ROLE_TABS[key];
+                        const RoleIcon = roleInfo.icon;
+                        const active = activeRoleTab === key;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            className={`ss-info-tab ${active ? 'is-active' : ''}`}
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                            onClick={() => setActiveRoleTab(key)}
+                          >
+                            <RoleIcon size={14} />
+                            <span>{roleInfo.label}</span>
                           </button>
                         );
                       })}
                     </div>
-                  )}
-                </div>
 
-                {/* Source Excerpt Inspector */}
-                {currentCitation && (
-                  <div
-                    style={{
-                      borderRadius: '12px',
-                      border: '1px solid var(--border-color)',
-                      backgroundColor: 'var(--bg-main)',
-                      padding: '15px 18px'
-                    }}
-                  >
-                    <div
+                    <h3 style={{ fontSize: '16px', fontWeight: 600, margin: '0 0 10px 0' }}>
+                      {currentRole.heading}
+                    </h3>
+                    <ul
                       style={{
+                        listStyle: 'none',
+                        padding: 0,
+                        margin: 0,
                         display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        marginBottom: '8px',
+                        flexDirection: 'column',
                         gap: '8px',
-                        flexWrap: 'wrap'
                       }}
                     >
-                      <span
-                        style={{
-                          fontFamily: 'var(--font-mono)',
-                          fontSize: '12px',
-                          fontWeight: 600,
-                          color: 'var(--primary)'
-                        }}
-                      >
-                        Đối chiếu nguồn [{currentCitation.id}] • {currentCitation.file} (Trang {currentCitation.page})
-                      </span>
-                      <span
-                        style={{
-                          fontFamily: 'var(--font-mono)',
-                          fontSize: '12px',
-                          color: 'var(--success-text)',
-                          backgroundColor: 'var(--success-bg)',
-                          border: '1px solid var(--success-border)',
-                          padding: '2px 8px',
-                          borderRadius: '6px'
-                        }}
-                      >
-                        Cosine {currentCitation.score}
-                      </span>
-                    </div>
-                    <p style={{ fontSize: '13.5px', lineHeight: 1.6, color: 'var(--text-muted)', margin: 0 }}>
-                      “{currentCitation.excerpt}”
-                    </p>
+                      {currentRole.points.map((pt, i) => (
+                        <li
+                          key={i}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'flex-start',
+                            gap: '10px',
+                            fontSize: '13.5px',
+                            lineHeight: 1.55,
+                            color: '#a7a6a6',
+                          }}
+                        >
+                          <CheckCircle2
+                            size={15}
+                            style={{ color: '#fafafa', flexShrink: 0, marginTop: '3px' }}
+                          />
+                          <span>{pt}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </section>
+                </>
+              )}
 
-        {/* ═══ SCREEN 3A: HOW 3-STEP WORKFLOW (KWEB TOÁN BẬC THANG & LOBRIX INSPIRED) ═══ */}
-        <section id="quy-trinh" className="ts-section">
-          <div className="ts-wrap">
-            <div style={{ maxWidth: '680px', marginBottom: '40px' }}>
-              <div className="ts-eyebrow" style={{ marginBottom: '12px' }}>
-                <span>QUY TRÌNH 3 BƯỚC ĐƠN GIẢN</span>
-              </div>
-              <h2 className="ts-h2">
-                Từ file PDF bài giảng{' '}
-                <span style={{ color: 'var(--text-muted)' }}>đến tri thức có kiểm chứng.</span>
-              </h2>
-            </div>
-
-            <div className="how-grid">
-              {HOW_STEPS.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <article key={item.step} className="how-card">
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <span className="how-step-badge">{item.step}</span>
-                      <Icon size={20} style={{ color: 'var(--text-muted)' }} />
-                    </div>
-                    <h3 style={{ fontSize: '18px', fontWeight: 600, margin: '4px 0 0', color: 'var(--text-main)' }}>
-                      {item.title}
-                    </h3>
-                    <p style={{ fontSize: '14.5px', lineHeight: 1.65, color: 'var(--text-muted)', margin: 0 }}>
-                      {item.desc}
-                    </p>
-                  </article>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
-        {/* ═══ SCREEN 3B: DARK BAND — 3 ROLES & STRATA-INSPIRED VERIFIED METRICS ═══ */}
-        <section id="vai-tro" className="ts-section ts-section-dark">
-          <div className="ts-wrap">
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-                gap: '48px',
-                alignItems: 'start'
-              }}
-            >
-              {/* Left: Interactive Role Switcher */}
-              <div>
-                <h2 className="ts-h2" style={{ color: '#ffffff', marginBottom: '24px' }}>
-                  Ba không gian làm việc.{' '}
-                  <span style={{ color: '#a3a3a3' }}>Một nền tảng thống nhất.</span>
-                </h2>
-
-                <div
-                  role="tablist"
-                  aria-label="Chọn vai trò trong SmartStudy AI"
-                  style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '28px' }}
-                >
-                  {(['STUDENT', 'LECTURER', 'ADMIN'] as const).map((key) => {
-                    const item = ROLE_TABS[key];
-                    const Icon = item.icon;
-                    const active = activeRoleTab === key;
+              {activeInfoTab === 'faq' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {FAQ_ITEMS.map((item, idx) => {
+                    const isOpen = openFaqIndex === idx;
                     return (
-                      <button
-                        key={key}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        onClick={() => setActiveRoleTab(key)}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '7px',
-                          height: '42px',
-                          padding: '0 14px',
-                          borderRadius: '10px',
-                          border: active ? '1px solid #ffffff' : '1px solid rgba(255,255,255,0.16)',
-                          backgroundColor: active ? '#ffffff' : 'transparent',
-                          color: active ? '#111111' : '#e5e5e5',
-                          fontFamily: 'var(--font-sans)',
-                          fontSize: '14px',
-                          fontWeight: 500,
-                          whiteSpace: 'nowrap',
-                          cursor: 'pointer',
-                          transition: 'all 0.15s ease'
-                        }}
-                      >
-                        <Icon size={15} />
-                        <span>{item.label}</span>
-                      </button>
+                      <div key={idx} className="ss-info-panel" style={{ padding: '0' }}>
+                        <button
+                          type="button"
+                          onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
+                          aria-expanded={isOpen}
+                          style={{
+                            width: '100%',
+                            padding: '15px 18px',
+                            background: 'none',
+                            border: 'none',
+                            color: '#fafafa',
+                            fontFamily: 'inherit',
+                            fontSize: '14.5px',
+                            fontWeight: 500,
+                            textAlign: 'left',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '12px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <span>{item.q}</span>
+                          <ChevronDown
+                            size={16}
+                            style={{
+                              flexShrink: 0,
+                              color: '#a7a6a6',
+                              transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                              transition: 'transform 0.2s ease',
+                            }}
+                          />
+                        </button>
+                        {isOpen && (
+                          <div
+                            style={{
+                              padding: '0 18px 16px',
+                              fontSize: '13.5px',
+                              lineHeight: 1.6,
+                              color: '#a7a6a6',
+                            }}
+                          >
+                            {item.a}
+                          </div>
+                        )}
+                      </div>
                     );
                   })}
                 </div>
-
-                <h3 style={{ fontSize: '20px', fontWeight: 500, color: '#ffffff', marginBottom: '16px' }}>
-                  {currentRole.heading}
-                </h3>
-
-                <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                  {currentRole.points.map((point, idx) => (
-                    <li
-                      key={idx}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'flex-start',
-                        gap: '12px',
-                        fontSize: '15.5px',
-                        lineHeight: 1.6,
-                        color: '#d4d4d4'
-                      }}
-                    >
-                      <CheckCircle2 size={18} style={{ color: '#4d7cfe', flexShrink: 0, marginTop: '4px' }} />
-                      <span>{point}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              {/* Right: Verified Benchmark Metrics Grid */}
-              <div id="hieu-nang" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '16px' }}>
-                {[
-                  { value: '100%', label: 'Độ phủ truy xuất Recall@4 trên bộ kiểm thử' },
-                  { value: '2.2 ms', label: 'Độ trễ tìm kiếm vector trung bình trên ChromaDB' },
-                  { value: '0.0%', label: 'Tỷ lệ ảo giác khi bật Guardrail ngưỡng 0.55' },
-                  { value: '33/33', label: 'Unit & Integration tests tự động vượt qua' }
-                ].map((stat) => (
-                  <div
-                    key={stat.value}
-                    style={{
-                      backgroundColor: '#1a1a1a',
-                      border: '1px solid rgba(255, 255, 255, 0.12)',
-                      borderRadius: '14px',
-                      padding: '24px 20px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '10px'
-                    }}
-                  >
-                    <div
-                      style={{
-                        fontFamily: 'var(--font-mono)',
-                        fontSize: 'clamp(24px, 2.6vw, 34px)',
-                        fontWeight: 500,
-                        letterSpacing: '-0.03em',
-                        color: '#ffffff'
-                      }}
-                    >
-                      {stat.value}
-                    </div>
-                    <p style={{ fontSize: '14px', lineHeight: 1.5, color: '#a3a3a3', margin: 0 }}>
-                      {stat.label}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ═══ SCREEN 4A: FAQ ACCORDION (TOÁN BẬC THANG INSPIRED) ═══ */}
-        <section id="faq" className="ts-section ts-section-surface">
-          <div className="ts-wrap" style={{ maxWidth: '880px' }}>
-            <div style={{ marginBottom: '32px' }}>
-              <div className="ts-eyebrow" style={{ marginBottom: '10px' }}>
-                <span>CÂU HỎI THƯỜNG GẶP</span>
-              </div>
-              <h2 className="ts-h2">Giải đáp nhanh về SmartStudy AI</h2>
+              )}
             </div>
 
-            <div className="faq-list">
-              {FAQ_ITEMS.map((item, idx) => {
-                const isOpen = openFaqIndex === idx;
-                return (
-                  <div key={idx} className={`faq-item ${isOpen ? 'is-open' : ''}`}>
-                    <button
-                      type="button"
-                      className="faq-trigger"
-                      aria-expanded={isOpen}
-                      onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
-                    >
-                      <span>{item.q}</span>
-                      <ChevronDown size={18} className="faq-chevron" />
-                    </button>
-                    {isOpen && <div className="faq-panel">{item.a}</div>}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </section>
-
-        {/* ═══ SCREEN 4B: CLOSE STATEMENT & FOOTER ═══ */}
-        <footer className="ts-section ts-section-sand" style={{ paddingBottom: '48px' }}>
-          <div className="ts-wrap">
-            <div
-              style={{
-                maxWidth: '780px',
-                marginBottom: '64px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '24px'
-              }}
-            >
-              <h2 className="ts-h2" style={{ color: 'var(--text-main)' }}>
-                Bắt đầu học tập trên chính giáo trình môn học của bạn.
-              </h2>
-              <p className="ts-lead">
-                Đăng nhập bằng tài khoản Đại học Duy Tân hoặc dùng nhanh vai trò thử nghiệm Sinh viên, Giảng viên và Quản trị viên ngay trong không gian làm việc.
-              </p>
-              <div className="ts-btn-row-mobile" style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
+            <div className="ss-info-footer">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                 <button
                   type="button"
-                  onClick={onOpenLogin}
-                  className="ts-btn ts-btn-primary ts-btn-xl"
+                  className="ss-info-pill-btn"
+                  onClick={() => {
+                    setActiveInfoTab(null);
+                    onOpenLogin();
+                  }}
                 >
-                  <span>Vào không gian học tập</span>
-                  <ArrowRight size={17} />
+                  Bắt đầu ngay
                 </button>
                 <button
                   type="button"
-                  onClick={onOpenEnroll}
-                  className="ts-btn ts-btn-tonal ts-btn-xl"
+                  className="ss-info-ghost-btn"
+                  onClick={() => {
+                    setActiveInfoTab(null);
+                    onOpenRegister();
+                  }}
                 >
-                  <Users size={16} />
-                  <span>Nhập mã ghi danh lớp</span>
+                  Đăng ký tài khoản
                 </button>
               </div>
-            </div>
-
-            <div
-              style={{
-                paddingTop: '28px',
-                borderTop: '1px solid var(--border-color)',
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '16px',
-                fontSize: '13.5px',
-                color: 'var(--text-muted)'
-              }}
-            >
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', color: 'var(--text-main)' }}>
-                <BrandMark size={24} />
-                <span style={{ fontWeight: 600 }}>SmartStudy AI (SS-APLA)</span>
-              </div>
-
-              <div>
-                Đồ án Tốt nghiệp Capstone 1 (CMU-SE 450) • Nhóm C1SE.60 • Viện IS Đại học Duy Tân • GVHD: TS. Hong Soon Goo
-              </div>
+              <button
+                type="button"
+                className="ss-info-ghost-btn"
+                onClick={() => {
+                  setActiveInfoTab(null);
+                  onOpenEnroll();
+                }}
+              >
+                <Users size={14} />
+                <span>Ghi danh mã lớp</span>
+              </button>
             </div>
           </div>
-        </footer>
-      </main>
-    </div>
+        </div>
+      )}
+    </>
   );
 };

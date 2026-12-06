@@ -51,6 +51,10 @@ jobs:
         working-directory: frontend
         run: npm ci || npm install
 
+      - name: Run Frontend Unit Tests
+        working-directory: frontend
+        run: npm test
+
       - name: Build React Vite TypeScript
         working-directory: frontend
         run: npm run build

@@ -38,7 +38,6 @@ interface ChatViewProps {
   selectedDocIds?: Set<string>;
   totalDocsCount?: number;
   onNewSession?: () => void;
-  onOpenStudyStudio?: () => void;
   courseId?: number;
   activeSessionId?: string;
   onSessionCreated?: (sessionId: string) => void;
@@ -54,7 +53,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
   selectedDocIds = new Set(),
   totalDocsCount = 0,
   onNewSession,
-  onOpenStudyStudio,
   courseId,
   activeSessionId,
   onSessionCreated,
@@ -227,7 +225,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
           },
           body: JSON.stringify({
             query,
-            top_k: 4,
             selected_document_ids: numericDocIds
           }),
           signal: abortControllerRef.current?.signal
@@ -298,92 +295,105 @@ export const ChatView: React.FC<ChatViewProps> = ({
       let buffer = '';
       let accumulatedText = '';
 
+      const processSseFrame = (rawFrame: string) => {
+        const frameLines = rawFrame.split(/\r?\n/);
+        let eventName = 'message';
+        const dataLines: string[] = [];
+
+        for (const rawLine of frameLines) {
+          if (rawLine.startsWith('event:')) {
+            eventName = rawLine.slice(6).trim();
+          } else if (rawLine.startsWith('data:')) {
+            dataLines.push(rawLine.slice(5).replace(/^ /, ''));
+          }
+        }
+
+        const dataStr = dataLines.join('\n').trim();
+        if (!dataStr) return;
+
+        if (eventName === 'token') {
+          try {
+            const parsed = JSON.parse(dataStr);
+            if (parsed.token) {
+              accumulatedText += parsed.token;
+              setMessages((prev) =>
+                prev.map((m) =>
+                  m.id === assistantMsgId ? { ...m, text: accumulatedText } : m
+                )
+              );
+            }
+          } catch {
+            // ignore partial token parse
+          }
+        } else if (eventName === 'done') {
+          try {
+            const parsed = JSON.parse(dataStr);
+            const citations: CitationData[] = (parsed.citations || []).map((c: any) => ({
+              index: c.index,
+              documentId: c.document_id,
+              doc: c.document_name,
+              page: c.page_number,
+              chunkId: `c_${c.document_id}_p${c.page_number}`,
+              cosine: c.similarity_score,
+              snippet: c.snippet
+            }));
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantMsgId
+                  ? {
+                      ...m,
+                      text: parsed.content || accumulatedText,
+                      isStreaming: false,
+                      isError: false,
+                      isOutOfScope: Boolean(parsed.has_insufficient_info),
+                      citations,
+                    }
+                  : m
+              )
+            );
+          } catch {
+            // ignore
+          }
+        } else if (eventName === 'error') {
+          try {
+            const parsed = JSON.parse(dataStr);
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantMsgId
+                  ? {
+                      ...m,
+                      isStreaming: false,
+                      isError: true,
+                      isOutOfScope: false,
+                      text: `Lỗi xử lý AI: ${parsed.message || parsed.error_code || 'Không thể sinh câu trả lời'}`,
+                      errorMessage: parsed.message || parsed.error_code,
+                      failedQuery: query
+                    }
+                  : m
+              )
+            );
+          } catch {
+            // ignore
+          }
+        }
+      };
+
       while (true) {
         const { done, value } = await reader.read();
-        if (done) break;
+        if (done) {
+          buffer += decoder.decode();
+          if (buffer.trim()) {
+            processSseFrame(buffer);
+          }
+          break;
+        }
         buffer += decoder.decode(value, { stream: true });
 
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || '';
-
-        for (let i = 0; i < lines.length; i++) {
-          const line = lines[i].trim();
-          if (line.startsWith('event: token')) {
-            const dataLine = lines[i + 1]?.trim() || '';
-            if (dataLine.startsWith('data: ')) {
-              try {
-                const parsed = JSON.parse(dataLine.slice(6));
-                if (parsed.token) {
-                  accumulatedText += parsed.token;
-                  setMessages((prev) =>
-                    prev.map((m) =>
-                      m.id === assistantMsgId ? { ...m, text: accumulatedText } : m
-                    )
-                  );
-                }
-              } catch {
-                // ignore partial token parse
-              }
-              i++;
-            }
-          } else if (line.startsWith('event: done')) {
-            const dataLine = lines[i + 1]?.trim() || '';
-            if (dataLine.startsWith('data: ')) {
-              try {
-                const parsed = JSON.parse(dataLine.slice(6));
-                const citations: CitationData[] = (parsed.citations || []).map((c: any) => ({
-                  index: c.index,
-                  documentId: c.document_id,
-                  doc: c.document_name,
-                  page: c.page_number,
-                  chunkId: `c_${c.document_id}_p${c.page_number}`,
-                  cosine: c.similarity_score,
-                  snippet: c.snippet
-                }));
-                setMessages((prev) =>
-                  prev.map((m) =>
-                    m.id === assistantMsgId
-                      ? {
-                          ...m,
-                          text: parsed.content || accumulatedText,
-                          isStreaming: false,
-                          isError: false,
-                          isOutOfScope: Boolean(parsed.has_insufficient_info),
-                          citations,
-                        }
-                      : m
-                  )
-                );
-              } catch {
-                // ignore
-              }
-              i++;
-            }
-          } else if (line.startsWith('event: error')) {
-            const dataLine = lines[i + 1]?.trim() || '';
-            if (dataLine.startsWith('data: ')) {
-              try {
-                const parsed = JSON.parse(dataLine.slice(6));
-                setMessages((prev) =>
-                  prev.map((m) =>
-                    m.id === assistantMsgId
-                      ? {
-                          ...m,
-                          isStreaming: false,
-                          isError: true,
-                          isOutOfScope: false,
-                          text: `Lỗi xử lý AI: ${parsed.message || parsed.error_code || 'Không thể sinh câu trả lời'}`,
-                          errorMessage: parsed.message || parsed.error_code,
-                          failedQuery: query
-                        }
-                      : m
-                  )
-                );
-              } catch {
-                // ignore
-              }
-              i++;
-            }
+        const frames = buffer.split(/\r?\n\r?\n/);
+        buffer = frames.pop() || '';
+        for (const frame of frames) {
+          if (frame.trim()) {
+            processSseFrame(frame);
           }
         }
       }
@@ -485,19 +495,22 @@ export const ChatView: React.FC<ChatViewProps> = ({
                 if (pageMatch) {
                   const docName = pageMatch[1].trim();
                   const pageNo = parseInt(pageMatch[2], 10);
-                  const matchingCitation = citations?.find(
-                    (c) => c.page === pageNo || c.doc.toLowerCase().includes(docName.toLowerCase())
-                  );
+                  const matchingCitation =
+                    citations?.find(
+                      (c) => c.page === pageNo && c.doc.toLowerCase().includes(docName.toLowerCase())
+                    ) ||
+                    citations?.find((c) => c.page === pageNo) ||
+                    citations?.find((c) => c.doc.toLowerCase().includes(docName.toLowerCase()));
 
                   if (matchingCitation) {
                     return (
                       <button
                         key={idx}
                         type="button"
-                        onClick={() => onOpenCitation(matchingCitation)}
+                        onClick={() => onOpenCitation({ ...matchingCitation, page: pageNo })}
                         className="citation-badge"
                         style={{ margin: '0 4px', padding: '2px 8px', fontSize: '11px', verticalAlign: 'baseline' }}
-                        title="Bấm để mở slide bài giảng gốc"
+                        title="Bấm để mở toàn bộ nội dung trang tài liệu gốc"
                       >
                         <Paperclip size={11} />
                         <span>{docName} • Trang {pageNo}</span>
@@ -559,18 +572,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          {onOpenStudyStudio && (
-            <button
-              type="button"
-              onClick={onOpenStudyStudio}
-              className="btn-academic btn-outline"
-              style={{ padding: '4px 10px', fontSize: '12px' }}
-              title="Mở Studio Ôn tập trắc nghiệm"
-            >
-              <BookOpen size={13} style={{ color: 'var(--primary)' }} />
-              <span>Ôn tập (Studio)</span>
-            </button>
-          )}
           {onNewSession && (
             <button
               type="button"
@@ -611,32 +612,48 @@ export const ChatView: React.FC<ChatViewProps> = ({
         <div className="chat-container-max" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           {/* Empty State / Course Guide */}
           {messages.length === 0 && (
-            <div className="empty-guide-card" style={{ marginTop: '20px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '12px' }}>
-                <div style={{
-                  width: '36px',
-                  height: '36px',
-                  borderRadius: '8px',
-                  backgroundColor: 'var(--primary-subtle)',
-                  color: 'var(--primary)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}>
-                  <BookOpen size={20} />
+            <div className="ws-empty-hero" style={{ marginTop: '20px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '14px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <div style={{
+                    width: '38px',
+                    height: '38px',
+                    borderRadius: '10px',
+                    backgroundColor: 'var(--primary-subtle)',
+                    border: '1px solid var(--citation-border)',
+                    color: 'var(--primary)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}>
+                    <BookOpen size={19} />
+                  </div>
+                  <div>
+                    <h3 style={{ fontSize: '15.5px', fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>
+                      Không gian hỏi đáp bám sát bài giảng (Grounded Workspace)
+                    </h3>
+                    <span style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>
+                      Môn học: <strong>{courseCode} - {courseTitle}</strong>
+                    </span>
+                  </div>
                 </div>
-                <div>
-                  <h3 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>
-                    Không gian hỏi đáp bám sát bài giảng (Grounded Workspace)
-                  </h3>
-                  <span style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>
-                    Môn học: <strong>{courseCode} - {courseTitle}</strong>
-                  </span>
-                </div>
+                <span className="ws-pill-live">
+                  <span className="ts-breathe-dot" />
+                  <span>{isZeroSources ? 'Chờ chọn nguồn' : `${selectedCount} nguồn sẵn sàng`}</span>
+                </span>
               </div>
 
-              <p style={{ fontSize: '13px', color: 'var(--text-muted)', lineHeight: 1.6, marginBottom: '16px' }}>
-                Chào bạn! Đây là không gian học tập thông minh chuẩn mực NotebookLM. Toàn bộ câu trả lời được <strong>bóc tách và trích dẫn số trang chính xác</strong> từ các tài liệu bài giảng bạn đã chọn. Nếu tài liệu không chứa đủ dữ kiện, hệ thống sẽ chủ động từ chối để chống ảo giác (Hallucination).
+              {/* Compact VeilGuard-style Mini RAG Pipeline Strip */}
+              <div className="ws-mini-flow" aria-label="Quy trình truy xuất RAG">
+                <span className="ws-mini-flow-chip">{selectedCount}/{totalDocsCount} PDF nguồn</span>
+                <span>→</span>
+                <span className="ws-mini-flow-chip ws-mini-flow-chip--hub">ChromaDB • Cosine ≥ 0.55</span>
+                <span>→</span>
+                <span className="ws-mini-flow-chip ws-mini-flow-chip--ok">✓ Trích dẫn trang &amp; Guardrail</span>
+              </div>
+
+              <p style={{ fontSize: '13.5px', color: 'var(--text-muted)', lineHeight: 1.65, marginBottom: '16px' }}>
+                Toàn bộ câu trả lời được <strong>bóc tách và trích dẫn số trang chính xác</strong> từ các tài liệu bài giảng bạn đã chọn ở cột trái. Nếu tài liệu không chứa đủ dữ kiện, Guardrail sẽ chủ động từ chối để chống ảo giác.
               </p>
 
               {/* Suggestion Chips */}

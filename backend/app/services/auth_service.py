@@ -1,11 +1,12 @@
 from typing import Optional
 from fastapi import HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 import jwt
 
 from app.models.user import User
 from app.models.role import Role, RoleEnum
-from app.schemas.auth import Token, LoginRequest
+from app.schemas.auth import Token, LoginRequest, ChangePasswordRequest, ChangePasswordResponse
 from app.schemas.user import UserCreate, UserResponse, StudentRegisterRequest
 from app.core.security import (
     verify_password,
@@ -19,20 +20,21 @@ from app.core.security import (
 class AuthService:
     @staticmethod
     def register_user(db: Session, user_in: UserCreate) -> UserResponse:
-        existing_user = db.query(User).filter(User.email == user_in.email).first()
+        clean_email = user_in.email.strip().lower()
+        existing_user = db.query(User).filter(func.lower(User.email) == clean_email).first()
         if existing_user:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Email is already registered"
             )
 
-        role_name = (user_in.role_name or "STUDENT").upper()
-        if role_name == "ADMIN":
+        role_name = (user_in.role_name or "STUDENT").strip().upper()
+        if role_name in ("ADMIN", "LECTURER"):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Không được phép tự đăng ký tài khoản Quản trị viên (ADMIN)."
+                detail="Chỉ Quản trị viên (ADMIN) mới được cấp tài khoản Giảng viên hoặc Quản trị viên."
             )
-        if role_name not in ("STUDENT", "LECTURER"):
+        if role_name != "STUDENT":
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Vai trò '{role_name}' không hợp lệ."
@@ -45,7 +47,7 @@ class AuthService:
             db.refresh(role)
 
         new_user = User(
-            email=user_in.email,
+            email=clean_email,
             full_name=user_in.full_name,
             hashed_password=get_password_hash(user_in.password),
             role_id=role.id,
@@ -67,11 +69,12 @@ class AuthService:
                 detail=f"Mã số sinh viên '{clean_mssv}' không hợp lệ hoặc không thuộc hệ thống Đại học Duy Tân (Phải gồm 10-11 chữ số, thuộc các khóa K27-K32 có đầu từ 27 đến 32, ví dụ: 28211101234)."
             )
 
-        existing_user = db.query(User).filter(User.email == reg_in.email).first()
+        clean_email = reg_in.email.strip().lower()
+        existing_user = db.query(User).filter(func.lower(User.email) == clean_email).first()
         if existing_user:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Email '{reg_in.email}' đã được đăng ký tài khoản trong hệ thống."
+                detail=f"Email '{clean_email}' đã được đăng ký tài khoản trong hệ thống."
             )
 
         role = db.query(Role).filter(Role.name == "STUDENT").first()
@@ -82,9 +85,12 @@ class AuthService:
             db.refresh(role)
 
         new_user = User(
-            email=reg_in.email,
+            email=clean_email,
             full_name=reg_in.full_name,
             hashed_password=get_password_hash(reg_in.password),
+            student_code=clean_mssv,
+            phone=reg_in.phone.strip() if reg_in.phone and reg_in.phone.strip() else None,
+            department=reg_in.student_class.strip() if reg_in.student_class and reg_in.student_class.strip() else None,
             role_id=role.id,
             is_active=True,
         )
@@ -111,7 +117,8 @@ class AuthService:
 
     @staticmethod
     def authenticate_user(db: Session, login_data: LoginRequest) -> Token:
-        user = db.query(User).filter(User.email == login_data.email).first()
+        clean_email = login_data.email.strip().lower()
+        user = db.query(User).filter(func.lower(User.email) == clean_email).first()
         if not user or not verify_password(login_data.password, user.hashed_password):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
@@ -126,8 +133,9 @@ class AuthService:
             )
 
         role_name = user.role.name if user.role else "STUDENT"
-        access_token = create_access_token(subject=user.id, role=role_name)
-        refresh_token = create_refresh_token(subject=user.id, role=role_name)
+        tv = int(user.token_version or 0)
+        access_token = create_access_token(subject=user.id, role=role_name, token_version=tv)
+        refresh_token = create_refresh_token(subject=user.id, role=role_name, token_version=tv)
 
         return Token(
             access_token=access_token,
@@ -142,6 +150,7 @@ class AuthService:
             payload = decode_token(refresh_token)
             user_id = payload.get("sub")
             token_type = payload.get("type")
+            token_version = payload.get("tv", 0)
             if not user_id or token_type != "refresh":
                 raise HTTPException(
                     status_code=status.HTTP_401_UNAUTHORIZED,
@@ -159,14 +168,63 @@ class AuthService:
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="User not found or inactive",
             )
+        if int(token_version) != int(user.token_version or 0):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Token has been revoked",
+            )
 
         role_name = user.role.name if user.role else "STUDENT"
-        new_access_token = create_access_token(subject=user.id, role=role_name)
-        new_refresh_token = create_refresh_token(subject=user.id, role=role_name)
+        tv = int(user.token_version or 0)
+        new_access_token = create_access_token(subject=user.id, role=role_name, token_version=tv)
+        new_refresh_token = create_refresh_token(subject=user.id, role=role_name, token_version=tv)
 
         return Token(
             access_token=new_access_token,
             refresh_token=new_refresh_token,
             token_type="bearer",
             user=UserResponse.model_validate(user),
+        )
+
+    @staticmethod
+    def change_password(
+        db: Session,
+        current_user: User,
+        req: ChangePasswordRequest,
+    ) -> ChangePasswordResponse:
+        if not verify_password(req.current_password, current_user.hashed_password):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Mật khẩu hiện tại không chính xác.",
+            )
+
+        if len(req.new_password or "") < 8:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Mật khẩu mới phải có tối thiểu 8 ký tự.",
+            )
+
+        if req.confirm_password is not None and req.new_password != req.confirm_password:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Mật khẩu xác nhận không trùng khớp với mật khẩu mới.",
+            )
+
+        if verify_password(req.new_password, current_user.hashed_password):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Mật khẩu mới phải khác mật khẩu hiện tại.",
+            )
+
+        current_user.hashed_password = get_password_hash(req.new_password)
+        current_user.token_version = int(current_user.token_version or 0) + 1
+        db.commit()
+        db.refresh(current_user)
+        role_name = current_user.role.name if current_user.role else "STUDENT"
+        tv = int(current_user.token_version or 0)
+        return ChangePasswordResponse(
+            status="success",
+            message="Đổi mật khẩu thành công.",
+            access_token=create_access_token(subject=current_user.id, role=role_name, token_version=tv),
+            refresh_token=create_refresh_token(subject=current_user.id, role=role_name, token_version=tv),
         )

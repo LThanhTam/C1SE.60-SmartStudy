@@ -7,35 +7,42 @@
     <meta name="page-type" content="software" />
     <meta name="site-kind" content="software" />
     <meta name="description" content="SmartStudy AI — Trợ lý học tập Grounded RAG bám sát giáo trình, trích dẫn đúng số trang PDF và tự động phòng vệ chống suy diễn cho sinh viên và giảng viên." />
-    <meta name="theme-color" content="#ffffff" />
-    <title>SmartStudy AI — Trợ lý Học tập Grounded RAG (CMU-SE 450)</title>
+    <meta name="theme-color" content="#050505" />
+    <title>SmartStudy AI — Tầng Tri Thức Chuẩn Giáo Trình</title>
 
     <!-- Preconnect to Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 
-    <!-- Dealt Typography Pairing (tasteskill 2.5.1): IBM Plex Sans + IBM Plex Mono (Vietnamese support) -->
+    <!-- Primary UI Typography: Manrope (200..800) + IBM Plex Mono (Vietnamese support) -->
     <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@200..800&display=swap"
       rel="stylesheet"
     />
 
-    <!-- Prevent FOUC (Flash of Unstyled Content) for Dark/Light Theme -->
+    <!-- Prevent FOUC (Flash of Unstyled Content) — Default Dark Void (#050505) -->
     <script>
       (function () {
         try {
           var theme = localStorage.getItem('smartstudy-theme');
           var systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-          if (theme === 'dark' || (!theme && systemDark) || (theme === 'system' && systemDark)) {
-            document.documentElement.classList.add('dark');
-            document.documentElement.style.colorScheme = 'dark';
-          } else {
+          if (theme === 'light' || (theme === 'system' && !systemDark)) {
             document.documentElement.classList.remove('dark');
             document.documentElement.style.colorScheme = 'light';
+          } else {
+            document.documentElement.classList.add('dark');
+            document.documentElement.style.colorScheme = 'dark';
           }
-        } catch (e) {}
+        } catch (e) {
+          document.documentElement.classList.add('dark');
+          document.documentElement.style.colorScheme = 'dark';
+        }
       })();
     </script>
+    <style>
+      html.dark, html.dark body { background-color: #050505; color: #fafafa; }
+      html:not(.dark), html:not(.dark) body { background-color: #fafafa; color: #050505; }
+    </style>
   </head>
   <body class="h-full antialiased">
     <div id="root" class="h-full"></div>

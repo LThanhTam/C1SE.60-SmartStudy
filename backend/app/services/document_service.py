@@ -1,4 +1,5 @@
 import hashlib
+import logging
 import os
 import re
 import unicodedata
@@ -11,8 +12,9 @@ from app.config import settings
 from app.models.course import Course
 from app.models.document import Document, DocumentChunk, DocumentStatus
 from app.models.user import User
-from app.schemas.document import DocumentResponse
+from app.schemas.document import DocumentResponse, DocumentPageContentResponse
 from app.services.course_service import CourseService
+from app.services.rag_config_service import RAGConfigService
 from app.rag.extractor import (
     PageTrackedExtractor,
     EmptyTextLayerError,
@@ -32,6 +34,8 @@ ALLOWED_PDF_MIMES = {
     "text/x-pdf",
     "application/octet-stream",
 }
+
+logger = logging.getLogger(__name__)
 
 
 def sanitize_filename(raw_name: str) -> str:
@@ -57,30 +61,51 @@ def sanitize_filename(raw_name: str) -> str:
 
 class DocumentService:
     @staticmethod
-    def _verify_document_manage_permission(db: Session, doc: Document, user: User) -> Course:
+    def _verify_document_manage_permission(db: Session, course_id: int, user: User) -> Course:
         """
-        Allows managing (re-index / delete) a document if the user is:
-        - ADMIN
-        - The LECTURER who owns the course
-        - The user (including an enrolled STUDENT) who uploaded this specific document
+        Strict RBAC: Only ADMIN or the LECTURER who owns the course may upload,
+        re-index, or delete course PDF materials. Students are strictly forbidden (403).
         """
-        course = CourseService.get_course_by_id(db=db, course_id=doc.course_id, user=user)
-        role_name = user.role.name if user.role else "STUDENT"
-        if role_name == "ADMIN" or course.creator_id == user.id or doc.uploader_id == user.id:
+        course = CourseService.get_course_by_id(db=db, course_id=course_id, user=user)
+        role_name = (user.role.name if user.role else "STUDENT").upper()
+        if role_name == "ADMIN" or (role_name == "LECTURER" and course.creator_id == user.id):
             return course
 
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Bạn chỉ có quyền xóa hoặc lập chỉ mục lại tài liệu do chính bạn tải lên.",
+            detail="Chỉ Giảng viên phụ trách môn học hoặc Quản trị viên mới có quyền quản lý tài liệu PDF.",
         )
+
+    @staticmethod
+    def _mark_document_failed(db: Session, doc_id: int, error_message: str) -> None:
+        """
+        Persist FAILED status cleanly so a document never remains stuck in UPLOADING or PROCESSING.
+        If the session is in an invalidated transaction state, roll back before updating.
+        """
+        try:
+            failed_doc = db.query(Document).filter(Document.id == doc_id).first()
+            if failed_doc:
+                failed_doc.status = DocumentStatus.FAILED
+                failed_doc.total_chunks = 0
+                failed_doc.error_message = error_message
+                db.commit()
+        except Exception:
+            db.rollback()
+            failed_doc = db.query(Document).filter(Document.id == doc_id).first()
+            if failed_doc:
+                failed_doc.status = DocumentStatus.FAILED
+                failed_doc.total_chunks = 0
+                failed_doc.error_message = error_message
+                db.commit()
 
     @staticmethod
     def _run_ingestion_pipeline(db: Session, doc: Document) -> Document:
         """
         Executes full RAG Ingestion lifecycle:
-        PENDING -> PROCESSING -> INDEXED (with page_count & chunk_count) or FAILED (with error_message).
+        UPLOADING -> PROCESSING -> INDEXED (with page_count & chunk_count) or FAILED (with error_message).
         Uses batched embedding & ChromaDB upserts (32-64 chunks/batch).
         """
+        doc_id = doc.id
         doc.status = DocumentStatus.PROCESSING
         doc.error_message = None
         db.commit()
@@ -91,10 +116,11 @@ class DocumentService:
             pages = PageTrackedExtractor.extract_pages(doc.file_path)
             doc.total_pages = len(pages)
 
-            # Step B: Recursive Page-Aware Chunking (400-800 chars, overlap 50-100 chars)
+            # Step B: Recursive Page-Aware Chunking using persisted Admin RAG Config
+            rag_cfg = RAGConfigService.get_config(db)
             chunker = RecursivePageChunker(
-                chunk_size=settings.CHUNK_SIZE,
-                chunk_overlap=settings.CHUNK_OVERLAP,
+                chunk_size=rag_cfg.chunk_size,
+                chunk_overlap=rag_cfg.chunk_overlap,
             )
             chunks = chunker.chunk_pages(
                 pages=pages,
@@ -106,7 +132,6 @@ class DocumentService:
                 raise EmptyTextLayerError(SCANNED_OR_EMPTY_PDF_MSG)
 
             # Clean any stale chunks before indexing (idempotent for retry/reindex)
-            db.query(DocumentChunk).filter(DocumentChunk.document_id == doc.id).delete()
             vector_store = get_vector_store()
             try:
                 vector_store.delete_by_document(document_id=doc.id)
@@ -117,6 +142,7 @@ class DocumentService:
             embedder = get_embedding_service()
             batch_size = max(16, min(64, getattr(settings, "EMBEDDING_BATCH_SIZE", 32)))
             vector_ids: List[str] = []
+            vectors_upserted = False
 
             for start in range(0, len(chunks), batch_size):
                 batch_chunks = chunks[start : start + batch_size]
@@ -125,6 +151,7 @@ class DocumentService:
                     batch_embeddings = embedder.embed_documents(batch_texts, batch_size=batch_size)
                 except TypeError:
                     batch_embeddings = embedder.embed_documents(batch_texts)
+                vectors_upserted = True
                 batch_vids = vector_store.add_chunks(
                     chunks=batch_chunks,
                     embeddings=batch_embeddings,
@@ -132,19 +159,21 @@ class DocumentService:
                 )
                 vector_ids.extend(batch_vids)
 
-            # Step E: Persist Chunks in Relational DB
-            for idx, c in enumerate(chunks):
-                db.add(
-                    DocumentChunk(
-                        document_id=doc.id,
-                        course_id=doc.course_id,
-                        chunk_index=c.chunk_index,
-                        page_number=c.page_number,
-                        content=c.text,
-                        token_count=c.token_count,
-                        vector_id=vector_ids[idx] if idx < len(vector_ids) else None,
+            # Step E: Persist Chunks in Relational DB inside a nested savepoint
+            with db.begin_nested():
+                db.query(DocumentChunk).filter(DocumentChunk.document_id == doc.id).delete()
+                for idx, c in enumerate(chunks):
+                    db.add(
+                        DocumentChunk(
+                            document_id=doc.id,
+                            course_id=doc.course_id,
+                            chunk_index=c.chunk_index,
+                            page_number=c.page_number,
+                            content=c.text,
+                            token_count=c.token_count,
+                            vector_id=vector_ids[idx] if idx < len(vector_ids) else None,
+                        )
                     )
-                )
 
             doc.total_chunks = len(chunks)
             doc.status = DocumentStatus.INDEXED
@@ -154,21 +183,22 @@ class DocumentService:
             return doc
 
         except EmptyTextLayerError as e:
-            doc.status = DocumentStatus.FAILED
-            doc.total_chunks = 0
-            doc.error_message = str(e)
-            db.commit()
+            DocumentService._mark_document_failed(db=db, doc_id=doc_id, error_message=str(e))
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
         except PDFExtractionError as e:
-            doc.status = DocumentStatus.FAILED
-            doc.total_chunks = 0
-            doc.error_message = str(e)
-            db.commit()
+            DocumentService._mark_document_failed(db=db, doc_id=doc_id, error_message=str(e))
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
         except Exception as e:
-            doc.status = DocumentStatus.FAILED
-            doc.error_message = f"Lỗi lập chỉ mục vector: {str(e)}"
-            db.commit()
+            if locals().get("vectors_upserted"):
+                try:
+                    get_vector_store().delete_by_document(document_id=doc_id)
+                except Exception as cleanup_exc:
+                    logger.warning("Failed to rollback ChromaDB vectors for doc %s: %s", doc_id, cleanup_exc)
+            DocumentService._mark_document_failed(
+                db=db,
+                doc_id=doc_id,
+                error_message=f"Lỗi lập chỉ mục vector: {str(e)}",
+            )
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"Lỗi xử lý lập chỉ mục tài liệu: {str(e)}",
@@ -182,8 +212,8 @@ class DocumentService:
         title: Optional[str],
         user: User,
     ) -> DocumentResponse:
-        # 1. Verify course access (Enrolled Student, Course Lecturer, or Admin)
-        CourseService.get_course_by_id(db=db, course_id=course_id, user=user)
+        # 1. Enforce strict RBAC (only Course Lecturer or Admin)
+        DocumentService._verify_document_manage_permission(db=db, course_id=course_id, user=user)
 
         # 2. Validate extension & MIME type
         orig_raw_name = file.filename or ""
@@ -202,20 +232,27 @@ class DocumentService:
 
         clean_file_name = sanitize_filename(orig_raw_name)
 
-        # 3. Read bytes & validate file size + PDF magic bytes (%PDF-)
-        content = file.file.read()
-        file_size = len(content)
+        # 3. Read bytes in chunks & validate file size + PDF magic bytes (%PDF-)
         max_bytes = settings.MAX_UPLOAD_SIZE_MB * 1024 * 1024
+        buf = bytearray()
+        while True:
+            piece = file.file.read(65536)
+            if not piece:
+                break
+            buf.extend(piece)
+            if len(buf) > max_bytes:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Dung lượng file vượt quá giới hạn tối đa {settings.MAX_UPLOAD_SIZE_MB}MB.",
+                )
+
+        content = bytes(buf)
+        file_size = len(content)
 
         if file_size == 0:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="File tải lên rỗng (0 byte). Tuyệt đối không thể lưu tài liệu rỗng.",
-            )
-        if file_size > max_bytes:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Dung lượng file ({file_size / (1024 * 1024):.1f}MB) vượt quá giới hạn tối đa {settings.MAX_UPLOAD_SIZE_MB}MB.",
             )
 
         # Strict binary signature verification (%PDF- within header bytes)
@@ -237,6 +274,11 @@ class DocumentService:
                 raise HTTPException(
                     status_code=status.HTTP_409_CONFLICT,
                     detail=f"Tài liệu này đã tồn tại trong môn học (trùng nội dung SHA-256 với '{existing_doc.file_name}').",
+                )
+            if existing_doc.status != DocumentStatus.FAILED:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Tài liệu này đang được xử lý lập chỉ mục. Vui lòng đợi hoàn tất.",
                 )
             # Clean up previous FAILED duplicate record before re-uploading
             if os.path.exists(existing_doc.file_path):
@@ -262,7 +304,7 @@ class DocumentService:
         with open(save_path, "wb") as f_out:
             f_out.write(content)
 
-        # 6. Create Document in PENDING state first
+        # 6. Create Document in UPLOADING state first
         doc_title = (title or "").strip() or clean_file_name[:-4].replace("_", " ")
         doc = Document(
             course_id=course_id,
@@ -273,7 +315,7 @@ class DocumentService:
             file_size=file_size,
             file_hash=file_hash,
             mime_type="application/pdf",
-            status=DocumentStatus.PENDING,
+            status=DocumentStatus.UPLOADING,
         )
         db.add(doc)
         db.commit()
@@ -289,7 +331,7 @@ class DocumentService:
         if not doc:
             raise HTTPException(status_code=404, detail="Không tìm thấy tài liệu.")
 
-        DocumentService._verify_document_manage_permission(db=db, doc=doc, user=user)
+        DocumentService._verify_document_manage_permission(db=db, course_id=doc.course_id, user=user)
 
         if not doc.file_path or not os.path.exists(doc.file_path):
             raise HTTPException(
@@ -323,18 +365,102 @@ class DocumentService:
         return doc
 
     @staticmethod
+    def _merge_page_chunks(chunk_texts: List[str]) -> str:
+        """Merge ordered chunks from the same page while deduplicating overlapping boundaries."""
+        if not chunk_texts:
+            return ""
+        merged = chunk_texts[0].strip()
+        for nxt_raw in chunk_texts[1:]:
+            nxt = nxt_raw.strip()
+            if not nxt:
+                continue
+            if nxt in merged:
+                continue
+            max_overlap = min(len(merged), len(nxt), 300)
+            overlap_len = 0
+            for k in range(max_overlap, 15, -1):
+                if merged.endswith(nxt[:k]):
+                    overlap_len = k
+                    break
+            if overlap_len > 0:
+                merged = merged + nxt[overlap_len:]
+            else:
+                merged = merged + "\n" + nxt
+        return merged
+
+    @staticmethod
+    def get_document_page_content(
+        db: Session,
+        document_id: int,
+        page_number: int,
+        user: User,
+    ) -> DocumentPageContentResponse:
+        if page_number < 1:
+            raise HTTPException(status_code=400, detail="Số trang phải lớn hơn hoặc bằng 1.")
+
+        doc = DocumentService.get_document_by_id(db=db, document_id=document_id, user=user)
+
+        # Primary path: extract full page directly from physical PDF on disk
+        if doc.file_path and os.path.exists(doc.file_path):
+            try:
+                page_text, total_pages = PageTrackedExtractor.extract_single_page(
+                    file_path=doc.file_path,
+                    page_number=page_number,
+                )
+                return DocumentPageContentResponse(
+                    document_id=doc.id,
+                    document_name=doc.file_name,
+                    page_number=page_number,
+                    total_pages=total_pages,
+                    full_text=page_text,
+                    char_count=len(page_text),
+                    source="pdf",
+                )
+            except PDFExtractionError as exc:
+                if "vượt quá tổng số trang" in str(exc):
+                    raise HTTPException(status_code=404, detail=str(exc))
+
+        # Fallback path: reconstruct full page from persisted DocumentChunk records
+        chunks = (
+            db.query(DocumentChunk)
+            .filter(
+                DocumentChunk.document_id == document_id,
+                DocumentChunk.page_number == page_number,
+            )
+            .order_by(DocumentChunk.chunk_index.asc())
+            .all()
+        )
+        if not chunks:
+            raise HTTPException(
+                status_code=404,
+                detail=f"Không tìm thấy nội dung cho trang {page_number} của tài liệu này.",
+            )
+
+        reconstructed = DocumentService._merge_page_chunks([c.content for c in chunks])
+        total_pages = doc.total_pages or page_number
+        return DocumentPageContentResponse(
+            document_id=doc.id,
+            document_name=doc.file_name,
+            page_number=page_number,
+            total_pages=total_pages,
+            full_text=reconstructed,
+            char_count=len(reconstructed),
+            source="chunks",
+        )
+
+    @staticmethod
     def delete_document(db: Session, document_id: int, user: User) -> None:
         doc = db.query(Document).filter(Document.id == document_id).first()
         if not doc:
             raise HTTPException(status_code=404, detail="Không tìm thấy tài liệu.")
 
-        DocumentService._verify_document_manage_permission(db=db, doc=doc, user=user)
+        DocumentService._verify_document_manage_permission(db=db, course_id=doc.course_id, user=user)
 
         # 1. Purge all vector chunks for this document_id from ChromaDB
         try:
             get_vector_store().delete_by_document(document_id=document_id)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("ChromaDB delete_by_document failed for doc %s: %s", document_id, exc)
 
         # 2. Safely remove physical PDF file on disk (graceful if already deleted)
         if doc.file_path and os.path.exists(doc.file_path):

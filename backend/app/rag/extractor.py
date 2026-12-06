@@ -1,7 +1,7 @@
 import os
 import re
 import unicodedata
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Tuple, Tuple
 import fitz  # PyMuPDF
 from pypdf import PdfReader
 
@@ -100,3 +100,43 @@ class PageTrackedExtractor:
             raise EmptyTextLayerError(SCANNED_OR_EMPTY_PDF_MSG)
 
         return pages
+
+    @classmethod
+    def extract_single_page(cls, file_path: str, page_number: int) -> Tuple[str, int]:
+        """
+        Extracts and cleans the complete text of a single 1-indexed page from a PDF file.
+        Returns (page_text, total_pages). Raises PDFExtractionError if out of range or unreadable.
+        """
+        if not os.path.exists(file_path):
+            raise PDFExtractionError(f"Không tìm thấy file PDF tại đường dẫn: {file_path}")
+        if page_number < 1:
+            raise PDFExtractionError("Số trang phải lớn hơn hoặc bằng 1.")
+
+        try:
+            doc = fitz.open(file_path)
+            if doc.is_encrypted:
+                doc.close()
+                raise PDFExtractionError("File PDF đang bị khóa mật khẩu nên không thể đọc nội dung.")
+            total_pages = len(doc)
+            if page_number > total_pages:
+                doc.close()
+                raise PDFExtractionError(f"Trang {page_number} vượt quá tổng số trang ({total_pages}).")
+            page_text = cls.clean_text(doc[page_number - 1].get_text("text"))
+            doc.close()
+            return page_text, total_pages
+        except PDFExtractionError:
+            raise
+        except Exception as e_fitz:
+            try:
+                reader = PdfReader(file_path)
+                total_pages = len(reader.pages)
+                if page_number > total_pages:
+                    raise PDFExtractionError(f"Trang {page_number} vượt quá tổng số trang ({total_pages}).")
+                page_text = cls.clean_text(reader.pages[page_number - 1].extract_text() or "")
+                return page_text, total_pages
+            except PDFExtractionError:
+                raise
+            except Exception as e_pypdf:
+                raise PDFExtractionError(
+                    f"Không thể đọc nội dung trang {page_number}: {str(e_fitz)} | {str(e_pypdf)}"
+                )

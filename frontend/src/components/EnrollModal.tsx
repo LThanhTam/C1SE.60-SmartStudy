@@ -21,13 +21,14 @@ export const EnrollModal: React.FC<EnrollModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!code.trim()) return;
+    const cleanedCode = code.trim().toUpperCase();
+    if (!cleanedCode) return;
     setErrorMsg(null);
     setIsSubmitting(true);
 
     try {
-      const enrolledCourse = await courseApi.enroll(code.trim().toUpperCase());
-      onEnrollSuccess(code.trim().toUpperCase(), enrolledCourse);
+      const enrolledCourse = await courseApi.enroll(cleanedCode);
+      onEnrollSuccess(cleanedCode, enrolledCourse);
       setCode('');
       onClose();
     } catch (err: any) {
@@ -51,24 +52,38 @@ export const EnrollModal: React.FC<EnrollModalProps> = ({
       role="dialog"
       aria-modal="true"
     >
-      <div className="modal-card" style={{ maxWidth: '440px' }}>
+      <div className="modal-card" style={{ maxWidth: '460px' }}>
         <button
           type="button"
           onClick={onClose}
           className="btn-academic btn-subtle"
           style={{ position: 'absolute', right: '16px', top: '16px', width: '32px', height: '32px', padding: 0 }}
           title="Đóng"
+          aria-label="Đóng"
         >
           <X size={16} />
         </button>
 
-        <div style={{ marginBottom: '18px' }}>
+        <div style={{ marginBottom: '16px' }}>
           <h2 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--text-main)', margin: '0 0 4px 0' }}>
             Tham Gia Môn Học
           </h2>
           <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: 0 }}>
-            Nhập mã ghi danh 6 ký tự do Giảng viên cung cấp (Ví dụ: SS450A)
+            Nhập <strong>Mã ghi danh 6 ký tự</strong> do Giảng viên cung cấp (Ví dụ: <code className="font-mono">SS450A</code>).
           </p>
+        </div>
+
+        <div style={{
+          padding: '10px 12px',
+          borderRadius: '8px',
+          backgroundColor: 'var(--primary-subtle)',
+          border: '1px solid var(--citation-border)',
+          color: 'var(--text-main)',
+          fontSize: '12.5px',
+          lineHeight: 1.5,
+          marginBottom: '14px'
+        }}>
+          <strong>Lưu ý phân biệt:</strong> Mã ghi danh gồm <strong>6 ký tự viết hoa</strong> (VD: <code className="font-mono">SS450A</code>), khác với Mã môn học (VD: <code className="font-mono">CMU-SE 450</code>, <code className="font-mono">CMU-SE 433</code>).
         </div>
 
         {errorMsg && (
@@ -91,15 +106,17 @@ export const EnrollModal: React.FC<EnrollModalProps> = ({
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div>
-            <label className="form-label">Mã Ghi Danh (Enrollment Code) *</label>
+            <label className="form-label" htmlFor="enroll-code-input">Mã Ghi Danh 6 Ký Tự *</label>
             <input
+              id="enroll-code-input"
               type="text"
               className="form-input font-mono"
-              placeholder="SS450A"
+              placeholder="Ví dụ: SS450A"
               value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              onChange={(e) => setCode(e.target.value.replace(/^\s+/, '').replace(/\s{2,}/g, ' ').toUpperCase())}
+              onBlur={() => setCode((prev) => prev.trim().toUpperCase())}
               required
-              maxLength={10}
+              maxLength={30}
               autoFocus
             />
           </div>

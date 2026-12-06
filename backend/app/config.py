@@ -2,15 +2,30 @@ import os
 from typing import List, Union
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+DEFAULT_DEV_SECRET_KEY = "super-secret-smartstudy-capstone-key-change-in-production"
+
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "SmartStudy AI"
     API_V1_STR: str = "/api/v1"
-    
-    SECRET_KEY: str = "super-secret-smartstudy-capstone-key-change-in-production"
+    ENVIRONMENT: str = "development"
+    SEED_DEMO_USERS: bool = True
+
+    SECRET_KEY: str = DEFAULT_DEV_SECRET_KEY
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+
+    def validate_runtime_security(self) -> None:
+        if self.ENVIRONMENT.strip().lower() == "production":
+            if (
+                not self.SECRET_KEY
+                or self.SECRET_KEY == DEFAULT_DEV_SECRET_KEY
+                or len(self.SECRET_KEY) < 32
+            ):
+                raise RuntimeError(
+                    "Production startup blocked: configure a strong SECRET_KEY (at least 32 chars, not the default dev key)."
+                )
     
     DATABASE_URL: str = "sqlite:///./smartstudy.db"
     BACKEND_CORS_ORIGINS: Union[str, List[str]] = "http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173,http://localhost:8000,http://127.0.0.1:8000"

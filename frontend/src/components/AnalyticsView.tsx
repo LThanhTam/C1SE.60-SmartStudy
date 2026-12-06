@@ -125,17 +125,16 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
     <div style={{ flex: 1, overflowY: 'auto', padding: '24px 16px' }}>
       <div className="chat-container-max" style={{ maxWidth: '1040px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
         {/* Header */}
-        <div style={{
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border-color)',
-          borderRadius: '12px',
-          padding: '20px 24px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '12px'
-        }}>
+        <div
+          className="ws-surface-header"
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '12px'
+          }}
+        >
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
               <div style={{
@@ -198,12 +197,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           <>
             {/* 4 KPI Cards */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '14px' }}>
-              <div style={{
-                backgroundColor: 'var(--bg-surface)',
-                border: '1px solid var(--border-color)',
-                borderRadius: '12px',
-                padding: '18px'
-              }}>
+              <div className="ws-kpi-card">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', color: 'var(--text-muted)', marginBottom: '8px' }}>
                   <Award size={15} style={{ color: 'var(--primary)' }} />
                   <span>Điểm trung bình (Thang 10)</span>
@@ -216,12 +210,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                 </div>
               </div>
 
-              <div style={{
-                backgroundColor: 'var(--bg-surface)',
-                border: '1px solid var(--border-color)',
-                borderRadius: '12px',
-                padding: '18px'
-              }}>
+              <div className="ws-kpi-card">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', color: 'var(--text-muted)', marginBottom: '8px' }}>
                   <FileText size={15} style={{ color: 'var(--primary)' }} />
                   <span>Tài liệu & Vector Chunks</span>
@@ -234,12 +223,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                 </div>
               </div>
 
-              <div style={{
-                backgroundColor: 'var(--bg-surface)',
-                border: '1px solid var(--border-color)',
-                borderRadius: '12px',
-                padding: '18px'
-              }}>
+              <div className="ws-kpi-card">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', color: 'var(--text-muted)', marginBottom: '8px' }}>
                   <MessageSquare size={15} style={{ color: 'var(--primary)' }} />
                   <span>Tương tác Trợ lý RAG</span>
@@ -252,12 +236,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                 </div>
               </div>
 
-              <div style={{
-                backgroundColor: 'var(--bg-surface)',
-                border: '1px solid var(--border-color)',
-                borderRadius: '12px',
-                padding: '18px'
-              }}>
+              <div className="ws-kpi-card">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', color: 'var(--text-muted)', marginBottom: '8px' }}>
                   <Users size={15} style={{ color: 'var(--primary)' }} />
                   <span>{isLecturerOrAdmin ? 'Quy mô lớp & Bộ đề' : 'Bộ đề đã tạo'}</span>
@@ -274,12 +253,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
             {/* 2-Column Charts Grid: Grade Distribution + Score Trend */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '16px' }}>
               {/* Grade Distribution Bar Chart */}
-              <div style={{
-                backgroundColor: 'var(--bg-surface)',
-                border: '1px solid var(--border-color)',
-                borderRadius: '12px',
-                padding: '20px'
-              }}>
+              <div className="ws-panel-card">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
                   <BarChart3 size={16} style={{ color: 'var(--primary)' }} />
                   <h3 style={{ fontSize: '14.5px', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>

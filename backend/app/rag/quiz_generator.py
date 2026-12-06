@@ -1,12 +1,10 @@
 import json
-import os
 import re
 from collections import defaultdict
 from typing import List, Dict, Any, Optional, Tuple
-import httpx
 
-from app.config import settings
 from app.models.document import DocumentChunk
+from app.rag.generator import call_configured_llm
 from app.schemas.quiz import GeneratedQuestionSchema
 
 INDEX_TO_LETTER = {0: "A", 1: "B", 2: "C", 3: "D"}
@@ -187,60 +185,17 @@ QUY TẮC BẮT BUỘC:
         Calls OpenAI or Gemini with larger token budget suitable for a 10-question JSON batch.
         Returns None when LLM_PROVIDER is 'mock', in TESTING mode, or if network/API fails.
         """
-        if os.environ.get("TESTING") == "1":
-            return None
-
-        provider = settings.LLM_PROVIDER.lower()
         system_msg = (
             "Bạn là hệ thống biên soạn đề thi trắc nghiệm đại học chuẩn xác. "
             "Luôn trả về duy nhất JSON Array hợp lệ đúng cấu trúc yêu cầu."
         )
-
-        if provider == "openai" and settings.OPENAI_API_KEY:
-            try:
-                with httpx.Client(timeout=60.0) as client:
-                    res = client.post(
-                        "https://api.openai.com/v1/chat/completions",
-                        headers={
-                            "Authorization": f"Bearer {settings.OPENAI_API_KEY}",
-                            "Content-Type": "application/json",
-                        },
-                        json={
-                            "model": settings.OPENAI_MODEL or "gpt-4o-mini",
-                            "temperature": 0.25,
-                            "max_tokens": 4000,
-                            "messages": [
-                                {"role": "system", "content": system_msg},
-                                {"role": "user", "content": prompt},
-                            ],
-                        },
-                    )
-                    if res.status_code == 200:
-                        return res.json()["choices"][0]["message"]["content"]
-            except Exception:
-                return None
-
-        if provider == "gemini" and settings.GEMINI_API_KEY:
-            try:
-                gemini_model = settings.GEMINI_MODEL or "gemini-2.0-flash"
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/{gemini_model}:generateContent?key={settings.GEMINI_API_KEY}"
-                with httpx.Client(timeout=60.0) as client:
-                    res = client.post(
-                        url,
-                        json={
-                            "system_instruction": {"parts": [{"text": system_msg}]},
-                            "contents": [{"parts": [{"text": prompt}]}],
-                            "generationConfig": {"temperature": 0.25, "maxOutputTokens": 4096},
-                        },
-                    )
-                    if res.status_code == 200:
-                        candidates = res.json().get("candidates", [])
-                        if candidates:
-                            return candidates[0].get("content", {}).get("parts", [{}])[0].get("text")
-            except Exception:
-                return None
-
-        return None
+        return call_configured_llm(
+            system_instruction=system_msg,
+            user_prompt=prompt,
+            temperature=0.25,
+            max_tokens=4096,
+            timeout=60.0,
+        )
 
     @staticmethod
     def parse_llm_quiz_response(
@@ -582,8 +537,15 @@ QUY TẮC BẮT BUỘC:
                     q_norm = item["question_text"].strip().lower()
                     if q_norm in used_questions:
                         continue
-                    # Match chunk metadata for snippet & verified document_id
+                    # Match chunk metadata by both document_id and page_number first, then page fallback
+                    req_doc_id = item.get("source_document_id")
                     matched_chunk = next(
+                        (
+                            c for c in batch_chunks
+                            if req_doc_id and c.document_id == req_doc_id and c.page_number == item["source_page_number"]
+                        ),
+                        None,
+                    ) or next(
                         (
                             c for c in batch_chunks
                             if c.page_number == item["source_page_number"]

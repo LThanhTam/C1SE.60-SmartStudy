@@ -8,9 +8,12 @@ import {
   Clock,
   AlertCircle,
   RotateCcw,
-  RefreshCw
+  RefreshCw,
+  Loader2
 } from 'lucide-react';
 import { documentApi } from '../services/api';
+import { normalizeDocStatus } from '../utils/documentStatus';
+import type { CanonicalDocStatus } from '../utils/documentStatus';
 
 interface DocumentRowItem {
   id: number;
@@ -20,16 +23,21 @@ interface DocumentRowItem {
   chunks: number;
   size: string;
   uploadedAt: string;
-  status: 'PENDING' | 'UPLOADED' | 'PROCESSING' | 'INDEXED' | 'FAILED';
+  status: CanonicalDocStatus;
   errorMessage?: string;
   uploaderId?: string;
 }
 
-interface UploadQueueItem {
+interface ActiveUploadItem {
   key: string;
   filename: string;
   progress: number;
-  status: 'uploading' | 'indexed' | 'error';
+  detail: string;
+}
+
+interface FailedUploadItem {
+  key: string;
+  filename: string;
   detail: string;
   fileRef?: File;
 }
@@ -39,85 +47,84 @@ interface DocumentsViewProps {
   courseCode: string;
   courseTitle: string;
   isLecturerOrAdmin: boolean;
-  currentUserId?: string;
   onDocumentsMutated?: () => void;
 }
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
+
+function mapApiDocToRow(d: any): DocumentRowItem {
+  return {
+    id: Number(d.id),
+    filename: d.file_name,
+    title: d.title,
+    pages: d.total_pages ?? d.page_count ?? 0,
+    chunks: d.total_chunks ?? d.chunk_count ?? 0,
+    size: `${Math.max(0.05, (d.file_size || 0) / (1024 * 1024)).toFixed(2)} MB`,
+    uploadedAt: new Date(d.created_at || Date.now()).toLocaleString('vi-VN'),
+    status: normalizeDocStatus(d),
+    errorMessage: d.error_message || undefined,
+    uploaderId: d.uploader_id ? String(d.uploader_id) : undefined,
+  };
+}
 
 export const DocumentsView: React.FC<DocumentsViewProps> = ({
   courseId = 1,
   courseCode,
   courseTitle,
   isLecturerOrAdmin,
-  currentUserId,
   onDocumentsMutated,
 }) => {
   const [docs, setDocs] = useState<DocumentRowItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const [uploadQueue, setUploadQueue] = useState<UploadQueueItem[]>([]);
+  const [uploadingFiles, setUploadingFiles] = useState<ActiveUploadItem[]>([]);
+  const [failedUploads, setFailedUploads] = useState<FailedUploadItem[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [retryingId, setRetryingId] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const loadDocuments = useCallback(async () => {
+  const loadDocuments = useCallback(async (silent: boolean = false) => {
     if (!courseId) return;
-    setIsLoading(true);
+    if (!silent) setIsLoading(true);
     try {
       const data = await documentApi.getDocuments(courseId);
       if (Array.isArray(data)) {
-        setDocs(
-          data.map((d: any) => ({
-            id: d.id,
-            filename: d.file_name,
-            title: d.title,
-            pages: d.total_pages ?? d.page_count ?? 0,
-            chunks: d.total_chunks ?? d.chunk_count ?? 0,
-            size: `${Math.max(0.05, (d.file_size || 0) / (1024 * 1024)).toFixed(2)} MB`,
-            uploadedAt: new Date(d.created_at || Date.now()).toLocaleString('vi-VN'),
-            status: d.status,
-            errorMessage: d.error_message || undefined,
-            uploaderId: d.uploader_id ? String(d.uploader_id) : undefined,
-          }))
-        );
+        setDocs(data.map(mapApiDocToRow));
       }
     } catch (err: any) {
-      const detail = err.response?.data?.detail;
-      setErrorBanner(typeof detail === 'string' ? detail : 'Không thể tải danh sách tài liệu của môn học.');
+      if (!silent) {
+        const detail = err.response?.data?.detail;
+        setErrorBanner(typeof detail === 'string' ? detail : 'Không thể tải danh sách tài liệu của môn học.');
+      }
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   }, [courseId]);
 
   useEffect(() => {
+    setUploadingFiles([]);
+    setFailedUploads([]);
+    setErrorBanner(null);
+    setNotice(null);
+
     let cancelled = false;
     const initialFetch = async () => {
       if (!courseId) return;
+      setIsLoading(true);
       try {
         const data = await documentApi.getDocuments(courseId);
         if (!cancelled && Array.isArray(data)) {
-          setDocs(
-            data.map((d: any) => ({
-              id: d.id,
-              filename: d.file_name,
-              title: d.title,
-              pages: d.total_pages ?? d.page_count ?? 0,
-              chunks: d.total_chunks ?? d.chunk_count ?? 0,
-              size: `${Math.max(0.05, (d.file_size || 0) / (1024 * 1024)).toFixed(2)} MB`,
-              uploadedAt: new Date(d.created_at || Date.now()).toLocaleString('vi-VN'),
-              status: d.status,
-              errorMessage: d.error_message || undefined,
-              uploaderId: d.uploader_id ? String(d.uploader_id) : undefined,
-            }))
-          );
+          setDocs(data.map(mapApiDocToRow));
         }
       } catch (err: any) {
         if (!cancelled) {
           const detail = err.response?.data?.detail;
           setErrorBanner(typeof detail === 'string' ? detail : 'Không thể tải danh sách tài liệu của môn học.');
         }
+      } finally {
+        if (!cancelled) setIsLoading(false);
       }
     };
     initialFetch();
@@ -126,13 +133,15 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
     };
   }, [courseId]);
 
-  // Poll if any document is PROCESSING/PENDING
+  // Conditional polling every 2s ONLY while there are documents in uploading/processing state
+  const hasInProgressDocs = docs.some((d) => d.status === 'uploading' || d.status === 'processing');
   useEffect(() => {
-    const active = docs.some((d) => d.status === 'PROCESSING' || d.status === 'PENDING');
-    if (!active) return;
-    const interval = setInterval(loadDocuments, 2500);
+    if (!hasInProgressDocs) return;
+    const interval = setInterval(() => {
+      loadDocuments(true);
+    }, 2000);
     return () => clearInterval(interval);
-  }, [docs, loadDocuments]);
+  }, [hasInProgressDocs, loadDocuments]);
 
   const validateFileClientSide = (file: File): string | null => {
     if (!file.name.toLowerCase().endsWith('.pdf')) {
@@ -153,43 +162,32 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
     return null;
   };
 
-  const uploadSingleFile = async (file: File, existingKey?: string) => {
+  const uploadSingleFile = async (file: File, existingKey?: string): Promise<boolean> => {
     const itemKey = existingKey || `${file.name}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const clientError = validateFileClientSide(file);
 
     if (clientError) {
-      setUploadQueue((prev) => {
-        const filtered = prev.filter((q) => q.key !== itemKey);
-        return [
-          {
-            key: itemKey,
-            filename: file.name,
-            progress: 0,
-            status: 'error',
-            detail: clientError,
-          },
-          ...filtered,
-        ];
-      });
+      setFailedUploads((prev) => [
+        { key: itemKey, filename: file.name, detail: clientError },
+        ...prev.filter((f) => f.key !== itemKey),
+      ]);
       return false;
     }
 
-    setUploadQueue((prev) => {
-      const nextItem: UploadQueueItem = {
+    setFailedUploads((prev) => prev.filter((f) => f.key !== itemKey));
+    setUploadingFiles((prev) => [
+      {
         key: itemKey,
         filename: file.name,
         progress: 10,
-        status: 'uploading',
         detail: 'Đang tải file lên & kiểm tra chữ ký %PDF-...',
-        fileRef: file,
-      };
-      const exists = prev.some((q) => q.key === itemKey);
-      return exists ? prev.map((q) => (q.key === itemKey ? nextItem : q)) : [nextItem, ...prev];
-    });
+      },
+      ...prev.filter((u) => u.key !== itemKey),
+    ]);
 
     try {
       const created = await documentApi.uploadDocument(courseId, file, undefined, (pct) => {
-        setUploadQueue((prev) =>
+        setUploadingFiles((prev) =>
           prev.map((q) =>
             q.key === itemKey
               ? {
@@ -202,55 +200,60 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
         );
       });
 
-      setUploadQueue((prev) =>
-        prev.map((q) =>
-          q.key === itemKey
-            ? {
-                ...q,
-                progress: 100,
-                status: 'indexed',
-                detail: `Đã lập chỉ mục (${created.total_pages} trang • ${created.total_chunks} chunks)`,
-              }
-            : q
-        )
-      );
+      const mappedRow = mapApiDocToRow(created);
+      setDocs((prev) => [mappedRow, ...prev.filter((d) => d.id !== mappedRow.id)]);
       return true;
     } catch (err: any) {
       const detail = err.response?.data?.detail;
       const msg = typeof detail === 'string' ? detail : detail?.message || err.message || 'Lỗi không xác định khi lập chỉ mục.';
-      setUploadQueue((prev) =>
-        prev.map((q) =>
-          q.key === itemKey
-            ? {
-                ...q,
-                progress: 100,
-                status: 'error',
-                detail: msg,
-                fileRef: file,
-              }
-            : q
-        )
-      );
+      setFailedUploads((prev) => [
+        { key: itemKey, filename: file.name, detail: msg, fileRef: file },
+        ...prev.filter((f) => f.key !== itemKey),
+      ]);
       return false;
+    } finally {
+      setUploadingFiles((prev) => prev.filter((q) => q.key !== itemKey));
     }
   };
 
   const handleUploadFiles = async (files: File[]) => {
     if (!files.length) return;
     setErrorBanner(null);
+    setIsUploading(true);
 
     let successCount = 0;
-    for (const file of files) {
-      const ok = await uploadSingleFile(file);
-      if (ok) successCount++;
+    try {
+      for (const file of files) {
+        const ok = await uploadSingleFile(file);
+        if (ok) successCount++;
+      }
+
+      await loadDocuments(true);
+      if (onDocumentsMutated) onDocumentsMutated();
+
+      if (successCount > 0) {
+        setNotice(`Đã tải lên và lập chỉ mục thành công ${successCount}/${files.length} tài liệu PDF vào ChromaDB!`);
+        setTimeout(() => setNotice(null), 4000);
+      }
+    } finally {
+      setIsUploading(false);
     }
+  };
 
-    await loadDocuments();
-    if (onDocumentsMutated) onDocumentsMutated();
-
-    if (successCount > 0) {
-      setNotice(`Đã tải lên và lập chỉ mục thành công ${successCount}/${files.length} tài liệu PDF vào ChromaDB!`);
-      setTimeout(() => setNotice(null), 4000);
+  const handleRetryFailedUpload = async (item: FailedUploadItem) => {
+    if (!item.fileRef) return;
+    setIsUploading(true);
+    setErrorBanner(null);
+    try {
+      const ok = await uploadSingleFile(item.fileRef, item.key);
+      await loadDocuments(true);
+      if (ok) {
+        if (onDocumentsMutated) onDocumentsMutated();
+        setNotice(`Đã tải lên và lập chỉ mục thành công "${item.filename}"!`);
+        setTimeout(() => setNotice(null), 3500);
+      }
+    } finally {
+      setIsUploading(false);
     }
   };
 
@@ -267,14 +270,15 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
     setErrorBanner(null);
     try {
       const updated = await documentApi.reindexDocument(docId);
-      await loadDocuments();
+      const mapped = mapApiDocToRow(updated);
+      setDocs((prev) => prev.map((d) => (d.id === docId ? mapped : d)));
       if (onDocumentsMutated) onDocumentsMutated();
-      setNotice(`Đã lập chỉ mục lại "${filename}" (${updated.total_pages} trang • ${updated.total_chunks} chunks)!`);
+      setNotice(`Đã lập chỉ mục lại "${filename}" (${mapped.pages} trang • ${mapped.chunks} chunks)!`);
       setTimeout(() => setNotice(null), 3500);
     } catch (err: any) {
       const detail = err.response?.data?.detail;
       setErrorBanner(typeof detail === 'string' ? detail : `Không thể lập chỉ mục lại "${filename}".`);
-      await loadDocuments();
+      await loadDocuments(true);
     } finally {
       setRetryingId(null);
     }
@@ -306,7 +310,7 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
     }
   };
 
-  const indexedCount = docs.filter((d) => d.status === 'INDEXED').length;
+  const indexedCount = docs.filter((d) => d.status === 'indexed').length;
 
   return (
     <div style={{ flex: 1, overflowY: 'auto', padding: '24px 16px' }}>
@@ -352,7 +356,7 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
                 <FileText size={16} />
               </div>
               <h2 style={{ fontSize: '18px', fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>
-                Giáo Trình & Quản Lý Lập Chỉ Mục PDF
+                {isLecturerOrAdmin ? 'Quản Lý Giáo Trình & Lập Chỉ Mục PDF' : 'Giáo Trình & Tài Liệu Môn Học'}
               </h2>
             </div>
             <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: 0 }}>
@@ -363,7 +367,7 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <button
               type="button"
-              onClick={loadDocuments}
+              onClick={() => loadDocuments(false)}
               className="btn-academic btn-outline"
               style={{ padding: '5px 10px', fontSize: '12px' }}
               title="Làm mới danh sách"
@@ -371,17 +375,6 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
               <RefreshCw size={13} className={isLoading ? 'animate-spin' : ''} />
               <span>Làm mới</span>
             </button>
-            <div style={{
-              fontSize: '12px',
-              fontFamily: 'var(--font-mono)',
-              padding: '5px 10px',
-              borderRadius: '6px',
-              backgroundColor: 'var(--primary-subtle)',
-              color: 'var(--primary)',
-              border: '1px solid var(--border-color)'
-            }}>
-              {isLecturerOrAdmin ? 'Quyền: Giảng viên / Admin (Quản lý toàn bộ)' : 'Quyền: Sinh viên (Tải lên, Xem & Tải PDF)'}
-            </div>
           </div>
         </div>
 
@@ -419,45 +412,50 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
           </div>
         )}
 
-        {/* Drag & Drop Multi-PDF Upload Zone (Available for Students, Lecturers & Admins) */}
-        <div
-          onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
-          onDragLeave={() => setIsDragging(false)}
-          onDrop={handleDrop}
-          onClick={() => fileInputRef.current?.click()}
-          style={{
-            border: `2px dashed ${isDragging ? 'var(--primary)' : 'var(--border-strong)'}`,
-            borderRadius: '12px',
-            padding: '28px 20px',
-            textAlign: 'center',
-            backgroundColor: isDragging ? 'var(--primary-subtle)' : 'var(--bg-surface)',
-            transition: 'all 0.15s ease',
-            cursor: 'pointer'
-          }}
-        >
-          <div style={{
-            width: '44px',
-            height: '44px',
-            borderRadius: '10px',
-            backgroundColor: 'var(--primary-subtle)',
-            color: 'var(--primary)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            margin: '0 auto 12px auto'
-          }}>
-            <Upload size={22} />
+        {/* Drag & Drop Multi-PDF Upload Zone (Lecturer & Admin only) */}
+        {isLecturerOrAdmin && (
+          <div
+            onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={handleDrop}
+            onClick={() => !isUploading && fileInputRef.current?.click()}
+            style={{
+              border: `2px dashed ${isDragging ? 'var(--primary)' : 'var(--border-strong)'}`,
+              borderRadius: '12px',
+              padding: '28px 20px',
+              textAlign: 'center',
+              backgroundColor: isDragging ? 'var(--primary-subtle)' : 'var(--bg-surface)',
+              transition: 'all 0.15s ease',
+              cursor: isUploading ? 'wait' : 'pointer',
+              opacity: isUploading ? 0.8 : 1,
+            }}
+          >
+            <div style={{
+              width: '44px',
+              height: '44px',
+              borderRadius: '10px',
+              backgroundColor: 'var(--primary-subtle)',
+              color: 'var(--primary)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 auto 12px auto'
+            }}>
+              {isUploading ? <Loader2 size={22} className="animate-spin" /> : <Upload size={22} />}
+            </div>
+            <h3 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-main)', margin: '0 0 4px 0' }}>
+              {isUploading
+                ? 'Đang tải lên và lập chỉ mục PDF vào ChromaDB...'
+                : 'Kéo thả 1 hoặc nhiều file PDF vào đây hoặc nhấp để chọn từ máy tính'}
+            </h3>
+            <p style={{ fontSize: '12.5px', color: 'var(--text-muted)', margin: 0 }}>
+              Kiểm định chữ ký nhị phân <code>%PDF-</code>, chống trùng SHA-256, trích xuất PyMuPDF (NFKC) & lập chỉ mục ChromaDB • Tối đa 25MB/file
+            </p>
           </div>
-          <h3 style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-main)', margin: '0 0 4px 0' }}>
-            Kéo thả 1 hoặc nhiều file PDF vào đây hoặc nhấp để chọn từ máy tính
-          </h3>
-          <p style={{ fontSize: '12.5px', color: 'var(--text-muted)', margin: 0 }}>
-            Kiểm định chữ ký nhị phân <code>%PDF-</code>, chống trùng SHA-256, trích xuất PyMuPDF (NFKC) & lập chỉ mục ChromaDB • Tối đa 25MB/file
-          </p>
-        </div>
+        )}
 
-        {/* Active Upload Progress & Queue */}
-        {uploadQueue.length > 0 && (
+        {/* Active Uploads / Failed Uploads Queue */}
+        {(uploadingFiles.length > 0 || failedUploads.length > 0) && (
           <div style={{
             backgroundColor: 'var(--bg-surface)',
             border: '1px solid var(--border-color)',
@@ -469,37 +467,65 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>
-                Tiến trình tải lên & xử lý gần đây ({uploadQueue.length})
+                Tiến trình tải lên ({uploadingFiles.length} đang xử lý{failedUploads.length > 0 ? ` • ${failedUploads.length} lỗi` : ''})
               </span>
-              <button
-                type="button"
-                onClick={() => setUploadQueue([])}
-                className="btn-academic btn-subtle"
-                style={{ padding: '2px 8px', fontSize: '11.5px' }}
-              >
-                Ẩn nhật ký
-              </button>
+              {uploadingFiles.length === 0 && (
+                <button
+                  type="button"
+                  onClick={() => setFailedUploads([])}
+                  className="btn-academic btn-subtle"
+                  style={{ padding: '2px 8px', fontSize: '11.5px' }}
+                >
+                  Ẩn lỗi
+                </button>
+              )}
             </div>
-            {uploadQueue.map((item) => (
+
+            {uploadingFiles.map((item) => (
               <div
                 key={item.key}
                 style={{
                   padding: '10px 12px',
                   borderRadius: '8px',
-                  backgroundColor: item.status === 'error' ? 'var(--danger-bg)' : item.status === 'indexed' ? 'var(--success-bg)' : 'var(--bg-main)',
-                  border: `1px solid ${item.status === 'error' ? 'var(--danger-border)' : item.status === 'indexed' ? 'var(--success-border)' : 'var(--border-color)'}`,
+                  backgroundColor: 'var(--bg-main)',
+                  border: '1px solid var(--border-color)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                  <strong style={{ fontSize: '12.5px', color: 'var(--text-main)' }}>{item.filename}</strong>
+                  <span className="font-mono" style={{ fontSize: '11.5px', color: 'var(--primary)' }}>
+                    {item.progress}%
+                  </span>
+                </div>
+                <div style={{ height: '5px', backgroundColor: 'var(--border-color)', borderRadius: '9999px', overflow: 'hidden', marginBottom: '4px' }}>
+                  <div style={{ height: '100%', width: `${item.progress}%`, backgroundColor: 'var(--primary)', transition: 'width 0.25s ease' }} />
+                </div>
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                  {item.detail}
+                </div>
+              </div>
+            ))}
+
+            {failedUploads.map((item) => (
+              <div
+                key={item.key}
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: '8px',
+                  backgroundColor: 'var(--danger-bg)',
+                  border: '1px solid var(--danger-border)',
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
                   <strong style={{ fontSize: '12.5px', color: 'var(--text-main)' }}>{item.filename}</strong>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span className="font-mono" style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
-                      {item.status === 'uploading' ? `${item.progress}%` : item.status === 'indexed' ? 'HOÀN TẤT' : 'THẤT BẠI'}
+                    <span className="font-mono" style={{ fontSize: '11.5px', color: 'var(--danger-text)' }}>
+                      THẤT BẠI
                     </span>
-                    {item.status === 'error' && item.fileRef && (
+                    {item.fileRef && (
                       <button
                         type="button"
-                        onClick={() => uploadSingleFile(item.fileRef!, item.key)}
+                        onClick={() => handleRetryFailedUpload(item)}
                         className="btn-academic btn-outline"
                         style={{ padding: '2px 8px', fontSize: '11px', height: '24px' }}
                       >
@@ -509,15 +535,7 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
                     )}
                   </div>
                 </div>
-                {item.status === 'uploading' && (
-                  <div style={{ height: '5px', backgroundColor: 'var(--border-color)', borderRadius: '9999px', overflow: 'hidden', marginBottom: '4px' }}>
-                    <div style={{ height: '100%', width: `${item.progress}%`, backgroundColor: 'var(--primary)', transition: 'width 0.25s ease' }} />
-                  </div>
-                )}
-                <div style={{
-                  fontSize: '12px',
-                  color: item.status === 'error' ? 'var(--danger-text)' : item.status === 'indexed' ? 'var(--success-text)' : 'var(--text-muted)'
-                }}>
+                <div style={{ fontSize: '12px', color: 'var(--danger-text)' }}>
                   {item.detail}
                 </div>
               </div>
@@ -535,9 +553,6 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
           <div style={{ padding: '14px 18px', borderBottom: '1px solid var(--border-color)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-main)' }}>
               Danh sách tài liệu môn học ({docs.length})
-            </span>
-            <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
-              Vector Store: ChromaDB (Cosine)
             </span>
           </div>
 
@@ -584,7 +599,7 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
                         {doc.size}
                       </td>
                       <td style={{ padding: '12px 18px' }}>
-                        {doc.status === 'INDEXED' && (
+                        {doc.status === 'indexed' && (
                           <span style={{
                             display: 'inline-flex',
                             alignItems: 'center',
@@ -597,7 +612,7 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
                             <span>Đã lập chỉ mục ({doc.pages} trang • {doc.chunks} chunks)</span>
                           </span>
                         )}
-                        {(doc.status === 'PROCESSING' || doc.status === 'PENDING' || doc.status === 'UPLOADED') && (
+                        {(doc.status === 'uploading' || doc.status === 'processing') && (
                           <span style={{
                             display: 'inline-flex',
                             alignItems: 'center',
@@ -607,10 +622,10 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
                             fontWeight: 500
                           }}>
                             <Clock size={14} className="animate-spin" />
-                            <span>Đang xử lý...</span>
+                            <span>{doc.status === 'uploading' ? 'Đang tải lên...' : 'Đang xử lý...'}</span>
                           </span>
                         )}
-                        {doc.status === 'FAILED' && (
+                        {doc.status === 'failed' && (
                           <div>
                             <span style={{
                               display: 'inline-flex',
@@ -632,49 +647,44 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
                         )}
                       </td>
                       <td style={{ padding: '12px 18px', textAlign: 'right' }}>
-                        {(() => {
-                          const canManageDoc = isLecturerOrAdmin || Boolean(currentUserId && doc.uploaderId === currentUserId);
-                          return (
-                            <div style={{ display: 'inline-flex', gap: '6px' }}>
-                              {canManageDoc && doc.status === 'FAILED' && (
-                                <button
-                                  type="button"
-                                  disabled={retryingId === doc.id}
-                                  onClick={() => handleReindex(doc.id, doc.filename)}
-                                  className="btn-academic btn-outline"
-                                  style={{ padding: '4px 10px', fontSize: '12px', height: '28px', color: 'var(--primary)' }}
-                                  title="Thử lại lập chỉ mục"
-                                >
-                                  <RotateCcw size={13} className={retryingId === doc.id ? 'animate-spin' : ''} />
-                                  <span>Thử lại</span>
-                                </button>
-                              )}
+                        <div style={{ display: 'inline-flex', gap: '6px' }}>
+                          {isLecturerOrAdmin && doc.status === 'failed' && (
+                            <button
+                              type="button"
+                              disabled={retryingId === doc.id}
+                              onClick={() => handleReindex(doc.id, doc.filename)}
+                              className="btn-academic btn-outline"
+                              style={{ padding: '4px 10px', fontSize: '12px', height: '28px', color: 'var(--primary)' }}
+                              title="Thử lại lập chỉ mục"
+                            >
+                              <RotateCcw size={13} className={retryingId === doc.id ? 'animate-spin' : ''} />
+                              <span>Thử lại</span>
+                            </button>
+                          )}
 
-                              <button
-                                type="button"
-                                onClick={() => handleDownload(doc.id, doc.filename)}
-                                className="btn-academic btn-outline"
-                                style={{ padding: '4px 10px', fontSize: '12px', height: '28px' }}
-                                title="Tải về file PDF gốc"
-                              >
-                                <Download size={13} />
-                                <span>Tải PDF</span>
-                              </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDownload(doc.id, doc.filename)}
+                            className="btn-academic btn-outline"
+                            style={{ padding: '4px 10px', fontSize: '12px', height: '28px' }}
+                            title="Tải về file PDF gốc"
+                          >
+                            <Download size={13} />
+                            <span>Tải PDF</span>
+                          </button>
 
-                              {canManageDoc && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleDelete(doc.id, doc.filename)}
-                                  className="btn-academic btn-outline"
-                                  style={{ padding: '4px 8px', fontSize: '12px', height: '28px', color: 'var(--danger-text)' }}
-                                  title="Xóa tài liệu khỏi DB, ổ đĩa & ChromaDB"
-                                >
-                                  <Trash2 size={13} />
-                                </button>
-                              )}
-                            </div>
-                          );
-                        })()}
+                          {isLecturerOrAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(doc.id, doc.filename)}
+                              className="btn-academic btn-outline"
+                              style={{ padding: '4px 8px', fontSize: '12px', height: '28px', color: 'var(--danger-text)' }}
+                              title="Xóa tài liệu khỏi DB, ổ đĩa & ChromaDB"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}

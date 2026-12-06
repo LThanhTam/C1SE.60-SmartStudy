@@ -38,8 +38,9 @@ class DocumentResponse(DocumentBase):
     def lifecycle_status(self) -> str:
         raw = self.status.value if hasattr(self.status, "value") else str(self.status)
         mapping = {
-            "UPLOADED": "pending",
-            "PENDING": "pending",
+            "UPLOADING": "uploading",
+            "UPLOADED": "uploading",
+            "PENDING": "uploading",
             "PROCESSING": "processing",
             "INDEXED": "indexed",
             "FAILED": "failed",
@@ -47,3 +48,13 @@ class DocumentResponse(DocumentBase):
         return mapping.get(raw.upper(), raw.lower())
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class DocumentPageContentResponse(BaseModel):
+    document_id: int
+    document_name: str
+    page_number: int
+    total_pages: int
+    full_text: str
+    char_count: int
+    source: str

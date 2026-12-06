@@ -1,11 +1,9 @@
 import json
-import os
 import re
 from collections import defaultdict
 from typing import List, Dict, Any, Optional
-import httpx
 
-from app.config import settings
+from app.rag.generator import call_configured_llm
 from app.schemas.quiz import QuestionResultItem, StudyAdviceResponse, WeakTopicItem
 
 
@@ -34,17 +32,6 @@ class StudyAdvisorService:
         score_10: float,
         weak_stats: List[Dict[str, Any]],
     ) -> Optional[Dict[str, Any]]:
-        if os.environ.get("TESTING") == "1":
-            return None
-
-        provider = settings.LLM_PROVIDER.lower()
-        if provider not in ("openai", "gemini"):
-            return None
-        if provider == "openai" and not settings.OPENAI_API_KEY:
-            return None
-        if provider == "gemini" and not settings.GEMINI_API_KEY:
-            return None
-
         stats_json = json.dumps(weak_stats, ensure_ascii=False, indent=2)
         prompt = f"""Bạn là Cố vấn Học tập AI (Academic Study Advisor) của hệ thống SmartStudy AI.
 Sinh viên vừa hoàn thành bài kiểm tra trắc nghiệm với kết quả: {score}/{total} câu đúng ({score_10}/10 điểm).
@@ -65,45 +52,20 @@ Hãy trả về DUY NHẤT một JSON Object theo cấu trúc sau (tiếng Việ
   ]
 }}
 """
+        raw_text = call_configured_llm(
+            system_instruction="Bạn là Cố vấn Học tập AI. Luôn trả về duy nhất JSON Object hợp lệ.",
+            user_prompt=prompt,
+            temperature=0.2,
+            max_tokens=1024,
+            timeout=25.0,
+        )
+        if not raw_text:
+            return None
         try:
-            raw_text = ""
-            if provider == "openai":
-                with httpx.Client(timeout=25.0) as client:
-                    res = client.post(
-                        "https://api.openai.com/v1/chat/completions",
-                        headers={
-                            "Authorization": f"Bearer {settings.OPENAI_API_KEY}",
-                            "Content-Type": "application/json",
-                        },
-                        json={
-                            "model": settings.OPENAI_MODEL or "gpt-4o-mini",
-                            "temperature": 0.2,
-                            "messages": [{"role": "user", "content": prompt}],
-                        },
-                    )
-                    if res.status_code == 200:
-                        raw_text = res.json()["choices"][0]["message"]["content"]
-            elif provider == "gemini":
-                gemini_model = settings.GEMINI_MODEL or "gemini-2.0-flash"
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/{gemini_model}:generateContent?key={settings.GEMINI_API_KEY}"
-                with httpx.Client(timeout=25.0) as client:
-                    res = client.post(
-                        url,
-                        json={
-                            "contents": [{"parts": [{"text": prompt}]}],
-                            "generationConfig": {"temperature": 0.2, "maxOutputTokens": 1024},
-                        },
-                    )
-                    if res.status_code == 200:
-                        cands = res.json().get("candidates", [])
-                        if cands:
-                            raw_text = cands[0].get("content", {}).get("parts", [{}])[0].get("text", "")
-
-            if raw_text:
-                cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text.strip(), flags=re.IGNORECASE)
-                obj_match = re.search(r"\{[\s\S]*\}", cleaned)
-                if obj_match:
-                    return json.loads(obj_match.group(0))
+            cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text.strip(), flags=re.IGNORECASE)
+            obj_match = re.search(r"\{[\s\S]*\}", cleaned)
+            if obj_match:
+                return json.loads(obj_match.group(0))
         except Exception:
             return None
         return None

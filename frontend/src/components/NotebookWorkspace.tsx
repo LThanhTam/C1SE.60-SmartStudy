@@ -5,12 +5,12 @@ import { ChatView } from './ChatView';
 import { ContextualInspector } from './ContextualInspector';
 import type { CitationData } from './CitationDrawer';
 import { documentApi } from '../services/api';
+import { normalizeDocStatus } from '../utils/documentStatus';
 
 interface NotebookWorkspaceProps {
   courseCode: string;
   courseTitle: string;
   isLecturerOrAdmin: boolean;
-  currentUserId?: string;
   activeSessionTitle?: string;
   onNewSession?: () => void;
   showToast?: (msg: string) => void;
@@ -31,7 +31,6 @@ export const NotebookWorkspace: React.FC<NotebookWorkspaceProps> = ({
   courseCode,
   courseTitle,
   isLecturerOrAdmin,
-  currentUserId,
   activeSessionTitle,
   onNewSession,
   showToast,
@@ -49,7 +48,6 @@ export const NotebookWorkspace: React.FC<NotebookWorkspaceProps> = ({
   const [leftPaneCollapsed, setLeftPaneCollapsed] = useState(false);
 
   const [rightPaneOpen, setRightPaneOpen] = useState(false);
-  const [rightPaneTab, setRightPaneTab] = useState<'sources' | 'studio'>('sources');
   const [activeCitation, setActiveCitation] = useState<CitationData | null>(null);
   const [selectedDocForDetails, setSelectedDocForDetails] = useState<SourceDocumentItem | null>(null);
 
@@ -64,7 +62,7 @@ export const NotebookWorkspace: React.FC<NotebookWorkspaceProps> = ({
     chunks: d.total_chunks ?? d.chunk_count ?? 0,
     size: `${Math.max(0.1, (d.file_size || 0) / (1024 * 1024)).toFixed(2)} MB`,
     uploadedAt: new Date(d.created_at || Date.now()).toLocaleDateString('vi-VN'),
-    status: d.status === 'INDEXED' ? 'indexed' : d.status === 'FAILED' ? 'error' : 'processing',
+    status: normalizeDocStatus(d),
     errorMessage: d.error_message || undefined,
     uploaderId: d.uploader_id ? String(d.uploader_id) : undefined,
   });
@@ -117,15 +115,15 @@ export const NotebookWorkspace: React.FC<NotebookWorkspaceProps> = ({
     };
   }, [courseId, documentsRefreshKey]);
 
-  // Poll if any document is currently in processing state
+  // Conditional polling every 2s ONLY while any document is uploading/processing
+  const hasInProgressDocs = documents.some((d) => d.status === 'uploading' || d.status === 'processing');
   useEffect(() => {
-    const hasProcessing = documents.some((d) => d.status === 'processing');
-    if (!hasProcessing) return;
+    if (!hasInProgressDocs) return;
     const timer = setInterval(() => {
       fetchCourseDocuments(true);
-    }, 2500);
+    }, 2000);
     return () => clearInterval(timer);
-  }, [documents, fetchCourseDocuments]);
+  }, [hasInProgressDocs, fetchCourseDocuments]);
 
   const handleToggleDoc = (docId: string) => {
     setSelectedDocIds((prev) => {
@@ -147,14 +145,12 @@ export const NotebookWorkspace: React.FC<NotebookWorkspaceProps> = ({
   const handleSelectDocDetails = (doc: SourceDocumentItem) => {
     setSelectedDocForDetails(doc);
     setActiveCitation(null);
-    setRightPaneTab('sources');
     setRightPaneOpen(true);
   };
 
   const handleOpenCitation = (c: CitationData) => {
     setActiveCitation(c);
     setSelectedDocForDetails(null);
-    setRightPaneTab('sources');
     setRightPaneOpen(true);
   };
 
@@ -185,48 +181,47 @@ export const NotebookWorkspace: React.FC<NotebookWorkspaceProps> = ({
     let uploadedOk = 0;
     const errors: string[] = [];
 
-    for (let idx = 0; idx < files.length; idx++) {
-      const file = files[idx];
-      const prefix = files.length > 1 ? `[${idx + 1}/${files.length}] ` : '';
-      setUploadProgress(10);
-      setUploadStage(`${prefix}Đang tải lên & bóc tách "${file.name}"...`);
+    try {
+      for (let idx = 0; idx < files.length; idx++) {
+        const file = files[idx];
+        const prefix = files.length > 1 ? `[${idx + 1}/${files.length}] ` : '';
+        setUploadProgress(10);
+        setUploadStage(`${prefix}Đang tải lên & bóc tách "${file.name}"...`);
 
-      try {
-        const res = await documentApi.uploadDocument(courseId, file, undefined, (pct) => {
-          setUploadProgress(pct);
-          if (pct >= 80) {
-            setUploadStage(`${prefix}Đang tạo Embeddings & nạp ChromaDB cho "${file.name}"...`);
+        try {
+          const res = await documentApi.uploadDocument(courseId, file, undefined, (pct) => {
+            setUploadProgress(pct);
+            if (pct >= 80) {
+              setUploadStage(`${prefix}Đang tạo Embeddings & nạp ChromaDB cho "${file.name}"...`);
+            }
+          });
+          uploadedOk++;
+
+          // Upsert newly uploaded document immediately into Sources Panel and select it for RAG Chat
+          const mapped = mapBackendDoc(res);
+          setDocuments((prev) => [mapped, ...prev.filter((d) => d.id !== mapped.id)]);
+          if (mapped.status === 'indexed') {
+            setSelectedDocIds((prev) => new Set([...prev, mapped.id]));
           }
-        });
-        setUploadProgress(100);
-        setUploadStage(`${prefix}Hoàn tất (${res.total_pages} trang • ${res.total_chunks} chunks)`);
-        uploadedOk++;
-
-        // Automatically refresh and auto-select newly indexed document
-        await fetchCourseDocuments(true);
-        if (res?.id) {
-          setSelectedDocIds((prev) => new Set([...prev, String(res.id)]));
+        } catch (err: any) {
+          const detail = err.response?.data?.detail;
+          const msg = typeof detail === 'string' ? detail : detail?.message || err.message || 'Lỗi tải lên tài liệu.';
+          errors.push(`${file.name}: ${msg}`);
         }
-      } catch (err: any) {
-        const detail = err.response?.data?.detail;
-        const msg = typeof detail === 'string' ? detail : detail?.message || err.message || 'Lỗi tải lên tài liệu.';
-        errors.push(`${file.name}: ${msg}`);
-        await fetchCourseDocuments(true);
       }
-    }
 
-    if (onDocumentsMutated) onDocumentsMutated();
+      await fetchCourseDocuments(true);
+      if (onDocumentsMutated) onDocumentsMutated();
 
-    if (errors.length > 0) {
-      setUploadError(errors.join(' | '));
-    } else if (uploadedOk > 0 && showToast) {
-      showToast(`Đã lập chỉ mục thành công ${uploadedOk} tài liệu PDF mới!`);
-    }
-
-    setTimeout(() => {
+      if (errors.length > 0) {
+        setUploadError(errors.join(' | '));
+      } else if (uploadedOk > 0 && showToast) {
+        showToast(`Đã lập chỉ mục thành công ${uploadedOk} tài liệu PDF mới!`);
+      }
+    } finally {
       setUploadProgress(null);
       setUploadStage('');
-    }, 900);
+    }
   };
 
   const handleRetryDoc = async (docId: string) => {
@@ -237,12 +232,12 @@ export const NotebookWorkspace: React.FC<NotebookWorkspaceProps> = ({
     setUploadStage('Đang thử lại lập chỉ mục vector...');
     try {
       const res = await documentApi.reindexDocument(numId);
-      setUploadProgress(100);
-      setUploadStage('Lập chỉ mục lại thành công!');
-      await fetchCourseDocuments(true);
-      if (res?.id) {
-        setSelectedDocIds((prev) => new Set([...prev, String(res.id)]));
+      const mapped = mapBackendDoc(res);
+      setDocuments((prev) => prev.map((d) => (d.id === mapped.id ? mapped : d)));
+      if (mapped.status === 'indexed') {
+        setSelectedDocIds((prev) => new Set([...prev, mapped.id]));
       }
+      await fetchCourseDocuments(true);
       if (onDocumentsMutated) onDocumentsMutated();
       if (showToast) showToast(`Đã lập chỉ mục lại tài liệu "${res.file_name}" thành công!`);
     } catch (err: any) {
@@ -250,10 +245,8 @@ export const NotebookWorkspace: React.FC<NotebookWorkspaceProps> = ({
       setUploadError(typeof detail === 'string' ? detail : 'Thử lại lập chỉ mục thất bại.');
       await fetchCourseDocuments(true);
     } finally {
-      setTimeout(() => {
-        setUploadProgress(null);
-        setUploadStage('');
-      }, 800);
+      setUploadProgress(null);
+      setUploadStage('');
     }
   };
 
@@ -294,7 +287,6 @@ export const NotebookWorkspace: React.FC<NotebookWorkspaceProps> = ({
         onDeselectAll={handleDeselectAll}
         onSelectDocDetails={handleSelectDocDetails}
         isLecturerOrAdmin={isLecturerOrAdmin}
-        currentUserId={currentUserId}
         onUploadPdfs={handleUploadPdfs}
         onRetryDoc={handleRetryDoc}
         onDeleteDoc={handleDeleteDoc}
@@ -313,10 +305,6 @@ export const NotebookWorkspace: React.FC<NotebookWorkspaceProps> = ({
         selectedDocIds={selectedDocIds}
         totalDocsCount={documents.filter((d) => d.status === 'indexed').length}
         onNewSession={onNewSession}
-        onOpenStudyStudio={() => {
-          setRightPaneTab('studio');
-          setRightPaneOpen(true);
-        }}
         courseId={courseId}
         activeSessionId={activeSessionId}
         onSessionCreated={onSessionCreated}
@@ -327,15 +315,10 @@ export const NotebookWorkspace: React.FC<NotebookWorkspaceProps> = ({
       <ContextualInspector
         isOpen={rightPaneOpen}
         onClose={() => setRightPaneOpen(false)}
-        activeTab={rightPaneTab}
-        onChangeTab={setRightPaneTab}
         activeCitation={activeCitation}
         selectedDocForDetails={selectedDocForDetails}
         onOpenFullCitation={onOpenFullCitation}
-        selectedDocIds={selectedDocIds}
-        documents={documents}
         courseCode={courseCode}
-        courseId={courseId}
       />
     </div>
   );

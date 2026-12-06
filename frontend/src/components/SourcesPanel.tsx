@@ -15,6 +15,8 @@ import {
   RotateCcw
 } from 'lucide-react';
 
+import type { CanonicalDocStatus } from '../utils/documentStatus';
+
 export interface SourceDocumentItem {
   id: string;
   filename: string;
@@ -22,7 +24,7 @@ export interface SourceDocumentItem {
   chunks: number;
   size: string;
   uploadedAt: string;
-  status: 'indexed' | 'processing' | 'error';
+  status: CanonicalDocStatus;
   errorMessage?: string;
   uploaderId?: string;
 }
@@ -35,7 +37,6 @@ interface SourcesPanelProps {
   onDeselectAll: () => void;
   onSelectDocDetails: (doc: SourceDocumentItem) => void;
   isLecturerOrAdmin: boolean;
-  currentUserId?: string;
   onUploadPdfs: (files: File[]) => void;
   onRetryDoc?: (id: string) => void;
   onDeleteDoc: (id: string) => void;
@@ -54,7 +55,6 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
   onDeselectAll,
   onSelectDocDetails,
   isLecturerOrAdmin,
-  currentUserId,
   onUploadPdfs,
   onRetryDoc,
   onDeleteDoc,
@@ -144,7 +144,7 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
                   borderRadius: '6px',
                   border: isChecked ? '1.5px solid var(--primary)' : '1px solid var(--border-color)',
                   backgroundColor: isChecked ? 'var(--primary-subtle)' : 'var(--bg-main)',
-                  color: doc.status === 'error' ? 'var(--danger-text)' : isChecked ? 'var(--primary)' : 'var(--text-muted)',
+                  color: doc.status === 'failed' ? 'var(--danger-text)' : isChecked ? 'var(--primary)' : 'var(--text-muted)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -165,21 +165,23 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
     <aside
       className="sources-panel"
       aria-label="Bảng tài liệu bài giảng nguồn"
-      onDragOver={(e) => {
+      onDragOver={isLecturerOrAdmin ? (e) => {
         e.preventDefault();
         setIsDragging(true);
-      }}
-      onDragLeave={() => setIsDragging(false)}
-      onDrop={handleDrop}
+      } : undefined}
+      onDragLeave={isLecturerOrAdmin ? () => setIsDragging(false) : undefined}
+      onDrop={isLecturerOrAdmin ? handleDrop : undefined}
     >
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept=".pdf,application/pdf"
-        multiple
-        style={{ display: 'none' }}
-        onChange={handleFileChange}
-      />
+      {isLecturerOrAdmin && (
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".pdf,application/pdf"
+          multiple
+          style={{ display: 'none' }}
+          onChange={handleFileChange}
+        />
+      )}
 
       {/* Header */}
       <div style={{
@@ -256,29 +258,31 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
         </span>
       </div>
 
-      {/* Drag & Drop + Multi-file Upload Zone (Available for Students, Lecturers & Admins) */}
-      <div style={{ padding: '10px 12px', borderBottom: '1px solid var(--border-subtle)' }}>
-        <div
-          onClick={() => fileInputRef.current?.click()}
-          style={{
-            border: `1.5px dashed ${isDragging ? 'var(--primary)' : 'var(--border-strong)'}`,
-            backgroundColor: isDragging ? 'var(--primary-subtle)' : 'var(--bg-main)',
-            borderRadius: '8px',
-            padding: '10px',
-            textAlign: 'center',
-            cursor: 'pointer',
-            transition: 'all 0.15s ease'
-          }}
-        >
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--primary)', fontWeight: 600, fontSize: '12.5px' }}>
-            <Upload size={14} />
-            <span>+ Tải lên / Kéo thả PDF</span>
-          </div>
-          <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginTop: '2px' }}>
-            Hỗ trợ chọn nhiều file • Tối đa 25MB/file
+      {/* Drag & Drop + Multi-file Upload Zone (Lecturer & Admin only) */}
+      {isLecturerOrAdmin && (
+        <div style={{ padding: '10px 12px', borderBottom: '1px solid var(--border-subtle)' }}>
+          <div
+            onClick={() => fileInputRef.current?.click()}
+            style={{
+              border: `1.5px dashed ${isDragging ? 'var(--primary)' : 'var(--border-strong)'}`,
+              backgroundColor: isDragging ? 'var(--primary-subtle)' : 'var(--bg-main)',
+              borderRadius: '8px',
+              padding: '10px',
+              textAlign: 'center',
+              cursor: 'pointer',
+              transition: 'all 0.15s ease'
+            }}
+          >
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--primary)', fontWeight: 600, fontSize: '12.5px' }}>
+              <Upload size={14} />
+              <span>+ Tải lên / Kéo thả PDF</span>
+            </div>
+            <div style={{ fontSize: '11px', color: 'var(--text-dim)', marginTop: '2px' }}>
+              Hỗ trợ chọn nhiều file • Tối đa 25MB/file
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Ingestion Progress Notice */}
       {uploadProgress !== null && uploadProgress !== undefined && (
@@ -342,14 +346,16 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
             <Layers size={28} style={{ margin: '0 auto 10px', opacity: 0.5 }} />
             <p style={{ margin: 0, fontWeight: 500 }}>Chưa có tài liệu nào trong môn học này.</p>
             <p style={{ margin: '6px 0 0', fontSize: '12px', color: 'var(--text-dim)' }}>
-              Kéo thả hoặc bấm "+ Tải lên / Kéo thả PDF" để lập chỉ mục tài liệu học tập.
+              {isLecturerOrAdmin
+                ? 'Kéo thả hoặc bấm "+ Tải lên / Kéo thả PDF" để lập chỉ mục tài liệu học tập.'
+                : 'Giảng viên chưa tải lên tài liệu nào cho môn học này.'}
             </p>
           </div>
         ) : (
           documents.map((doc) => {
             const isIndexed = doc.status === 'indexed';
             const isChecked = isIndexed && selectedDocIds.has(doc.id);
-            const canManageDoc = isLecturerOrAdmin || Boolean(currentUserId && doc.uploaderId === currentUserId);
+            const canManageDoc = isLecturerOrAdmin;
             return (
               <div
                 key={doc.id}
@@ -359,8 +365,8 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
                   gap: '10px',
                   padding: '9px 10px',
                   borderRadius: '8px',
-                  backgroundColor: doc.status === 'error' ? 'var(--danger-bg)' : isChecked ? 'var(--bg-main)' : 'transparent',
-                  border: doc.status === 'error'
+                  backgroundColor: doc.status === 'failed' ? 'var(--danger-bg)' : isChecked ? 'var(--bg-main)' : 'transparent',
+                  border: doc.status === 'failed'
                     ? '1px solid var(--danger-border)'
                     : isChecked
                     ? '1px solid var(--border-color)'
@@ -412,9 +418,9 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
                         <FileCheck2 size={11} />
                         Đã lập chỉ mục ({doc.pages} trang • {doc.chunks} chunks)
                       </span>
-                    ) : doc.status === 'processing' ? (
+                    ) : doc.status === 'uploading' || doc.status === 'processing' ? (
                       <span style={{ color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', gap: '3px', fontWeight: 500 }}>
-                        <Loader2 size={11} className="animate-spin" /> Đang xử lý...
+                        <Loader2 size={11} className="animate-spin" /> {doc.status === 'uploading' ? 'Đang tải lên...' : 'Đang xử lý...'}
                       </span>
                     ) : (
                       <span style={{ color: 'var(--danger-text)', display: 'inline-flex', alignItems: 'center', gap: '3px', fontWeight: 500 }}>
@@ -425,7 +431,7 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
-                  {doc.status === 'error' && canManageDoc && onRetryDoc && (
+                  {doc.status === 'failed' && canManageDoc && onRetryDoc && (
                     <button
                       type="button"
                       onClick={() => onRetryDoc(doc.id)}

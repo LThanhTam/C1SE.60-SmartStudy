@@ -13,7 +13,18 @@ export interface User {
   role_id: number;
   is_active: boolean;
   created_at: string;
+  updated_at?: string;
+  student_code?: string | null;
+  phone?: string | null;
+  department?: string | null;
   role?: Role;
+}
+
+export interface UpdateProfilePayload {
+  full_name: string;
+  student_code?: string | null;
+  phone?: string | null;
+  department?: string | null;
 }
 
 export interface TokenResponse {
@@ -68,9 +79,18 @@ export interface DocumentItem {
   mime_type: string;
   total_pages: number;
   total_chunks: number;
-  status: 'UPLOADED' | 'PROCESSING' | 'INDEXED' | 'FAILED';
+  status: 'UPLOADING' | 'PENDING' | 'UPLOADED' | 'PROCESSING' | 'INDEXED' | 'FAILED';
+  lifecycle_status?: 'uploading' | 'processing' | 'indexed' | 'failed';
   error_message?: string;
   created_at: string;
+}
+
+export interface RAGConfig {
+  cosine_threshold: number;
+  top_k: number;
+  chunk_size: number;
+  chunk_overlap: number;
+  updated_at?: string;
 }
 
 export interface Citation {

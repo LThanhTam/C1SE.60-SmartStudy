@@ -11,6 +11,7 @@ from app.initial_data import init_db
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    settings.validate_runtime_security()
     # Startup: ensure tables exist and seed default roles/admin
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()

@@ -232,3 +232,70 @@ def test_concurrent_chat_load_and_latency(client: TestClient, auth_context: dict
 
     avg_latency = sum(latencies) / len(latencies)
     assert avg_latency < 500  # Capstone target < 4000ms
+
+
+def test_citation_snippet_untruncated_and_full_page_endpoint(client: TestClient, auth_context: dict):
+    from app.rag.generator import GroundedAnswerGenerator
+    from app.rag.retriever import RetrievedChunk
+
+    # 1. Verify citation snippet is NOT truncated at 300 characters when chunk > 300 chars
+    long_text = (
+        "Scrum là một khung làm việc Agile giúp nhóm phát triển sản phẩm phức tạp theo từng phân đoạn ngắn. "
+        * 6
+    ).strip()
+    assert len(long_text) > 350
+
+    gen = GroundedAnswerGenerator()
+    chunk = RetrievedChunk(
+        text=long_text,
+        doc_name="Software_Engineering_Requirements_CMU.pdf",
+        document_id=1,
+        page_number=2,
+        chunk_index=0,
+        similarity_score=0.92,
+        token_count=len(long_text.split()),
+    )
+    res = gen.generate(query="Scrum là gì?", chunks=[chunk])
+    assert len(res["citations"]) == 1
+    assert res["citations"][0]["snippet"] == long_text
+    assert not res["citations"][0]["snippet"].endswith("...")
+
+    # 2. Verify GET /api/v1/documents/{doc_id}/pages/{page_number} returns full untruncated page text
+    course_id = auth_context["course_id"]
+    headers = auth_context["student_headers"]
+    docs_res = client.get(f"/api/v1/courses/{course_id}/documents", headers=headers)
+    assert docs_res.status_code == 200
+    doc_id = docs_res.json()[0]["id"]
+
+    page_res = client.get(f"/api/v1/documents/{doc_id}/pages/2", headers=headers)
+    assert page_res.status_code == 200
+    page_data = page_res.json()
+    assert page_data["document_id"] == doc_id
+    assert page_data["page_number"] == 2
+    assert page_data["total_pages"] == 5
+    assert page_data["char_count"] == len(page_data["full_text"])
+    assert page_data["char_count"] > 300
+    assert page_data["source"] == "pdf"
+
+    # 3. Verify 404 when page_number is out of range
+    oob_res = client.get(f"/api/v1/documents/{doc_id}/pages/99", headers=headers)
+    assert oob_res.status_code == 404
+
+    # 4. Verify 403 for unenrolled student
+    client.post(
+        "/api/v1/auth/register-student",
+        json={
+            "full_name": "Sinh viên Ngoài Lớp",
+            "email": "unenrolled_p5@duytan.edu.vn",
+            "password": "Password@123",
+            "mssv": "29211199999",
+        },
+    )
+    other_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "unenrolled_p5@duytan.edu.vn", "password": "Password@123"},
+    )
+    assert other_login.status_code == 200
+    other_headers = {"Authorization": f"Bearer {other_login.json()['access_token']}"}
+    forbidden_res = client.get(f"/api/v1/documents/{doc_id}/pages/2", headers=other_headers)
+    assert forbidden_res.status_code == 403

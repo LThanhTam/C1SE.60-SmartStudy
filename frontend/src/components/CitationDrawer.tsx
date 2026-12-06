@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { X, FileText, Copy, Check, Bookmark, Eye, EyeOff, Loader2, ExternalLink } from 'lucide-react';
 import { documentApi } from '../services/api';
+import type { DocumentPageContent } from '../services/api';
+import { renderHighlightedPageText } from '../utils/highlightText';
 
 export interface CitationData {
   index?: number;
@@ -17,12 +19,19 @@ interface CitationDrawerProps {
   onClose: () => void;
 }
 
-export const CitationDrawer: React.FC<CitationDrawerProps> = ({ citation, onClose }) => {
+const CitationDrawerInner: React.FC<{ citation: CitationData; onClose: () => void }> = ({
+  citation,
+  onClose,
+}) => {
+  const hasDocId = Boolean(citation.documentId);
   const [copied, setCopied] = useState(false);
-  const [showPdfPreview, setShowPdfPreview] = useState(false);
+  const [showPdfPreview, setShowPdfPreview] = useState(hasDocId);
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
-  const [isLoadingPdf, setIsLoadingPdf] = useState(false);
+  const [isLoadingPdf, setIsLoadingPdf] = useState(hasDocId);
   const [pdfError, setPdfError] = useState<string | null>(null);
+
+  const [fullPageData, setFullPageData] = useState<DocumentPageContent | null>(null);
+  const [isLoadingPage, setIsLoadingPage] = useState(hasDocId);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -34,19 +43,55 @@ export const CitationDrawer: React.FC<CitationDrawerProps> = ({ citation, onClos
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
-  // Clean up blob URL when citation changes or drawer closes
+  // Fetch full page text & PDF blob on mount (keyed by citation)
   useEffect(() => {
+    const docId = citation.documentId;
+    if (!docId) return;
+
+    let cancelled = false;
+    let activeBlobUrl: string | null = null;
+
+    documentApi
+      .getDocumentPageContent(docId, citation.page)
+      .then((res) => {
+        if (!cancelled) setFullPageData(res);
+      })
+      .catch(() => {
+        if (!cancelled) setFullPageData(null);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingPage(false);
+      });
+
+    documentApi
+      .fetchDocumentBlobUrl(docId)
+      .then((url) => {
+        if (!cancelled) {
+          activeBlobUrl = url;
+          setPdfBlobUrl(url);
+        } else {
+          window.URL.revokeObjectURL(url);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setPdfError('Không thể tải file PDF gốc từ máy chủ.');
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingPdf(false);
+      });
+
     return () => {
-      if (pdfBlobUrl) {
-        window.URL.revokeObjectURL(pdfBlobUrl);
+      cancelled = true;
+      if (activeBlobUrl) {
+        window.URL.revokeObjectURL(activeBlobUrl);
       }
     };
-  }, [pdfBlobUrl]);
+  }, [citation.documentId, citation.page]);
 
-  if (!citation) return null;
+  const displayedText = fullPageData?.full_text || citation.snippet;
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(citation.snippet);
+    navigator.clipboard.writeText(displayedText);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -90,7 +135,7 @@ export const CitationDrawer: React.FC<CitationDrawerProps> = ({ citation, onClos
     >
       <div
         className="citation-drawer-content"
-        style={{ width: showPdfPreview ? 'min(760px, 100%)' : '440px' }}
+        style={{ width: showPdfPreview ? 'min(760px, 100%)' : '480px' }}
       >
         {/* Drawer Header */}
         <div style={{
@@ -119,7 +164,7 @@ export const CitationDrawer: React.FC<CitationDrawerProps> = ({ citation, onClos
                 Căn Cứ Trích Dẫn Bài Giảng
               </h3>
               <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                Truy vết nguồn gốc tài liệu học thuật & Xem trang PDF gốc
+                Nội dung đầy đủ trang {citation.page} &amp; Trình xem PDF gốc
               </span>
             </div>
           </div>
@@ -164,7 +209,7 @@ export const CitationDrawer: React.FC<CitationDrawerProps> = ({ citation, onClos
                 padding: '2px 8px',
                 borderRadius: '6px'
               }}>
-                Trang {citation.page}
+                Trang {citation.page}{fullPageData?.total_pages ? ` / ${fullPageData.total_pages}` : ''}
               </span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -221,6 +266,7 @@ export const CitationDrawer: React.FC<CitationDrawerProps> = ({ citation, onClos
                 <div style={{ padding: '20px', color: 'var(--danger-text)', fontSize: '13px' }}>{pdfError}</div>
               ) : pdfTargetUrl ? (
                 <iframe
+                  key={`${citation.documentId}-${citation.page}-${pdfBlobUrl}`}
                   src={pdfTargetUrl}
                   title={`${citation.doc} - Trang ${citation.page}`}
                   style={{ width: '100%', height: '420px', border: 'none' }}
@@ -229,12 +275,16 @@ export const CitationDrawer: React.FC<CitationDrawerProps> = ({ citation, onClos
             </div>
           )}
 
-          {/* Verbatim Snippet Box */}
+          {/* Full Page Text Box (with highlighted citation match) */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', fontWeight: 600, color: 'var(--text-main)' }}>
                 <Bookmark size={14} style={{ color: 'var(--primary)' }} />
-                <span>Nội dung trích dẫn nguyên văn</span>
+                <span>
+                  {fullPageData
+                    ? `Toàn bộ nội dung Trang ${citation.page}`
+                    : 'Nội dung trích dẫn nguyên văn'}
+                </span>
               </div>
               <button
                 type="button"
@@ -268,7 +318,14 @@ export const CitationDrawer: React.FC<CitationDrawerProps> = ({ citation, onClos
               wordBreak: 'break-word',
               fontFamily: 'var(--font-sans)'
             }}>
-              {citation.snippet}
+              {isLoadingPage ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontSize: '13px' }}>
+                  <Loader2 size={15} className="animate-spin" />
+                  <span>Đang tải toàn bộ nội dung Trang {citation.page}...</span>
+                </div>
+              ) : (
+                renderHighlightedPageText(displayedText, citation.snippet)
+              )}
             </div>
           </div>
         </div>
@@ -296,5 +353,16 @@ export const CitationDrawer: React.FC<CitationDrawerProps> = ({ citation, onClos
         </div>
       </div>
     </div>
+  );
+};
+
+export const CitationDrawer: React.FC<CitationDrawerProps> = ({ citation, onClose }) => {
+  if (!citation) return null;
+  return (
+    <CitationDrawerInner
+      key={`${citation.documentId ?? 'none'}-${citation.page}-${citation.chunkId}`}
+      citation={citation}
+      onClose={onClose}
+    />
   );
 };

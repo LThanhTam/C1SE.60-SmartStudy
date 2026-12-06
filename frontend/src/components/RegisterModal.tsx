@@ -66,8 +66,8 @@ export const RegisterModal: React.FC<RegisterModalProps> = ({
       return;
     }
 
-    if (password.length < 6) {
-      setError('Mật khẩu phải có tối thiểu 6 ký tự.');
+    if (password.length < 8) {
+      setError('Mật khẩu phải có tối thiểu 8 ký tự.');
       return;
     }
 
@@ -91,6 +91,7 @@ export const RegisterModal: React.FC<RegisterModalProps> = ({
       localStorage.setItem('smartstudy_access_token', loginRes.access_token);
       localStorage.setItem('smartstudy_refresh_token', loginRes.refresh_token);
       localStorage.setItem('smartstudy_user', JSON.stringify(loginRes.user));
+      window.dispatchEvent(new Event('auth-updated'));
 
       const newStudent: StudentItem = {
         id: String(createdUser.id),
@@ -227,7 +228,7 @@ export const RegisterModal: React.FC<RegisterModalProps> = ({
               <input
                 type="password"
                 className="form-input"
-                placeholder="Tối thiểu 6 ký tự"
+                placeholder="Tối thiểu 8 ký tự"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required

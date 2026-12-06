@@ -9,6 +9,9 @@ services:
     environment:
       - PROJECT_NAME=SmartStudy AI
       - API_V1_STR=/api/v1
+      - ENVIRONMENT=${ENVIRONMENT:-production}
+      - SECRET_KEY=${SECRET_KEY:?Set SECRET_KEY (min 32 chars) before starting Docker}
+      - SEED_DEMO_USERS=${SEED_DEMO_USERS:-false}
       - DATABASE_URL=sqlite:///./data/smartstudy.db
       - CHROMA_PERSIST_DIR=/app/data/chroma_db
       - UPLOAD_DIR=/app/uploads

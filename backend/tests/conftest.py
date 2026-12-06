@@ -48,6 +48,11 @@ def setup_test_db():
 
 @pytest.fixture(scope="function")
 def db_session():
+    orig_threshold = settings.SIMILARITY_THRESHOLD
+    orig_top_k = settings.TOP_K
+    orig_chunk_size = settings.CHUNK_SIZE
+    orig_chunk_overlap = settings.CHUNK_OVERLAP
+
     connection = engine.connect()
     transaction = connection.begin()
     db = TestingSessionLocal(bind=connection)
@@ -55,8 +60,13 @@ def db_session():
         yield db
     finally:
         db.close()
-        transaction.rollback()
+        if transaction.is_active:
+            transaction.rollback()
         connection.close()
+        settings.SIMILARITY_THRESHOLD = orig_threshold
+        settings.TOP_K = orig_top_k
+        settings.CHUNK_SIZE = orig_chunk_size
+        settings.CHUNK_OVERLAP = orig_chunk_overlap
 
 
 @pytest.fixture(scope="function")

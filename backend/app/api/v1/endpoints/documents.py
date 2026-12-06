@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.user import User
-from app.schemas.document import DocumentResponse
+from app.schemas.document import DocumentResponse, DocumentPageContentResponse
 from app.services.document_service import DocumentService
 from app.core.rbac import get_current_active_user, require_roles
 
@@ -19,12 +19,32 @@ def upload_pdf_document(
     file: UploadFile = File(...),
     title: Optional[str] = Form(None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(require_roles(["ADMIN", "LECTURER"])),
 ):
     """
-    Upload and ingest a PDF into the RAG Pipeline (accessible to enrolled Students, Course Lecturer, and Admin).
+    Upload and ingest a PDF into the RAG Pipeline (Course Lecturer and Admin only).
     Validates %PDF- magic bytes, SHA-256 uniqueness, NFKC extraction, page-tracked chunking,
     and batched ChromaDB vector indexing.
+    """
+    return DocumentService.upload_and_ingest_document(
+        db=db,
+        course_id=course_id,
+        file=file,
+        title=title,
+        user=current_user,
+    )
+
+
+@router.post("/documents/upload", response_model=DocumentResponse, status_code=status.HTTP_201_CREATED)
+def upload_pdf_document_alias(
+    course_id: int = Form(...),
+    file: UploadFile = File(...),
+    title: Optional[str] = Form(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(["ADMIN", "LECTURER"])),
+):
+    """
+    Alias endpoint for uploading and ingesting a PDF document into a course (Lecturer or Admin only).
     """
     return DocumentService.upload_and_ingest_document(
         db=db,
@@ -47,6 +67,18 @@ def list_course_documents(
     return DocumentService.get_course_documents(db=db, course_id=course_id, user=current_user)
 
 
+@router.get("/documents", response_model=List[DocumentResponse])
+def list_documents_by_course_query(
+    course_id: int = Query(..., description="Course ID"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """
+    Query-param alias to list documents in a course.
+    """
+    return DocumentService.get_course_documents(db=db, course_id=course_id, user=current_user)
+
+
 @router.get("/documents/{document_id}", response_model=DocumentResponse)
 def get_document_status(
     document_id: int,
@@ -65,12 +97,30 @@ def get_document_status(
 def reindex_pdf_document(
     document_id: int,
     db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(["ADMIN", "LECTURER"])),
+):
+    """
+    Re-index / Retry embedding & ChromaDB ingestion for a document (Course Lecturer or Admin only).
+    """
+    return DocumentService.reindex_document(db=db, document_id=document_id, user=current_user)
+
+
+@router.get("/documents/{document_id}/pages/{page_number}", response_model=DocumentPageContentResponse)
+def get_document_page_content(
+    document_id: int,
+    page_number: int,
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
     """
-    Re-index / Retry embedding & ChromaDB ingestion for a document (Uploader, Lecturer, or Admin).
+    Retrieve complete, untruncated text content for a specific 1-indexed page of a document.
     """
-    return DocumentService.reindex_document(db=db, document_id=document_id, user=current_user)
+    return DocumentService.get_document_page_content(
+        db=db,
+        document_id=document_id,
+        page_number=page_number,
+        user=current_user,
+    )
 
 
 @router.get("/documents/{document_id}/download")
@@ -100,7 +150,7 @@ def download_document(
 def delete_document(
     document_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(require_roles(["ADMIN", "LECTURER"])),
 ):
     """
     Cascading delete: purges vector chunks in ChromaDB, deletes physical PDF file,

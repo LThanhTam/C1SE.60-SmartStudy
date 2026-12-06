@@ -15,30 +15,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onLogin,
   onOpenRegister,
 }) => {
-  const [roleTab, setRoleTab] = useState<'student' | 'lecturer' | 'admin'>('student');
-  const [email, setEmail] = useState('student1@duytan.edu.vn');
-  const [password, setPassword] = useState('Password@123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showEnrollInput, setShowEnrollInput] = useState(false);
   const [enrollCode, setEnrollCode] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   if (!isOpen) return null;
-
-  const handleSelectTab = (tab: 'student' | 'lecturer' | 'admin') => {
-    setRoleTab(tab);
-    setErrorMsg(null);
-    if (tab === 'student') {
-      setEmail('student1@duytan.edu.vn');
-      setPassword('Password@123');
-    } else if (tab === 'lecturer') {
-      setEmail('lecturer1@duytan.edu.vn');
-      setPassword('Password@123');
-    } else {
-      setEmail('admin@smartstudy.edu.vn');
-      setPassword('Admin@123456');
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,6 +34,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       localStorage.setItem('smartstudy_access_token', tokenRes.access_token);
       localStorage.setItem('smartstudy_refresh_token', tokenRes.refresh_token);
       localStorage.setItem('smartstudy_user', JSON.stringify(tokenRes.user));
+      window.dispatchEvent(new Event('auth-updated'));
 
       if (enrollCode.trim()) {
         try {
@@ -100,7 +85,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             Đăng Nhập SmartStudy AI
           </h2>
           <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: 0 }}>
-            Chọn vai trò thử nghiệm nhanh hoặc nhập tài khoản trường Đại học Duy Tân
+            Nhập email và mật khẩu tài khoản để truy cập hệ thống
           </p>
         </div>
 
@@ -121,64 +106,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <span>{errorMsg}</span>
           </div>
         )}
-
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(3, 1fr)',
-          gap: '8px',
-          marginBottom: '20px'
-        }}>
-          <button
-            type="button"
-            onClick={() => handleSelectTab('student')}
-            style={{
-              padding: '10px 8px',
-              borderRadius: '8px',
-              border: `1.5px solid ${roleTab === 'student' ? 'var(--primary)' : 'var(--border-color)'}`,
-              backgroundColor: roleTab === 'student' ? 'var(--primary-subtle)' : 'var(--bg-main)',
-              color: roleTab === 'student' ? 'var(--primary)' : 'var(--text-main)',
-              cursor: 'pointer',
-              textAlign: 'center'
-            }}
-          >
-            <strong style={{ fontSize: '12.5px', display: 'block' }}>Sinh viên</strong>
-            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Lê Thanh Tâm</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleSelectTab('lecturer')}
-            style={{
-              padding: '10px 8px',
-              borderRadius: '8px',
-              border: `1.5px solid ${roleTab === 'lecturer' ? 'var(--primary)' : 'var(--border-color)'}`,
-              backgroundColor: roleTab === 'lecturer' ? 'var(--primary-subtle)' : 'var(--bg-main)',
-              color: roleTab === 'lecturer' ? 'var(--primary)' : 'var(--text-main)',
-              cursor: 'pointer',
-              textAlign: 'center'
-            }}
-          >
-            <strong style={{ fontSize: '12.5px', display: 'block' }}>Giảng viên</strong>
-            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>TS. Hong Soon Goo</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleSelectTab('admin')}
-            style={{
-              padding: '10px 8px',
-              borderRadius: '8px',
-              border: `1.5px solid ${roleTab === 'admin' ? 'var(--primary)' : 'var(--border-color)'}`,
-              backgroundColor: roleTab === 'admin' ? 'var(--primary-subtle)' : 'var(--bg-main)',
-              color: roleTab === 'admin' ? 'var(--primary)' : 'var(--text-main)',
-              cursor: 'pointer',
-              textAlign: 'center'
-            }}
-          >
-            <strong style={{ fontSize: '12.5px', display: 'block' }}>Quản trị</strong>
-            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Quản trị hệ thống</span>
-          </button>
-        </div>
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div>

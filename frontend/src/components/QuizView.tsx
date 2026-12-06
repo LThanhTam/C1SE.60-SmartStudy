@@ -19,7 +19,8 @@ import {
   History,
   ListChecks,
   LayoutGrid,
-  Loader2
+  Loader2,
+  Trash2
 } from 'lucide-react';
 import { documentApi, quizApi } from '../services/api';
 import type { SubmitAnswerPayload } from '../services/api';
@@ -117,6 +118,7 @@ interface QuizViewProps {
   courseCode: string;
   isLecturerOrAdmin: boolean;
   documentsRefreshKey?: number;
+  initialViewMode?: 'setup' | 'history';
   onOpenCitation?: (c: CitationData) => void;
   onAskAssistant?: (promptText: string) => void;
 }
@@ -130,12 +132,18 @@ const formatDuration = (sec: number) => {
 export const QuizView: React.FC<QuizViewProps> = ({
   courseId = 1,
   courseCode,
+  isLecturerOrAdmin,
   documentsRefreshKey = 0,
+  initialViewMode = 'setup',
   onOpenCitation,
   onAskAssistant,
 }) => {
-  // View phase: 'setup' | 'taking' | 'result'
-  const [phase, setPhase] = useState<'setup' | 'taking' | 'result'>('setup');
+  // View phase: 'setup' | 'history' | 'taking' | 'result'
+  const [phase, setPhase] = useState<'setup' | 'history' | 'taking' | 'result'>(initialViewMode);
+
+  useEffect(() => {
+    setPhase(initialViewMode);
+  }, [initialViewMode]);
 
   // Setup state
   const [indexedDocs, setIndexedDocs] = useState<IndexedDocOption[]>([]);
@@ -410,6 +418,131 @@ export const QuizView: React.FC<QuizViewProps> = ({
     });
   };
 
+  const handleDeleteSavedQuiz = async (quizId: number, title: string) => {
+    if (!confirm(`Xác nhận xóa bộ đề "${title}"?`)) return;
+    try {
+      await quizApi.deleteQuiz(quizId);
+      setSavedQuizzes((prev) => prev.filter((q) => q.id !== quizId));
+    } catch (err: any) {
+      const detail = err.response?.data?.detail;
+      setErrorMsg(typeof detail === 'string' ? detail : 'Không thể xóa bộ đề này.');
+    }
+  };
+
+  // ════════════════════════════════════════════════════════════════
+  // PHASE 1B: FULL QUIZ ATTEMPT HISTORY VIEW
+  // ════════════════════════════════════════════════════════════════
+  if (phase === 'history') {
+    return (
+      <div style={{ flex: 1, overflowY: 'auto', padding: '24px 16px' }}>
+        <div className="chat-container-max" style={{ maxWidth: '920px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <div
+            className="ws-surface-header"
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '12px'
+            }}
+          >
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                <History size={18} style={{ color: 'var(--primary)' }} />
+                <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
+                  Lịch Sử Làm Bài Trắc Nghiệm ({courseCode})
+                </h2>
+              </div>
+              <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: 0 }}>
+                Xem lại điểm số, đáp án giải thích chi tiết và lời khuyên ôn tập theo từng lượt thi
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPhase('setup')}
+              className="btn-academic btn-primary"
+              style={{ fontSize: '13px', padding: '8px 14px' }}
+            >
+              <Sparkles size={14} />
+              <span>Tạo Đề Ôn Tập Mới</span>
+            </button>
+          </div>
+
+          {errorMsg && (
+            <div style={{
+              padding: '12px 16px',
+              borderRadius: '8px',
+              backgroundColor: 'var(--danger-bg)',
+              border: '1px solid var(--danger-border)',
+              color: 'var(--danger-text)',
+              fontSize: '13px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px'
+            }}>
+              <AlertTriangle size={16} />
+              <span>{errorMsg}</span>
+            </div>
+          )}
+
+          <div style={{
+            backgroundColor: 'var(--bg-surface)',
+            border: '1px solid var(--border-color)',
+            borderRadius: '12px',
+            padding: '18px'
+          }}>
+            {attemptHistory.length === 0 ? (
+              <div style={{ padding: '28px 16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13.5px' }}>
+                Bạn chưa hoàn thành lượt làm bài nào trong môn học {courseCode}. Hãy bấm "Tạo Đề Ôn Tập Mới" để bắt đầu!
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                {attemptHistory.map((att: any) => {
+                  const score10 = att.score_scale_10 ?? ((att.score / Math.max(1, att.total_questions)) * 10);
+                  return (
+                    <div
+                      key={att.id}
+                      onClick={() => handleViewPastAttempt(att.id)}
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: '10px',
+                        backgroundColor: 'var(--bg-main)',
+                        border: '1px solid var(--border-color)',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        cursor: 'pointer',
+                        gap: '12px'
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--text-main)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {att.quiz_title}
+                        </div>
+                        <div style={{ fontSize: '12px', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)', marginTop: '2px' }}>
+                          {new Date(att.completed_at).toLocaleString('vi-VN')} • Thời gian: {formatDuration(att.duration_seconds || 0)}
+                          {att.grade_label ? ` • ${att.grade_label}` : ''}
+                        </div>
+                      </div>
+                      <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                        <div className="font-mono" style={{ fontSize: '15px', fontWeight: 700, color: 'var(--primary)' }}>
+                          {score10.toFixed(1)}/10
+                        </div>
+                        <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
+                          {att.score}/{att.total_questions} câu đúng
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // ════════════════════════════════════════════════════════════════
   // PHASE 1: SETUP SCREEN (20 / 25 / 30 QUESTIONS + SOURCE SELECTION)
   // ════════════════════════════════════════════════════════════════
@@ -418,17 +551,16 @@ export const QuizView: React.FC<QuizViewProps> = ({
       <div style={{ flex: 1, overflowY: 'auto', padding: '24px 16px' }}>
         <div className="chat-container-max" style={{ maxWidth: '920px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
           {/* Top Banner */}
-          <div style={{
-            backgroundColor: 'var(--bg-surface)',
-            border: '1px solid var(--border-color)',
-            borderRadius: '12px',
-            padding: '22px 24px',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: '14px'
-          }}>
+          <div
+            className="ws-surface-header"
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: '14px'
+            }}
+          >
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
                 <div style={{
@@ -471,15 +603,15 @@ export const QuizView: React.FC<QuizViewProps> = ({
           )}
 
           {/* Configuration Card */}
-          <div style={{
-            backgroundColor: 'var(--bg-surface)',
-            border: '1px solid var(--border-color)',
-            borderRadius: '12px',
-            padding: '24px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '22px'
-          }}>
+          <div
+            className="ws-panel-card"
+            style={{
+              padding: '24px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '22px'
+            }}
+          >
             {/* 1. Number of questions (20 - 30) */}
             <div>
               <label style={{ display: 'block', fontSize: '13.5px', fontWeight: 600, color: 'var(--text-main)', marginBottom: '10px' }}>
@@ -493,15 +625,8 @@ export const QuizView: React.FC<QuizViewProps> = ({
                       key={count}
                       type="button"
                       onClick={() => setNumQuestions(count)}
-                      style={{
-                        padding: '12px',
-                        borderRadius: '10px',
-                        border: `1.5px solid ${active ? 'var(--primary)' : 'var(--border-color)'}`,
-                        backgroundColor: active ? 'var(--primary-subtle)' : 'var(--bg-main)',
-                        color: active ? 'var(--primary)' : 'var(--text-main)',
-                        cursor: 'pointer',
-                        textAlign: 'center'
-                      }}
+                      className={`ws-choice-card ${active ? 'is-active' : ''}`}
+                      style={{ textAlign: 'center' }}
                     >
                       <div className="font-mono" style={{ fontSize: '18px', fontWeight: 700 }}>{count} câu</div>
                       <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: '2px' }}>
@@ -544,15 +669,8 @@ export const QuizView: React.FC<QuizViewProps> = ({
                       key={item.key}
                       type="button"
                       onClick={() => setDifficulty(item.key)}
-                      style={{
-                        padding: '12px',
-                        borderRadius: '10px',
-                        border: `1.5px solid ${active ? 'var(--primary)' : 'var(--border-color)'}`,
-                        backgroundColor: active ? 'var(--primary-subtle)' : 'var(--bg-main)',
-                        color: active ? 'var(--primary)' : 'var(--text-main)',
-                        cursor: 'pointer',
-                        textAlign: 'left'
-                      }}
+                      className={`ws-choice-card ${active ? 'is-active' : ''}`}
+                      style={{ textAlign: 'left' }}
                     >
                       <div style={{ fontSize: '13px', fontWeight: 600 }}>{item.label}</div>
                       <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: '3px', lineHeight: 1.4 }}>
@@ -770,14 +888,27 @@ export const QuizView: React.FC<QuizViewProps> = ({
                             {qz.total_questions} câu • Mức độ: {qz.difficulty || 'mixed'}
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => handleLoadExistingQuiz(qz.id)}
-                          className="btn-academic btn-outline"
-                          style={{ padding: '5px 10px', fontSize: '12px', flexShrink: 0 }}
-                        >
-                          Làm đề này
-                        </button>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                          <button
+                            type="button"
+                            onClick={() => handleLoadExistingQuiz(qz.id)}
+                            className="btn-academic btn-outline"
+                            style={{ padding: '5px 10px', fontSize: '12px' }}
+                          >
+                            Làm đề này
+                          </button>
+                          {isLecturerOrAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteSavedQuiz(qz.id, qz.title)}
+                              className="btn-academic btn-outline"
+                              style={{ padding: '5px 8px', fontSize: '12px', color: 'var(--danger-text)' }}
+                              title="Xóa bộ đề"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          )}
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -895,7 +1026,7 @@ export const QuizView: React.FC<QuizViewProps> = ({
                     borderRadius: '50%',
                     border: `1.5px solid ${isSelected ? 'var(--primary)' : 'var(--border-strong)'}`,
                     backgroundColor: isSelected ? 'var(--primary)' : 'transparent',
-                    color: isSelected ? '#ffffff' : 'var(--text-muted)',
+                    color: isSelected ? 'var(--primary-text)' : 'var(--text-muted)',
                     fontSize: '12px',
                     fontWeight: 700,
                     display: 'flex',

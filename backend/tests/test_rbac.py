@@ -20,13 +20,21 @@ def test_student_cannot_access_admin_endpoints(client):
 
 
 def test_lecturer_cannot_access_admin_endpoints(client):
-    # Register lecturer
-    client.post("/api/v1/auth/register", json={
+    # Admin provisions lecturer account (self-registration as LECTURER is forbidden)
+    admin_login = client.post("/api/v1/auth/login", json={
+        "email": "admin@smartstudy.edu.vn",
+        "password": "Admin@123456"
+    })
+    assert admin_login.status_code == 200
+    admin_headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
+    create_lec = client.post("/api/v1/admin/users", json={
         "email": "lecturer_rbac@duytan.edu.vn",
         "full_name": "Lecturer RBAC",
         "password": "Password123!",
-        "role_name": "LECTURER"
-    })
+        "role": "LECTURER"
+    }, headers=admin_headers)
+    assert create_lec.status_code == 201
+
     login_res = client.post("/api/v1/auth/login", json={
         "email": "lecturer_rbac@duytan.edu.vn",
         "password": "Password123!"

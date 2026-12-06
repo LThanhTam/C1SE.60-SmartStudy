@@ -10,6 +10,7 @@ def utcnow():
 
 
 class DocumentStatus(str, enum.Enum):
+    UPLOADING = "UPLOADING"
     PENDING = "PENDING"
     UPLOADED = "UPLOADED"
     PROCESSING = "PROCESSING"

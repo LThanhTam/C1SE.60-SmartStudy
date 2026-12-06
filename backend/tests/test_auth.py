@@ -39,14 +39,15 @@ def test_register_duplicate_email(client):
 
 
 def test_login_success(client):
-    # Register first
+    # Register student and login
     user_payload = {
         "email": "logintest@duytan.edu.vn",
         "full_name": "Login Tester",
         "password": "CorrectPassword123!",
-        "role_name": "LECTURER"
+        "role_name": "STUDENT"
     }
-    client.post("/api/v1/auth/register", json=user_payload)
+    reg_res = client.post("/api/v1/auth/register", json=user_payload)
+    assert reg_res.status_code == 201
 
     # Login
     login_payload = {
@@ -60,7 +61,43 @@ def test_login_success(client):
     assert "refresh_token" in data
     assert data["token_type"] == "bearer"
     assert data["user"]["email"] == user_payload["email"]
-    assert data["user"]["role"]["name"] == "LECTURER"
+    assert data["user"]["role"]["name"] == "STUDENT"
+
+
+def test_register_blocks_lecturer_self_registration_and_normalizes_email(client):
+    # Public registration cannot create LECTURER accounts
+    lec_reg = client.post("/api/v1/auth/register", json={
+        "email": "self_lecturer@duytan.edu.vn",
+        "full_name": "Self Lecturer",
+        "password": "Password123!",
+        "role_name": "LECTURER",
+    })
+    assert lec_reg.status_code == 403
+
+    # Register with mixed-case email -> stored lowercase, duplicate blocked, login works case-insensitively
+    ok_reg = client.post("/api/v1/auth/register", json={
+        "email": "CaseUser@DuyTan.edu.vn",
+        "full_name": "Case User",
+        "password": "Password123!",
+        "role_name": "STUDENT",
+    })
+    assert ok_reg.status_code == 201
+    assert ok_reg.json()["email"] == "caseuser@duytan.edu.vn"
+
+    dup_reg = client.post("/api/v1/auth/register", json={
+        "email": "caseuser@duytan.edu.vn",
+        "full_name": "Case User Dup",
+        "password": "Password123!",
+        "role_name": "STUDENT",
+    })
+    assert dup_reg.status_code == 400
+
+    case_login = client.post("/api/v1/auth/login", json={
+        "email": "  CASEUSER@duytan.edu.vn ",
+        "password": "Password123!",
+    })
+    assert case_login.status_code == 200
+    assert case_login.json()["user"]["email"] == "caseuser@duytan.edu.vn"
 
 
 def test_login_wrong_password(client):
@@ -127,3 +164,19 @@ def test_get_current_user_me(client):
 def test_get_me_unauthorized(client):
     res = client.get("/api/v1/auth/me")
     assert res.status_code == 401
+
+
+def test_production_rejects_default_or_short_secret_key():
+    import pytest
+    from app.config import Settings, DEFAULT_DEV_SECRET_KEY
+
+    with pytest.raises(RuntimeError):
+        Settings(ENVIRONMENT="production", SECRET_KEY=DEFAULT_DEV_SECRET_KEY).validate_runtime_security()
+
+    with pytest.raises(RuntimeError):
+        Settings(ENVIRONMENT="production", SECRET_KEY="too-short-key").validate_runtime_security()
+
+    Settings(
+        ENVIRONMENT="production",
+        SECRET_KEY="a-very-strong-production-secret-key-at-least-32-chars",
+    ).validate_runtime_security()

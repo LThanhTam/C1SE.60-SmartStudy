@@ -4,11 +4,32 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.user import User
-from app.schemas.user import UserResponse, UserUpdateRole, UserUpdateStatus
+from app.schemas.evaluation import RAGConfigResponse, RAGConfigUpdate
+from app.schemas.user import (
+    AdminCreateUserRequest,
+    AdminCreateUserResponse,
+    AdminResetPasswordRequest,
+    UserResponse,
+    UserUpdateRole,
+    UserUpdateStatus,
+)
+from app.services.rag_config_service import RAGConfigService
 from app.services.user_service import UserService
-from app.core.rbac import require_roles
+from app.core.rbac import require_role
 
 router = APIRouter()
+
+
+@router.post("/users", response_model=AdminCreateUserResponse, status_code=status.HTTP_201_CREATED)
+def create_user_by_admin(
+    user_in: AdminCreateUserRequest,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_role("admin")),
+):
+    """
+    Admin endpoint: Create a new Lecturer, Student, or Admin account.
+    """
+    return UserService.create_user(db=db, user_in=user_in)
 
 
 @router.get("/users", response_model=List[UserResponse])
@@ -18,7 +39,7 @@ def get_all_users(
     role: Optional[str] = None,
     search: Optional[str] = None,
     db: Session = Depends(get_db),
-    admin: User = Depends(require_roles(["ADMIN"])),
+    admin: User = Depends(require_role("admin")),
 ):
     """
     Admin endpoint: List all users with pagination, role filter, and keyword search.
@@ -30,7 +51,7 @@ def get_all_users(
 def get_user_by_id(
     user_id: str,
     db: Session = Depends(get_db),
-    admin: User = Depends(require_roles(["ADMIN"])),
+    admin: User = Depends(require_role("admin")),
 ):
     """
     Admin endpoint: Get user details by ID.
@@ -43,12 +64,17 @@ def update_user_role(
     user_id: str,
     role_in: UserUpdateRole,
     db: Session = Depends(get_db),
-    admin: User = Depends(require_roles(["ADMIN"])),
+    admin: User = Depends(require_role("admin")),
 ):
     """
     Admin endpoint: Change role of a user (STUDENT, LECTURER, ADMIN).
     """
-    return UserService.update_user_role(db=db, user_id=user_id, new_role_name=role_in.role_name)
+    return UserService.update_user_role(
+        db=db,
+        user_id=user_id,
+        new_role_name=role_in.role_name,
+        acting_admin_id=admin.id,
+    )
 
 
 @router.put("/users/{user_id}/status", response_model=UserResponse)
@@ -56,9 +82,50 @@ def update_user_status(
     user_id: str,
     status_in: UserUpdateStatus,
     db: Session = Depends(get_db),
-    admin: User = Depends(require_roles(["ADMIN"])),
+    admin: User = Depends(require_role("admin")),
 ):
     """
     Admin endpoint: Activate or deactivate a user account.
     """
-    return UserService.update_user_status(db=db, user_id=user_id, is_active=status_in.is_active)
+    return UserService.update_user_status(
+        db=db,
+        user_id=user_id,
+        is_active=status_in.is_active,
+        acting_admin_id=admin.id,
+    )
+
+
+@router.put("/users/{user_id}/reset-password")
+def reset_user_password(
+    user_id: str,
+    req: AdminResetPasswordRequest,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_role("admin")),
+):
+    """
+    Admin endpoint: Reset password for a user account.
+    """
+    return UserService.reset_user_password(db=db, user_id=user_id, new_password=req.new_password)
+
+
+@router.get("/rag-config", response_model=RAGConfigResponse)
+def get_rag_config(
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_role("admin")),
+):
+    """
+    Admin endpoint: Retrieve persisted RAG Engine hyperparameters.
+    """
+    return RAGConfigService.get_config(db)
+
+
+@router.put("/rag-config", response_model=RAGConfigResponse)
+def update_rag_config(
+    req: RAGConfigUpdate,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_role("admin")),
+):
+    """
+    Admin endpoint: Update and persist RAG Engine hyperparameters (cosine_threshold, top_k, chunk_size).
+    """
+    return RAGConfigService.update_config(db=db, req=req)

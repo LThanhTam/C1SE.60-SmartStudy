@@ -3,6 +3,7 @@ import hashlib
 import re
 import unicodedata
 from typing import List
+import httpx
 import numpy as np
 
 from app.config import settings
@@ -102,8 +103,6 @@ class OpenAIEmbeddingService(BaseEmbeddingService):
     def __init__(self, api_key: str, model: str = "text-embedding-3-small"):
         self.api_key = api_key
         self.model = model
-        from openai import OpenAI
-        self.client = OpenAI(api_key=api_key)
         self._dim = 1536
 
     @property
@@ -115,22 +114,27 @@ class OpenAIEmbeddingService(BaseEmbeddingService):
             return []
         all_embeddings: List[List[float]] = []
         step = max(1, batch_size)
-        for i in range(0, len(texts), step):
-            batch = texts[i : i + step]
-            res = self.client.embeddings.create(input=batch, model=self.model)
-            all_embeddings.extend([item.embedding for item in res.data])
+        url = "https://api.openai.com/v1/embeddings"
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+        }
+        with httpx.Client(timeout=30.0) as client:
+            for i in range(0, len(texts), step):
+                batch = texts[i : i + step]
+                res = client.post(url, headers=headers, json={"input": batch, "model": self.model})
+                if res.status_code != 200:
+                    raise RuntimeError(f"OpenAI embeddings API returned HTTP {res.status_code}")
+                data = sorted(res.json().get("data", []), key=lambda x: x.get("index", 0))
+                all_embeddings.extend([item["embedding"] for item in data])
         return all_embeddings
 
     def embed_query(self, text: str) -> List[float]:
-        res = self.client.embeddings.create(input=[text], model=self.model)
-        return res.data[0].embedding
+        return self.embed_documents([text], batch_size=1)[0]
 
 
 def get_embedding_service() -> BaseEmbeddingService:
     provider = settings.EMBEDDING_PROVIDER.lower()
     if provider == "openai" and settings.OPENAI_API_KEY:
-        try:
-            return OpenAIEmbeddingService(api_key=settings.OPENAI_API_KEY)
-        except Exception:
-            pass
+        return OpenAIEmbeddingService(api_key=settings.OPENAI_API_KEY)
     return LocalDeterministicEmbeddingService()

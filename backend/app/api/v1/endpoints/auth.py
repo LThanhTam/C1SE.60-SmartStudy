@@ -3,9 +3,10 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.user import User
-from app.schemas.auth import Token, TokenRefresh, LoginRequest
-from app.schemas.user import UserCreate, UserResponse, StudentRegisterRequest
+from app.schemas.auth import Token, TokenRefresh, LoginRequest, ChangePasswordRequest, ChangePasswordResponse
+from app.schemas.user import UserCreate, UserProfileUpdate, UserResponse, StudentRegisterRequest
 from app.services.auth_service import AuthService
+from app.services.user_service import UserService
 from app.core.rbac import get_current_active_user
 
 router = APIRouter()
@@ -49,3 +50,31 @@ def read_current_user(current_user: User = Depends(get_current_active_user)):
     Get current logged-in user profile.
     """
     return UserResponse.model_validate(current_user)
+
+
+@router.patch("/me", response_model=UserResponse)
+def update_current_user_alias(
+    profile_in: UserProfileUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """
+    Alias endpoint for updating current logged-in user's whitelisted profile fields.
+    """
+    return UserService.update_current_user_profile(
+        db=db,
+        current_user=current_user,
+        profile_in=profile_in,
+    )
+
+
+@router.post("/change-password", response_model=ChangePasswordResponse)
+def change_password(
+    req: ChangePasswordRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """
+    Change current authenticated user's password after verifying current password.
+    """
+    return AuthService.change_password(db=db, current_user=current_user, req=req)
