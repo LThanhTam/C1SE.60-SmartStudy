@@ -2,14 +2,14 @@ import logging
 import random
 import re
 import string
-from sqlalchemy import text
+from sqlalchemy import func, text
 from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import engine, SessionLocal, Base
 from app.models.role import Role, RoleEnum
 from app.models.user import User
 from app.models.rag_config import RAGConfig  # noqa: F401
-from app.core.security import get_password_hash
+from app.core.security import get_password_hash, MAX_BCRYPT_PASSWORD_BYTES
 from app.services.rag_config_service import RAGConfigService
 
 logging.basicConfig(level=logging.INFO)
@@ -85,11 +85,40 @@ def init_db(db: Session) -> None:
             logger.info(f"Seeded role: {role_name.value}")
     db.commit()
 
+    # Bootstrap a single production Admin via env vars even when SEED_DEMO_USERS=false
+    init_admin_email = (settings.INITIAL_ADMIN_EMAIL or "").strip().lower()
+    init_admin_password = settings.INITIAL_ADMIN_PASSWORD or ""
+    if init_admin_email and init_admin_password:
+        if len(init_admin_password) < 8 or len(init_admin_password.encode("utf-8")) > MAX_BCRYPT_PASSWORD_BYTES:
+            raise RuntimeError(
+                "INITIAL_ADMIN_PASSWORD must be 8 characters minimum and at most 72 UTF-8 bytes."
+            )
+        admin_role = db.query(Role).filter(Role.name == RoleEnum.ADMIN.value).first()
+        if admin_role:
+            has_admin = db.query(User).filter(User.role_id == admin_role.id).first() is not None
+            email_exists = db.query(User).filter(func.lower(User.email) == init_admin_email).first() is not None
+            if not has_admin and not email_exists:
+                db.add(
+                    User(
+                        email=init_admin_email,
+                        full_name="System Administrator",
+                        hashed_password=get_password_hash(init_admin_password),
+                        role_id=admin_role.id,
+                        is_active=True,
+                    )
+                )
+                db.commit()
+                logger.info(f"Bootstrapped initial admin user: {init_admin_email}")
+
     if settings.SEED_DEMO_USERS:
-        # Seed Default Admin
+        # Seed Default Admin (only if no admin exists yet, avoiding duplicates with defense seed)
         admin_role = db.query(Role).filter(Role.name == RoleEnum.ADMIN.value).first()
         admin_email = "admin@smartstudy.edu.vn"
-        admin_user = db.query(User).filter(User.email == admin_email).first()
+        admin_user = (
+            db.query(User).filter(User.role_id == admin_role.id).first()
+            if admin_role
+            else None
+        )
         if not admin_user and admin_role:
             admin_user = User(
                 email=admin_email,
@@ -101,10 +130,14 @@ def init_db(db: Session) -> None:
             db.add(admin_user)
             logger.info(f"Seeded default admin user: {admin_email}")
 
-        # Seed Default Student
+        # Seed Default Student (only if no student exists yet)
         student_role = db.query(Role).filter(Role.name == RoleEnum.STUDENT.value).first()
         student_email = "student1@duytan.edu.vn"
-        student_user = db.query(User).filter(User.email == student_email).first()
+        student_user = (
+            db.query(User).filter(User.role_id == student_role.id).first()
+            if student_role
+            else None
+        )
         if not student_user and student_role:
             student_user = User(
                 email=student_email,
@@ -116,10 +149,14 @@ def init_db(db: Session) -> None:
             db.add(student_user)
             logger.info(f"Seeded default student user: {student_email}")
 
-        # Seed Default Lecturer
+        # Seed Default Lecturer (only if no lecturer exists yet)
         lecturer_role = db.query(Role).filter(Role.name == RoleEnum.LECTURER.value).first()
         lecturer_email = "lecturer1@duytan.edu.vn"
-        lecturer_user = db.query(User).filter(User.email == lecturer_email).first()
+        lecturer_user = (
+            db.query(User).filter(User.role_id == lecturer_role.id).first()
+            if lecturer_role
+            else None
+        )
         if not lecturer_user and lecturer_role:
             lecturer_user = User(
                 email=lecturer_email,

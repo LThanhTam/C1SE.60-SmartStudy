@@ -12,6 +12,13 @@ import {
   Save,
   X
 } from 'lucide-react';
+import {
+  SEMESTER_TERMS,
+  getAcademicYears,
+  parseSemesterString,
+  formatSemesterString,
+  type SemesterTerm,
+} from '../utils/semester';
 
 export interface StudentItem {
   id: string;
@@ -29,6 +36,7 @@ export interface CourseSummaryItem {
   title: string;
   count?: number;
   enrollmentCode?: string;
+  semester?: string;
 }
 
 interface StudentsViewProps {
@@ -68,16 +76,20 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedCourseId, setCopiedCourseId] = useState<number | null>(null);
   const [isEditingCourse, setIsEditingCourse] = useState(false);
+  const initialSemester = parseSemesterString(courseSemester);
   const [editTitle, setEditTitle] = useState(courseTitle);
   const [editDesc, setEditDesc] = useState(courseDescription);
-  const [editSemester, setEditSemester] = useState(courseSemester);
+  const [editYear, setEditYear] = useState<number>(initialSemester.year);
+  const [editTerm, setEditTerm] = useState<SemesterTerm>(initialSemester.term);
   const [isSavingCourse, setIsSavingCourse] = useState(false);
   const [isRegenerating, setIsRegenerating] = useState(false);
 
   useEffect(() => {
     setEditTitle(courseTitle);
     setEditDesc(courseDescription);
-    setEditSemester(courseSemester);
+    const parsed = parseSemesterString(courseSemester);
+    setEditYear(parsed.year);
+    setEditTerm(parsed.term);
     setIsEditingCourse(false);
   }, [courseCode, courseTitle, courseDescription, courseSemester]);
 
@@ -108,7 +120,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
       await onUpdateCourse({
         title: editTitle.trim(),
         description: editDesc.trim(),
-        semester: editSemester.trim() || undefined,
+        semester: formatSemesterString(editTerm, editYear),
       });
       setIsEditingCourse(false);
     } finally {
@@ -127,8 +139,8 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
   };
 
   return (
-    <div style={{ flex: 1, overflowY: 'auto', padding: '24px 16px' }}>
-      <div className="chat-container-max" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div className="ws-page-scroll">
+      <div className="chat-container-max" style={{ maxWidth: '1240px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
         {/* Header */}
         <div style={{
           backgroundColor: 'var(--bg-surface)',
@@ -160,7 +172,9 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               </h2>
             </div>
             <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: 0 }}>
-              {courseTitle ? `${courseTitle} • ` : ''}Tổng số <strong>{students.length}</strong> sinh viên đã tham gia lớp học
+              {courseTitle ? `${courseTitle} • ` : ''}
+              {courseSemester ? `${courseSemester} • ` : ''}
+              Tổng số <strong>{students.length}</strong> sinh viên đã tham gia lớp học
             </p>
           </div>
 
@@ -169,6 +183,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
             <div style={{
               display: 'flex',
               alignItems: 'center',
+              flexWrap: 'wrap',
               gap: '8px',
               padding: '6px 12px',
               borderRadius: '8px',
@@ -286,13 +301,33 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 />
               </div>
               <div>
-                <label className="form-label">Học kỳ</label>
-                <input
-                  type="text"
-                  className="form-input"
-                  value={editSemester}
-                  onChange={(e) => setEditSemester(e.target.value)}
-                />
+                <label className="form-label">Năm học &amp; Học kỳ</label>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.2fr', gap: '8px' }}>
+                  <select
+                    aria-label="Chọn năm học"
+                    className="form-input"
+                    value={editYear}
+                    onChange={(e) => setEditYear(Number(e.target.value))}
+                  >
+                    {getAcademicYears(editYear).map((y) => (
+                      <option key={y} value={y}>
+                        Năm {y}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Chọn học kỳ"
+                    className="form-input"
+                    value={editTerm}
+                    onChange={(e) => setEditTerm(e.target.value as SemesterTerm)}
+                  >
+                    {SEMESTER_TERMS.map((term) => (
+                      <option key={term} value={term}>
+                        {term}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
             </div>
             <div>
@@ -345,7 +380,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                 Gửi mã 6 ký tự cho sinh viên để ghi danh vào đúng lớp học
               </span>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '10px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '10px' }}>
               {courses.map((c) => {
                 const isActive = c.id === courseId || c.code === courseCode;
                 const codeStr = c.enrollmentCode || '—';
@@ -373,6 +408,11 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                       <div style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--text-main)', marginTop: '2px' }}>
                         {c.title}
                       </div>
+                      {c.semester && (
+                        <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                          {c.semester}
+                        </div>
+                      )}
                     </div>
 
                     <div style={{
@@ -444,50 +484,50 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
               Chưa có sinh viên nào ghi danh vào môn học này.
             </div>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+            <div className="ws-table-scroll">
+              <table style={{ width: '100%', minWidth: '880px', borderCollapse: 'collapse', fontSize: '13px' }}>
                 <thead>
                   <tr style={{
                     borderBottom: '1px solid var(--border-color)',
                     backgroundColor: 'var(--bg-main)',
                     textAlign: 'left'
                   }}>
-                    <th style={{ padding: '12px 18px', color: 'var(--text-muted)', fontWeight: 600 }}>MSSV</th>
-                    <th style={{ padding: '12px 18px', color: 'var(--text-muted)', fontWeight: 600 }}>HỌ VÀ TÊN</th>
-                    <th style={{ padding: '12px 18px', color: 'var(--text-muted)', fontWeight: 600 }}>EMAIL TRƯỜNG</th>
-                    <th style={{ padding: '12px 18px', color: 'var(--text-muted)', fontWeight: 600 }}>VAI TRÒ</th>
-                    <th style={{ padding: '12px 18px', color: 'var(--text-muted)', fontWeight: 600 }}>NGÀY GHI DANH</th>
-                    <th style={{ padding: '12px 18px', color: 'var(--text-muted)', fontWeight: 600 }}>TRẠNG THÁI</th>
+                    <th style={{ padding: '13px 16px', color: 'var(--text-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>MSSV</th>
+                    <th style={{ padding: '13px 16px', color: 'var(--text-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>HỌ VÀ TÊN</th>
+                    <th style={{ padding: '13px 16px', color: 'var(--text-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>EMAIL TRƯỜNG</th>
+                    <th style={{ padding: '13px 16px', color: 'var(--text-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>VAI TRÒ</th>
+                    <th style={{ padding: '13px 16px', color: 'var(--text-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>NGÀY GHI DANH</th>
+                    <th style={{ padding: '13px 16px', color: 'var(--text-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>TRẠNG THÁI</th>
                     {onRemoveStudent && (
-                      <th style={{ padding: '12px 18px', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'right' }}>THAO TÁC</th>
+                      <th style={{ padding: '13px 16px', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'right', whiteSpace: 'nowrap' }}>THAO TÁC</th>
                     )}
                   </tr>
                 </thead>
                 <tbody>
                   {filtered.map((s) => (
                     <tr key={s.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-                      <td style={{ padding: '12px 18px', fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--primary)' }}>
+                      <td style={{ padding: '13px 16px', fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--primary)', whiteSpace: 'nowrap' }}>
                         {s.mssv}
                       </td>
-                      <td style={{ padding: '12px 18px', fontWeight: 500, color: 'var(--text-main)' }}>
+                      <td style={{ padding: '13px 16px', fontWeight: 500, color: 'var(--text-main)', whiteSpace: 'nowrap', minWidth: '180px' }}>
                         {s.name}
                       </td>
-                      <td style={{ padding: '12px 18px', color: 'var(--text-muted)' }}>
+                      <td style={{ padding: '13px 16px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
                         {s.email}
                       </td>
-                      <td style={{ padding: '12px 18px', color: 'var(--text-dim)' }}>
+                      <td style={{ padding: '13px 16px', color: 'var(--text-dim)', whiteSpace: 'nowrap' }}>
                         {s.role}
                       </td>
-                      <td style={{ padding: '12px 18px', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)', fontSize: '12px' }}>
+                      <td style={{ padding: '13px 16px', color: 'var(--text-dim)', fontFamily: 'var(--font-mono)', fontSize: '12px', whiteSpace: 'nowrap' }}>
                         {s.date}
                       </td>
-                      <td style={{ padding: '12px 18px' }}>
+                      <td style={{ padding: '13px 16px', whiteSpace: 'nowrap' }}>
                         <span style={{ color: 'var(--success-text)', fontSize: '12px', fontWeight: 500 }}>
                           ● {s.status}
                         </span>
                       </td>
                       {onRemoveStudent && (
-                        <td style={{ padding: '12px 18px', textAlign: 'right' }}>
+                        <td style={{ padding: '13px 16px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                           <button
                             type="button"
                             onClick={() => {
@@ -496,7 +536,7 @@ export const StudentsView: React.FC<StudentsViewProps> = ({
                               }
                             }}
                             className="btn-academic btn-outline"
-                            style={{ padding: '4px 8px', fontSize: '12px', color: 'var(--danger-text)' }}
+                            style={{ padding: '5px 10px', fontSize: '12px', color: 'var(--danger-text)' }}
                             title="Xóa sinh viên khỏi lớp"
                           >
                             <UserMinus size={13} />

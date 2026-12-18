@@ -1,12 +1,20 @@
+import os
+import tempfile
 import time
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.database import engine, Base, SessionLocal
+from app.database import engine, Base, SessionLocal, get_db
 from app.api.v1.api import api_router
 from app.initial_data import init_db
+from app.rag.generator import LLMServiceError
+from app.rag.vector_store import get_vector_store
+from app.services.rag_config_service import RAGConfigService
 
 
 @asynccontextmanager
@@ -49,11 +57,26 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["Content-Disposition", "Content-Type", "Cache-Control"],
+    expose_headers=[
+        "Content-Disposition",
+        "Content-Type",
+        "Cache-Control",
+        "Accept-Ranges",
+        "Content-Range",
+        "X-Total-Pages",
+    ],
 )
 
 # Include v1 router
 app.include_router(api_router, prefix=settings.API_V1_STR)
+
+
+@app.exception_handler(LLMServiceError)
+async def llm_service_exception_handler(request: Request, exc: LLMServiceError):
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.message, "error_code": exc.error_code},
+    )
 
 
 @app.middleware("http")
@@ -75,6 +98,68 @@ def health_check():
         "app": settings.PROJECT_NAME,
         "version": "1.0.0"
     }
+
+
+@app.get(f"{settings.API_V1_STR}/health", tags=["Health"])
+def detailed_health_check(db: Session = Depends(get_db)):
+    components = {}
+    all_ok = True
+
+    # 1. Database check (PostgreSQL / SQLite)
+    try:
+        db.execute(text("SELECT 1"))
+        components["database"] = {
+            "status": "ok",
+            "dialect": db.get_bind().dialect.name,
+        }
+    except Exception as exc:
+        all_ok = False
+        components["database"] = {"status": "error", "detail": str(exc)}
+
+    # 2. Vector store check (ChromaDB)
+    try:
+        components["chromadb"] = get_vector_store().health_check()
+    except Exception as exc:
+        all_ok = False
+        components["chromadb"] = {"status": "error", "detail": str(exc)}
+
+    # 3. Upload storage check
+    try:
+        os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=settings.UPLOAD_DIR, prefix=".health_", delete=True):
+            pass
+        components["storage"] = {
+            "status": "ok",
+            "upload_dir": os.path.abspath(settings.UPLOAD_DIR),
+        }
+    except Exception as exc:
+        all_ok = False
+        components["storage"] = {"status": "error", "detail": str(exc)}
+
+    # 4. Persisted RAG config (Single Source of Truth)
+    rag_summary = {}
+    try:
+        cfg = RAGConfigService.get_config(db)
+        rag_summary = {
+            "cosine_threshold": float(cfg.cosine_threshold),
+            "top_k": int(cfg.top_k),
+            "chunk_size": int(cfg.chunk_size),
+            "chunk_overlap": int(cfg.chunk_overlap),
+            "llm_provider": settings.LLM_PROVIDER,
+            "embedding_provider": settings.EMBEDDING_PROVIDER,
+        }
+    except Exception as exc:
+        rag_summary = {"error": str(exc)}
+
+    payload = {
+        "status": "healthy" if all_ok else "degraded",
+        "app": settings.PROJECT_NAME,
+        "version": "1.0.0",
+        "environment": settings.ENVIRONMENT,
+        "components": components,
+        "rag_config": rag_summary,
+    }
+    return JSONResponse(status_code=200 if all_ok else 503, content=payload)
 
 
 if __name__ == "__main__":

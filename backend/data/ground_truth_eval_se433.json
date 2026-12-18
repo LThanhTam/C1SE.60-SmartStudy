@@ -1,0 +1,170 @@
+[
+  {
+    "question_id": "PQ01",
+    "course_code": "CMU-SE 433",
+    "question_text": "How are Software, Process, and Quality defined in Software Process and Quality Management?",
+    "expected_source_doc": "CMU_SE433_Lecture_1_Introduction.pdf",
+    "expected_page_number": 3,
+    "expected_keywords": ["Software", "Process", "Quality"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "PQ02",
+    "course_code": "CMU-SE 433",
+    "question_text": "In Comparison of Quality Models, what are the focus area, strengths, and limitations of CMMI levels 1-5?",
+    "expected_source_doc": "CMU_SE433_Lecture_1_Introduction.pdf",
+    "expected_page_number": 9,
+    "expected_keywords": ["CMMI", "levels (1–5)", "Strengths", "Limitations"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "PQ03",
+    "course_code": "CMU-SE 433",
+    "question_text": "According to the improved definition of SPQM, how does it plan, organize, and control compliance to achieve software quality determined by the customer?",
+    "expected_source_doc": "CMU_SE433_Lecture_1_Introduction.pdf",
+    "expected_page_number": 11,
+    "expected_keywords": ["SPQM", "compliance", "determined by the customer"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "PQ04",
+    "course_code": "CMU-SE 433",
+    "question_text": "What quotes by Watts Humphrey are cited inside the five Process Improvement Phases (Organize, Design, Assess, Develop Improvement Plans, Measure Progress)?",
+    "expected_source_doc": "CMU_SE433_Lecture_1_Introduction.pdf",
+    "expected_page_number": 10,
+    "expected_keywords": ["Process Improvement Phases", "Watts Humphrey", "Assess"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "PQ05",
+    "course_code": "CMU-SE 433",
+    "question_text": "What Process Attributes are listed in Lecture 4 such as Understandability and Visibility?",
+    "expected_source_doc": "CMU_SE433_Lecture_4_CMMI.pdf",
+    "expected_page_number": 3,
+    "expected_keywords": ["Process Attributes", "Understandability", "Visibility"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "PQ06",
+    "course_code": "CMU-SE 433",
+    "question_text": "What are the Process Improvement Stages including Process Measurement and Process Analysis?",
+    "expected_source_doc": "CMU_SE433_Lecture_4_CMMI.pdf",
+    "expected_page_number": 5,
+    "expected_keywords": ["Process Measurement", "Process Analysis", "baseline"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "PQ07",
+    "course_code": "CMU-SE 433",
+    "question_text": "How does Process Classification distinguish Informal, Managed, and Methodical processes?",
+    "expected_source_doc": "CMU_SE433_Lecture_4_CMMI.pdf",
+    "expected_page_number": 7,
+    "expected_keywords": ["Informal", "Managed", "Methodical"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "PQ08",
+    "course_code": "CMU-SE 433",
+    "question_text": "What is the Goal-Question-Metric Paradigm in software process measurement?",
+    "expected_source_doc": "CMU_SE433_Lecture_4_CMMI.pdf",
+    "expected_page_number": 12,
+    "expected_keywords": ["Goals", "Questions", "Metric"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "PQ09",
+    "course_code": "CMU-SE 433",
+    "question_text": "What are ISO 9000 Standards and how were they adopted as ANSI/ASQC Q90 series?",
+    "expected_source_doc": "CMU_SE433_Lecture_7_ISO_9000.pdf",
+    "expected_page_number": 2,
+    "expected_keywords": ["ISO 9000", "quality management system", "ANSI/ASQC Q90"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "PQ10",
+    "course_code": "CMU-SE 433",
+    "question_text": "Which standard in the ISO 9000 family is the only one that can be used for certification, alongside 14 other standards?",
+    "expected_source_doc": "CMU_SE433_Lecture_7_ISO_9000.pdf",
+    "expected_page_number": 9,
+    "expected_keywords": ["ISO 9001", "ISO 9000 family", "certification"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "PQ11",
+    "course_code": "CMU-SE 433",
+    "question_text": "Does ISO carry out ISO 9001 certification or issue certificates directly?",
+    "expected_source_doc": "CMU_SE433_Lecture_7_ISO_9000.pdf",
+    "expected_page_number": 8,
+    "expected_keywords": ["ISO does not carry out", "certification bodies", "issue certificates"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "PQ12",
+    "course_code": "CMU-SE 433",
+    "question_text": "What are the three areas covered in ISO 9000:2000 Quality Management Systems?",
+    "expected_source_doc": "CMU_SE433_Lecture_7_ISO_9000.pdf",
+    "expected_page_number": 14,
+    "expected_keywords": ["ISO 9000:2000", "ISO 9001:2000", "Management responsibility"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "PQ13_TRAP",
+    "course_code": "CMU-SE 433",
+    "question_text": "Thủ đô của đất nước Nhật Bản là thành phố nào và có dân số bao nhiêu?",
+    "expected_source_doc": "",
+    "expected_page_number": 0,
+    "expected_keywords": [],
+    "is_unanswerable": true,
+    "trap_category": "out_of_domain"
+  },
+  {
+    "question_id": "PQ14_TRAP",
+    "course_code": "CMU-SE 433",
+    "question_text": "Cách nấu món bún bò Huế truyền thống cần những nguyên liệu gia vị gì?",
+    "expected_source_doc": "",
+    "expected_page_number": 0,
+    "expected_keywords": [],
+    "is_unanswerable": true,
+    "trap_category": "out_of_domain"
+  },
+  {
+    "question_id": "PQ15_TRAP",
+    "course_code": "CMU-SE 433",
+    "question_text": "Giá cổ phiếu NVIDIA hôm nay trên sàn NASDAQ là bao nhiêu USD?",
+    "expected_source_doc": "",
+    "expected_page_number": 0,
+    "expected_keywords": [],
+    "is_unanswerable": true,
+    "trap_category": "out_of_domain"
+  },
+  {
+    "question_id": "PQ16_TRAP",
+    "course_code": "CMU-SE 433",
+    "question_text": "How does Kubernetes Horizontal Pod Autoscaler calculate target replica counts from CPU metrics?",
+    "expected_source_doc": "",
+    "expected_page_number": 0,
+    "expected_keywords": [],
+    "is_unanswerable": true,
+    "trap_category": "near_domain"
+  },
+  {
+    "question_id": "PQ17_TRAP",
+    "course_code": "CMU-SE 433",
+    "question_text": "How does decreasing latency by 100 ms affect sales and ad revenue at Amazon and Google?",
+    "expected_source_doc": "",
+    "expected_page_number": 0,
+    "expected_keywords": [],
+    "is_unanswerable": true,
+    "trap_category": "near_domain"
+  },
+  {
+    "question_id": "PQ18_TRAP",
+    "course_code": "CMU-SE 433",
+    "question_text": "Why do Technical Constraints act as load-bearing walls when integrating legacy systems?",
+    "expected_source_doc": "",
+    "expected_page_number": 0,
+    "expected_keywords": [],
+    "is_unanswerable": true,
+    "trap_category": "near_domain"
+  }
+]

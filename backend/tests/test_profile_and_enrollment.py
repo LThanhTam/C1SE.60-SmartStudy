@@ -201,3 +201,48 @@ def test_enrolled_students_returns_real_student_code_over_email_prefix(client):
     matched = [s for s in students_res.json() if s["email"] == "nguyenvana_test@duytan.edu.vn"]
     assert len(matched) == 1
     assert matched[0]["mssv"] == "28211101234"
+
+
+def test_public_verify_enrollment_code_without_auth(client):
+    lec_headers = _auth_headers(client, "lecturer1@duytan.edu.vn", "Password@123")
+    c_res = client.post(
+        "/api/v1/courses/",
+        json={
+            "course_code": "CMU-VERIFY-101",
+            "title": "Verification Flow Course",
+            "semester": "Học kỳ hè - 2026",
+        },
+        headers=lec_headers,
+    )
+    assert c_res.status_code == 201
+    course = c_res.json()
+    enroll_code = course["enrollment_code"]
+
+    # 1. Valid 6-char code with whitespace/lowercase succeeds WITHOUT Authorization header
+    ok_res = client.post(
+        "/api/v1/courses/verify-code",
+        json={"enrollment_code": f"  {enroll_code.lower()}  "},
+    )
+    assert ok_res.status_code == 200
+    data = ok_res.json()
+    assert data["valid"] is True
+    assert data["enrollment_code"] == enroll_code
+    assert data["course_code"] == "CMU-VERIFY-101"
+    assert data["title"] == "Verification Flow Course"
+    assert data["semester"] == "Học kỳ hè - 2026"
+
+    # 2. Typing course_code instead of enrollment_code returns 400 guidance
+    course_code_res = client.post(
+        "/api/v1/courses/verify-code",
+        json={"enrollment_code": "CMU-VERIFY-101"},
+    )
+    assert course_code_res.status_code == 400
+    assert "Bạn đang nhập Mã môn học" in course_code_res.json()["detail"]
+
+    # 3. Nonexistent code returns 404
+    missing_res = client.post(
+        "/api/v1/courses/verify-code",
+        json={"enrollment_code": "BAD999"},
+    )
+    assert missing_res.status_code == 404
+    assert "Mã ghi danh không chính xác" in missing_res.json()["detail"]

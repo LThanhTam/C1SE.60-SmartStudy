@@ -2,7 +2,7 @@ import abc
 import hashlib
 import re
 import unicodedata
-from typing import List
+from typing import List, Optional
 import httpx
 import numpy as np
 
@@ -60,10 +60,10 @@ class LocalDeterministicEmbeddingService(BaseEmbeddingService):
     def dimension(self) -> int:
         return self._dim
 
-    def _embed_single(self, text: str) -> List[float]:
+    def _embed_single_vec(self, text: str) -> np.ndarray:
         vec = np.zeros(self._dim, dtype=np.float32)
         if not text:
-            return vec.tolist()
+            return vec
 
         cleaned = text.lower().strip()
         raw_tokens = [t for t in re.findall(r"\w+", cleaned) if t not in STOPWORDS]
@@ -72,7 +72,7 @@ class LocalDeterministicEmbeddingService(BaseEmbeddingService):
             if t not in STOPWORDS
         ]
         if not raw_tokens and not folded_tokens:
-            return vec.tolist()
+            return vec
 
         for token in raw_tokens:
             h = int(hashlib.md5(token.encode("utf-8")).hexdigest()[:8], 16) % self._dim
@@ -90,7 +90,10 @@ class LocalDeterministicEmbeddingService(BaseEmbeddingService):
         norm = np.linalg.norm(vec)
         if norm > 1e-9:
             vec = vec / norm
-        return vec.tolist()
+        return vec
+
+    def _embed_single(self, text: str) -> List[float]:
+        return self._embed_single_vec(text).tolist()
 
     def embed_documents(self, texts: List[str], batch_size: int = 32) -> List[List[float]]:
         return [self._embed_single(t) for t in texts]
@@ -100,9 +103,12 @@ class LocalDeterministicEmbeddingService(BaseEmbeddingService):
 
 
 class OpenAIEmbeddingService(BaseEmbeddingService):
-    def __init__(self, api_key: str, model: str = "text-embedding-3-small"):
+    def __init__(self, api_key: str, model: str = "text-embedding-3-small", base_url: Optional[str] = None):
         self.api_key = api_key
         self.model = model
+        raw_base = (base_url or settings.OPENAI_BASE_URL or "https://api.openai.com/v1").strip().rstrip("/")
+        raw_base = re.sub(r"/chat/completions$", "", raw_base)
+        self.embeddings_url = raw_base if raw_base.endswith("/embeddings") else f"{raw_base}/embeddings"
         self._dim = 1536
 
     @property
@@ -114,7 +120,7 @@ class OpenAIEmbeddingService(BaseEmbeddingService):
             return []
         all_embeddings: List[List[float]] = []
         step = max(1, batch_size)
-        url = "https://api.openai.com/v1/embeddings"
+        url = self.embeddings_url
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
@@ -134,7 +140,13 @@ class OpenAIEmbeddingService(BaseEmbeddingService):
 
 
 def get_embedding_service() -> BaseEmbeddingService:
-    provider = settings.EMBEDDING_PROVIDER.lower()
-    if provider == "openai" and settings.OPENAI_API_KEY:
-        return OpenAIEmbeddingService(api_key=settings.OPENAI_API_KEY)
-    return LocalDeterministicEmbeddingService()
+    provider = (settings.EMBEDDING_PROVIDER or "local").strip().lower()
+    if provider == "openai":
+        if settings.OPENAI_API_KEY:
+            return OpenAIEmbeddingService(api_key=settings.OPENAI_API_KEY)
+        return LocalDeterministicEmbeddingService()
+    if provider == "local":
+        return LocalDeterministicEmbeddingService()
+    raise ValueError(
+        f"Unsupported EMBEDDING_PROVIDER: '{settings.EMBEDDING_PROVIDER}'. Supported: 'local', 'openai'."
+    )

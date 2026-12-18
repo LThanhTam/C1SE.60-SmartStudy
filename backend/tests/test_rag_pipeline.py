@@ -300,3 +300,103 @@ def test_quiz_generator_matches_source_document_id_before_page_number(monkeypatc
     assert questions[0]["source_document_id"] == 2
     assert questions[0]["source_doc_name"] == "DocB.pdf"
     assert "Microservices" in questions[0]["source_snippet"]
+
+
+def test_openai_llm_supports_custom_base_url_and_full_chat_completions_url(monkeypatch):
+    import httpx
+    from app.config import settings
+    from app.rag.generator import OpenAILLMService
+
+    captured = []
+
+    class _FakeResponse:
+        status_code = 200
+
+        @staticmethod
+        def json():
+            return {"choices": [{"message": {"content": "Grounded [1]"}}]}
+
+    def fake_post(self, url, **kwargs):
+        captured.append((url, kwargs.get("headers", {}), kwargs.get("json", {})))
+        return _FakeResponse()
+
+    monkeypatch.setattr(httpx.Client, "post", fake_post)
+    monkeypatch.setattr(settings, "OPENAI_BASE_URL", "https://api.cantrustai.xyz/v1")
+    monkeypatch.setattr(settings, "OPENAI_MODEL", "openai/gpt-6-luna")
+
+    svc = OpenAILLMService(api_key="ctai_fake_test_key")
+    assert svc.generate_response("sys", "user") == "Grounded [1]"
+    assert captured[0][0] == "https://api.cantrustai.xyz/v1/chat/completions"
+    assert captured[0][1]["Authorization"] == "Bearer ctai_fake_test_key"
+    assert captured[0][2]["model"] == "openai/gpt-6-luna"
+
+    svc_full = OpenAILLMService(
+        api_key="ctai_fake_test_key",
+        base_url="https://api.cantrustai.xyz/v1/chat/completions/",
+    )
+    assert svc_full.chat_url == "https://api.cantrustai.xyz/v1/chat/completions"
+
+
+def test_study_advisor_prompt_passes_guardrail_and_benchmark_survives_llm_429():
+    from app.rag.evaluator import BenchmarkEvaluator
+    from app.rag.generator import BaseLLMService, GroundedAnswerGenerator, LLMServiceError
+    from app.rag.retriever import RetrievedChunk, compute_grounded_similarity
+
+    scrum_chunk = (
+        "BÀI GIẢNG: MÔ HÌNH PHÁT TRIỂN AGILE SCRUM - CHƯƠNG 2\n"
+        "Khóa học: CMU-SE 450 - Đại học Duy Tân\n"
+        "1. Ba vai trò cốt lõi trong Scrum (Scrum Roles)\n"
+        "- Product Owner (PO): Chịu trách nhiệm tối đa hóa giá trị của sản phẩm."
+    )
+    advisor_prompt = (
+        'Hãy giải thích chi tiết và tóm tắt các ý trọng tâm dễ nhầm lẫn của chủ đề '
+        '"BÀI GIẢNG: MÔ HÌNH PHÁT TRIỂN AGILE SCRUM - CHƯƠNG 2" '
+        "dựa trên tài liệu Software_Engineering_Requirements_CMU.pdf — Trang 2."
+    )
+    assert compute_grounded_similarity(advisor_prompt, scrum_chunk, vector_score=0.47) >= 0.70
+
+    polite_trap = (
+        "Hãy giải thích chi tiết và cho em hỏi công thức nấu phở bò Hà Nội truyền thống "
+        "dựa trên tài liệu Software_Engineering_Requirements_CMU.pdf — Trang 2."
+    )
+    assert compute_grounded_similarity(polite_trap, scrum_chunk, vector_score=0.30) < 0.50
+
+    class _RateLimitedLLM(BaseLLMService):
+        def generate_response(self, system_instruction: str, user_prompt: str) -> str:
+            raise LLMServiceError("HTTP 429 rate limit", error_code="GEMINI_API_ERROR", status_code=502)
+
+    class _StubRetriever:
+        def retrieve(self, **kwargs):
+            return [
+                RetrievedChunk(
+                    text=scrum_chunk,
+                    doc_name="Software_Engineering_Requirements_CMU.pdf",
+                    document_id=1,
+                    page_number=2,
+                    chunk_index=0,
+                    similarity_score=0.91,
+                    token_count=30,
+                )
+            ]
+
+    ev = BenchmarkEvaluator(
+        retriever=_StubRetriever(),
+        generator=GroundedAnswerGenerator(llm_service=_RateLimitedLLM()),
+    )
+    rep = ev.run_benchmark(
+        [
+            {
+                "question_id": "Q1",
+                "question_text": "Vai trò của Product Owner trong Scrum là gì?",
+                "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
+                "expected_page_number": 2,
+                "is_unanswerable": False,
+            }
+        ],
+        course_id=1,
+    )
+    assert rep.total_questions == 1
+    assert rep.recall_at_k == 100.0
+    assert rep.citation_accuracy == 100.0
+
+

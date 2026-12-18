@@ -122,7 +122,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
     : 1;
 
   return (
-    <div style={{ flex: 1, overflowY: 'auto', padding: '24px 16px' }}>
+    <div className="ws-page-scroll">
       <div className="chat-container-max" style={{ maxWidth: '1040px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
         {/* Header */}
         <div
@@ -196,7 +196,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
         ) : data && (
           <>
             {/* 4 KPI Cards */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '14px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 155px), 1fr))', gap: '14px' }}>
               <div className="ws-kpi-card">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', color: 'var(--text-muted)', marginBottom: '8px' }}>
                   <Award size={15} style={{ color: 'var(--primary)' }} />
@@ -251,7 +251,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
             </div>
 
             {/* 2-Column Charts Grid: Grade Distribution + Score Trend */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '16px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '16px' }}>
               {/* Grade Distribution Bar Chart */}
               <div className="ws-panel-card">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
@@ -307,46 +307,48 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                     Chưa có lượt làm bài trắc nghiệm nào trong môn học này.
                   </div>
                 ) : (
-                  <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px', height: '160px', paddingTop: '16px' }}>
-                    {data.recent_attempts_trend.map((item, idx) => {
-                      const heightPct = Math.max(8, Math.round((item.score_scale_10 / 10) * 100));
-                      const barColor = item.score_scale_10 >= 8.5
-                        ? 'var(--success-text)'
-                        : item.score_scale_10 >= 5.0
-                        ? 'var(--primary)'
-                        : 'var(--danger-text)';
-                      return (
-                        <div
-                          key={item.attempt_id}
-                          style={{
-                            flex: 1,
-                            height: '100%',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            justifyContent: 'flex-end',
-                            alignItems: 'center',
-                            gap: '4px'
-                          }}
-                          title={`${item.student_name} • ${item.quiz_title}: ${item.score_scale_10}/10`}
-                        >
-                          <span className="font-mono" style={{ fontSize: '10.5px', fontWeight: 700, color: barColor }}>
-                            {item.score_scale_10.toFixed(1)}
-                          </span>
-                          <div style={{
-                            width: '100%',
-                            maxWidth: '34px',
-                            height: `${heightPct}%`,
-                            backgroundColor: barColor,
-                            borderRadius: '6px 6px 2px 2px',
-                            opacity: 0.9,
-                            transition: 'height 0.4s ease'
-                          }} />
-                          <span className="font-mono" style={{ fontSize: '10px', color: 'var(--text-dim)' }}>
-                            #{idx + 1}
-                          </span>
-                        </div>
-                      );
-                    })}
+                  <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+                    <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px', height: '160px', paddingTop: '16px', minWidth: `${Math.max(260, data.recent_attempts_trend.length * 32)}px` }}>
+                      {data.recent_attempts_trend.map((item, idx) => {
+                        const heightPct = Math.max(8, Math.round((item.score_scale_10 / 10) * 100));
+                        const barColor = item.score_scale_10 >= 8.5
+                          ? 'var(--success-text)'
+                          : item.score_scale_10 >= 5.0
+                          ? 'var(--primary)'
+                          : 'var(--danger-text)';
+                        return (
+                          <div
+                            key={item.attempt_id}
+                            style={{
+                              flex: 1,
+                              height: '100%',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              justifyContent: 'flex-end',
+                              alignItems: 'center',
+                              gap: '4px'
+                            }}
+                            title={`${item.student_name} • ${item.quiz_title}: ${item.score_scale_10}/10`}
+                          >
+                            <span className="font-mono" style={{ fontSize: '10.5px', fontWeight: 700, color: barColor }}>
+                              {item.score_scale_10.toFixed(1)}
+                            </span>
+                            <div style={{
+                              width: '100%',
+                              maxWidth: '34px',
+                              height: `${heightPct}%`,
+                              backgroundColor: barColor,
+                              borderRadius: '6px 6px 2px 2px',
+                              opacity: 0.9,
+                              transition: 'height 0.4s ease'
+                            }} />
+                            <span className="font-mono" style={{ fontSize: '10px', color: 'var(--text-dim)' }}>
+                              #{idx + 1}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
               </div>
@@ -384,7 +386,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                   <span>Chưa ghi nhận lỗ hổng kiến thức nào. Hãy hoàn thành thêm các bài kiểm tra trắc nghiệm để hệ thống phân tích!</span>
                 </div>
               ) : (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '12px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '12px' }}>
                   {data.top_weak_topics.map((wt) => (
                     <div
                       key={wt.topic}
@@ -452,8 +454,8 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                     Bảng Theo Dõi Kết Quả Sinh Viên ({data.student_progress.length})
                   </h3>
                 </div>
-                <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                <div className="ws-table-scroll">
+                  <table style={{ width: '100%', minWidth: '620px', borderCollapse: 'collapse', fontSize: '13px' }}>
                     <thead>
                       <tr style={{ backgroundColor: 'var(--bg-main)', borderBottom: '1px solid var(--border-color)', textAlign: 'left' }}>
                         <th style={{ padding: '11px 16px', color: 'var(--text-muted)' }}>SINH VIÊN</th>

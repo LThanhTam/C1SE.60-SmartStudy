@@ -4,7 +4,8 @@ import userEvent from '@testing-library/user-event';
 import { ProfileModal } from './ProfileModal';
 import { AdminUsersView, type AdminUserItem } from './AdminUsersView';
 import { DocumentsView } from './DocumentsView';
-import { authApi, documentApi, userApi } from '../services/api';
+import { BenchmarkView } from './BenchmarkView';
+import { adminApi, authApi, documentApi, evaluationApi, userApi } from '../services/api';
 
 describe('Account management & PDF upload state verification', () => {
   beforeEach(() => {
@@ -159,5 +160,132 @@ describe('Account management & PDF upload state verification', () => {
     expect(await screen.findByText('Đã lập chỉ mục (12 trang • 24 chunks)')).toBeInTheDocument();
     expect(screen.queryByText('Đang tải lên...')).not.toBeInTheDocument();
     expect(onDocumentsMutated).toHaveBeenCalled();
+  });
+
+  it('BenchmarkView displays anti-hallucination guardrail analytics and filters trap questions', async () => {
+    const user = userEvent.setup();
+
+    vi.spyOn(adminApi, 'getRagConfig').mockResolvedValue({
+      cosine_threshold: 0.5,
+      top_k: 4,
+      chunk_size: 600,
+      chunk_overlap: 100,
+    });
+    vi.spyOn(evaluationApi, 'runBenchmark').mockResolvedValue({
+      course_id: 1,
+      course_code: 'CMU-SE 450',
+      course_title: 'Capstone Project 1',
+      dataset_name: 'CMU-SE 450 Ground-Truth (58 câu)',
+      evaluation_mode: 'mock',
+      indexed_documents_count: 3,
+      indexed_chunks_count: 85,
+      indexed_document_names: ['Doc1.pdf'],
+      applied_top_k: 4,
+      applied_cosine_threshold: 0.5,
+      applied_chunk_size: 600,
+      dataset_compatible: true,
+      missing_reference_docs: [],
+      warning_message: null,
+      total_questions: 2,
+      answerable_questions: 1,
+      unanswerable_questions: 1,
+      out_of_domain_traps_total: 0,
+      out_of_domain_traps_blocked: 0,
+      near_domain_traps_total: 1,
+      near_domain_traps_blocked: 1,
+      guardrail_true_rejects: 1,
+      guardrail_false_answers: 0,
+      guardrail_false_refusals: 0,
+      ungrounded_citation_count: 0,
+      recall_at_k: 100,
+      citation_accuracy: 100,
+      hallucination_rate: 0,
+      unanswerable_detection_rate: 100,
+      false_refusal_rate: 0,
+      guardrail_precision: 100,
+      guardrail_f1_score: 100,
+      avg_in_scope_similarity: 0.91,
+      min_in_scope_similarity: 0.91,
+      max_in_scope_similarity: 0.91,
+      avg_trap_similarity: 0.04,
+      max_trap_similarity: 0.04,
+      cosine_safety_margin: 0.87,
+      mean_latency_ms: 25.4,
+      median_latency_ms: 25.4,
+      p95_latency_ms: 25.4,
+      details: [
+        {
+          question_id: 'Q01',
+          question_text: 'Grounded question in PDF?',
+          expected_doc: 'Doc1.pdf',
+          expected_page: 2,
+          retrieved_docs: ['Doc1.pdf'],
+          retrieved_pages: [2],
+          cited_docs: ['Doc1.pdf'],
+          cited_pages: [2],
+          top_similarity_score: 0.91,
+          raw_top_similarity_score: 0.91,
+          recall_hit: true,
+          citation_accuracy: true,
+          is_unanswerable: false,
+          correctly_flagged_unanswerable: false,
+          guardrail_triggered: false,
+          guardrail_outcome: 'grounded_answer',
+          trap_category: null,
+          latency_ms: 28,
+          answer_preview: 'Answer [1]...',
+        },
+        {
+          question_id: 'Q57_TRAP',
+          question_text: 'How does Kubernetes HPA scale pods?',
+          expected_doc: '',
+          expected_page: 0,
+          retrieved_docs: [],
+          retrieved_pages: [],
+          cited_docs: [],
+          cited_pages: [],
+          top_similarity_score: 0,
+          raw_top_similarity_score: 0.04,
+          recall_hit: false,
+          citation_accuracy: true,
+          is_unanswerable: true,
+          correctly_flagged_unanswerable: true,
+          guardrail_triggered: true,
+          guardrail_outcome: 'true_reject',
+          trap_category: 'near_domain',
+          latency_ms: 22.8,
+          answer_preview: 'Không đủ thông tin...',
+        },
+      ],
+    });
+
+    render(
+      <BenchmarkView
+        isAdmin={true}
+        courseId={1}
+        courseCode="CMU-SE 450"
+        courseTitle="Capstone Project 1"
+        viewMode="benchmark"
+      />
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Run Live Review' }));
+
+    expect(await screen.findByText(/Phân Tích Chi Tiết Cơ Chế Chống Ảo Giác/i)).toBeInTheDocument();
+    expect(screen.getByText('Guardrail F1: 100%')).toBeInTheDocument();
+    expect(screen.getByText('Chặn câu bẫy đúng (True Rejects)')).toBeInTheDocument();
+    expect(screen.getByText('Chặn nhầm câu hợp lệ (False Refusal)')).toBeInTheDocument();
+    expect(screen.getByText('Biên an toàn ngưỡng (Safety Margin)')).toBeInTheDocument();
+    expect(screen.getByText('+0.87')).toBeInTheDocument();
+
+    expect(screen.getByText('Q01')).toBeInTheDocument();
+    expect(screen.getByText('Q57_TRAP')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Câu bẫy chống ảo giác \(1\)/i }));
+
+    expect(screen.queryByText('Q01')).not.toBeInTheDocument();
+    expect(screen.getByText('Q57_TRAP')).toBeInTheDocument();
+    expect(screen.getByText('Bẫy cận miền / chéo môn')).toBeInTheDocument();
+    expect(screen.getByText('0.040 < 0.50')).toBeInTheDocument();
   });
 });

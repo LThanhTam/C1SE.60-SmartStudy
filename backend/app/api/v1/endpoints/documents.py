@@ -1,7 +1,7 @@
 import os
 from typing import List, Optional
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile, status, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -135,14 +135,75 @@ def download_document(
     Supports ?inline=true for embedded PDF page preview.
     """
     doc = DocumentService.get_document_by_id(db=db, document_id=document_id, user=current_user)
-    if not doc.file_path or not os.path.exists(doc.file_path):
+    resolved_path = DocumentService.resolve_physical_file_path(doc)
+    if not resolved_path:
         raise HTTPException(status_code=404, detail="Tài liệu vật lý không tồn tại trên hệ thống.")
     disposition = "inline" if inline else "attachment"
     return FileResponse(
-        path=doc.file_path,
+        path=resolved_path,
         media_type="application/pdf",
         filename=doc.file_name,
         content_disposition_type=disposition,
+        headers={
+            "Accept-Ranges": "bytes",
+            "Cache-Control": "private, max-age=300",
+        },
+    )
+
+
+@router.get("/documents/{document_id}/file")
+@router.get("/documents/{document_id}/preview")
+def view_document_file_inline(
+    document_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """
+    Stream original PDF inline with HTTP Range support for Citation Drawer full-page PDF viewer.
+    """
+    doc = DocumentService.get_document_by_id(db=db, document_id=document_id, user=current_user)
+    resolved_path = DocumentService.resolve_physical_file_path(doc)
+    if not resolved_path:
+        raise HTTPException(status_code=404, detail="Tài liệu vật lý không tồn tại trên hệ thống.")
+    return FileResponse(
+        path=resolved_path,
+        media_type="application/pdf",
+        filename=doc.file_name,
+        content_disposition_type="inline",
+        headers={
+            "Accept-Ranges": "bytes",
+            "Cache-Control": "private, max-age=300",
+        },
+    )
+
+
+@router.get("/documents/{document_id}/pages/{page_number}/render")
+def render_document_page_image(
+    document_id: int,
+    page_number: int,
+    dpi: int = Query(150, ge=72, le=250, description="Render DPI for high-resolution page PNG"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """
+    Fallback endpoint: renders a crisp PNG image of the requested 1-indexed PDF page via PyMuPDF
+    in case the user's browser blocks inline PDF embedding.
+    """
+    png_bytes, total_pages, _ = DocumentService.render_document_page_png(
+        db=db,
+        document_id=document_id,
+        page_number=page_number,
+        user=current_user,
+        dpi=dpi,
+    )
+    return Response(
+        content=png_bytes,
+        media_type="image/png",
+        headers={
+            "X-Total-Pages": str(total_pages),
+            "Cache-Control": "private, max-age=300",
+            "Content-Disposition": f'inline; filename="doc_{document_id}_p{page_number}.png"',
+        },
     )
 
 

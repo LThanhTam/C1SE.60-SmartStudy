@@ -511,4 +511,26 @@ describe('ChatView citation parsing, SSE streaming, guardrails, and error states
       expect.objectContaining({ documentId: 5, doc: 'DeCuong.pdf', page: 3 })
     );
   });
+
+  it('displays course-scoped quick suggestion prompts tailored to CMU-SE 403', () => {
+    render(
+      <ChatView
+        courseCode="CMU-SE 403"
+        courseTitle="Software Architecture & Design"
+        onOpenCitation={vi.fn()}
+        selectedDocIds={new Set(['1', '2'])}
+        totalDocsCount={2}
+      />
+    );
+
+    expect(
+      screen.getByRole('button', { name: /3 nhóm Architectural Drivers.*CMU-SE 403/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Architectural Alignment/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Tiêu chuẩn Vấn đề Kỹ thuật Phức tạp/i })
+    ).not.toBeInTheDocument();
+  });
 });

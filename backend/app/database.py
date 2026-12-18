@@ -1,9 +1,10 @@
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
 from app.config import settings
 
 connect_args = {}
-if settings.DATABASE_URL.startswith("sqlite"):
+is_sqlite = settings.DATABASE_URL.startswith("sqlite")
+if is_sqlite:
     connect_args["check_same_thread"] = False
 
 engine = create_engine(
@@ -11,6 +12,15 @@ engine = create_engine(
     connect_args=connect_args,
     pool_pre_ping=True
 )
+
+if is_sqlite:
+    @event.listens_for(engine, "connect")
+    def _configure_sqlite_pragmas(dbapi_connection, _connection_record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA busy_timeout=5000")
+        if ":memory:" not in settings.DATABASE_URL:
+            cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.close()
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 

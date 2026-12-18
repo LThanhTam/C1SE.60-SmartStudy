@@ -117,8 +117,12 @@ const CitationPageInspector: React.FC<{
             </div>
           </div>
           <span
-            className="font-mono text-[12px] font-semibold px-2 py-0.5 rounded"
+            className="font-mono"
             style={{
+              fontSize: '12px',
+              fontWeight: 600,
+              padding: '2px 8px',
+              borderRadius: '6px',
               backgroundColor: 'var(--primary-subtle)',
               color: 'var(--primary)',
               border: '1px solid var(--citation-border)',
@@ -151,6 +155,7 @@ const CitationPageInspector: React.FC<{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            flexWrap: 'wrap',
             gap: '6px',
             marginTop: '10px',
             paddingTop: '10px',
@@ -315,7 +320,7 @@ const CitationPageInspector: React.FC<{
                   <span style={{ fontSize: '12px', color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     [{idx + 1}] {c.doc}
                   </span>
-                  <span className="font-mono text-[11px] font-medium" style={{ color: 'var(--primary)', flexShrink: 0 }}>
+                  <span className="font-mono" style={{ fontSize: '11px', fontWeight: 500, color: 'var(--primary)', flexShrink: 0 }}>
                     Trang {c.page}
                   </span>
                 </button>
@@ -341,36 +346,38 @@ export const ContextualInspector: React.FC<ContextualInspectorProps> = ({
   if (!isOpen) return null;
 
   return (
-    <aside className="contextual-inspector-pane" aria-label="Trình xem nguồn trích dẫn">
-      {/* Single-purpose Header */}
-      <div style={{
-        padding: '0 14px',
-        borderBottom: '1px solid var(--border-color)',
-        backgroundColor: 'var(--bg-surface)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        height: '46px'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--primary)', fontSize: '13px', fontWeight: 600 }}>
-          <FileText size={15} />
-          <span>Nội dung tài liệu nguồn</span>
+    <>
+      <div className="inspector-mobile-backdrop" onClick={onClose} aria-hidden="true" />
+      <aside className="contextual-inspector-pane" aria-label="Trình xem nguồn trích dẫn">
+        {/* Single-purpose Header */}
+        <div style={{
+          padding: '0 14px',
+          borderBottom: '1px solid var(--border-color)',
+          backgroundColor: 'var(--bg-surface)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          height: '46px'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--primary)', fontSize: '13px', fontWeight: 600 }}>
+            <FileText size={15} />
+            <span>Nội dung tài liệu nguồn</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="btn-academic btn-subtle"
+            style={{ width: '28px', height: '28px', padding: 0 }}
+            title="Thu gọn bảng chi tiết"
+            aria-label="Đóng bảng chi tiết"
+          >
+            <X size={15} />
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={onClose}
-          className="btn-academic btn-subtle"
-          style={{ width: '28px', height: '28px', padding: 0 }}
-          title="Thu gọn bảng chi tiết"
-          aria-label="Đóng bảng chi tiết"
-        >
-          <X size={15} />
-        </button>
-      </div>
-
-      {/* Source Inspector */}
-      <div style={{ flex: 1, overflowY: 'auto', padding: '16px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        {/* Source Inspector */}
+        <div style={{ flex: 1, overflowY: 'auto', padding: '16px', paddingBottom: 'max(16px, env(safe-area-inset-bottom))', display: 'flex', flexDirection: 'column', gap: '16px' }}>
         {activeCitation ? (
           <CitationPageInspector
             key={`${activeCitation.documentId ?? 'none'}-${activeCitation.page}-${activeCitation.chunkId}`}
@@ -398,13 +405,13 @@ export const ContextualInspector: React.FC<ContextualInspectorProps> = ({
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px', marginTop: '12px' }}>
                 <div style={{ padding: '8px 10px', backgroundColor: 'var(--bg-surface)', borderRadius: '6px' }}>
                   <span style={{ fontSize: '11px', color: 'var(--text-dim)', display: 'block' }}>Số trang</span>
-                  <span className="font-mono text-[13px] font-semibold" style={{ color: 'var(--text-main)' }}>
+                  <span className="font-mono" style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>
                     {selectedDocForDetails.pages} trang
                   </span>
                 </div>
                 <div style={{ padding: '8px 10px', backgroundColor: 'var(--bg-surface)', borderRadius: '6px' }}>
                   <span style={{ fontSize: '11px', color: 'var(--text-dim)', display: 'block' }}>Vector Chunks</span>
-                  <span className="font-mono text-[13px] font-semibold" style={{ color: 'var(--text-main)' }}>
+                  <span className="font-mono" style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>
                     {selectedDocForDetails.chunks} chunks
                   </span>
                 </div>
@@ -425,6 +432,27 @@ export const ContextualInspector: React.FC<ContextualInspectorProps> = ({
               </strong>
               Tài liệu đã được trích xuất theo từng trang và lập chỉ mục phục vụ hỏi đáp cho môn học `{courseCode}`.
             </div>
+
+            {onOpenFullCitation && selectedDocForDetails.status === 'indexed' && (
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenFullCitation({
+                    documentId: Number(selectedDocForDetails.id),
+                    doc: selectedDocForDetails.filename,
+                    page: 1,
+                    chunkId: `doc_${selectedDocForDetails.id}_preview`,
+                    cosine: 1.0,
+                    snippet: '',
+                  })
+                }
+                className="btn-academic btn-primary"
+                style={{ width: '100%', padding: '8px 12px', fontSize: '12.5px' }}
+              >
+                <Eye size={14} />
+                <span>Xem trọn trang PDF gốc (Trang 1)</span>
+              </button>
+            )}
           </div>
         ) : (
           /* Empty Inspector State */
@@ -443,5 +471,6 @@ export const ContextualInspector: React.FC<ContextualInspectorProps> = ({
         )}
       </div>
     </aside>
+    </>
   );
 };

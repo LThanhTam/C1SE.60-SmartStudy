@@ -12,7 +12,8 @@ import {
   AlertCircle,
   Loader2,
   Info,
-  RotateCcw
+  RotateCcw,
+  X
 } from 'lucide-react';
 
 import type { CanonicalDocStatus } from '../utils/documentStatus';
@@ -42,6 +43,8 @@ interface SourcesPanelProps {
   onDeleteDoc: (id: string) => void;
   collapsed: boolean;
   onToggleCollapse: () => void;
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
   uploadProgress?: number | null;
   uploadStage?: string;
   uploadError?: string | null;
@@ -60,12 +63,16 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
   onDeleteDoc,
   collapsed,
   onToggleCollapse,
+  mobileOpen = false,
+  onCloseMobile,
   uploadProgress,
   uploadStage,
   uploadError
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
+
+  const isCollapsed = collapsed && !mobileOpen;
 
   const indexedDocs = documents.filter((d) => d.status === 'indexed');
   const allSelected = indexedDocs.length > 0 && selectedDocIds.size === indexedDocs.length;
@@ -86,7 +93,7 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
     }
   };
 
-  if (collapsed) {
+  if (isCollapsed) {
     return (
       <aside className="sources-panel collapsed" aria-label="Bảng tài liệu nguồn đã thu gọn">
         <div style={{
@@ -162,53 +169,71 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
   }
 
   return (
-    <aside
-      className="sources-panel"
-      aria-label="Bảng tài liệu bài giảng nguồn"
-      onDragOver={isLecturerOrAdmin ? (e) => {
-        e.preventDefault();
-        setIsDragging(true);
-      } : undefined}
-      onDragLeave={isLecturerOrAdmin ? () => setIsDragging(false) : undefined}
-      onDrop={isLecturerOrAdmin ? handleDrop : undefined}
-    >
-      {isLecturerOrAdmin && (
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".pdf,application/pdf"
-          multiple
-          style={{ display: 'none' }}
-          onChange={handleFileChange}
-        />
-      )}
+    <>
+      <div
+        className={`sources-mobile-backdrop ${mobileOpen ? 'open' : ''}`}
+        onClick={onCloseMobile}
+      />
+      <aside
+        className={`sources-panel ${mobileOpen ? 'mobile-open' : ''}`}
+        aria-label="Bảng tài liệu bài giảng nguồn"
+        onDragOver={isLecturerOrAdmin ? (e) => {
+          e.preventDefault();
+          setIsDragging(true);
+        } : undefined}
+        onDragLeave={isLecturerOrAdmin ? () => setIsDragging(false) : undefined}
+        onDrop={isLecturerOrAdmin ? handleDrop : undefined}
+      >
+        {isLecturerOrAdmin && (
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf,application/pdf"
+            multiple
+            style={{ display: 'none' }}
+            onChange={handleFileChange}
+          />
+        )}
 
-      {/* Header */}
-      <div style={{
-        padding: '14px 16px',
-        borderBottom: '1px solid var(--border-color)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        backgroundColor: 'var(--bg-surface)'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Layers size={17} style={{ color: 'var(--primary)' }} />
-          <h2 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>
-            Tài liệu nguồn (Sources)
-          </h2>
+        {/* Header */}
+        <div style={{
+          padding: '14px 16px',
+          borderBottom: '1px solid var(--border-color)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          backgroundColor: 'var(--bg-surface)'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Layers size={17} style={{ color: 'var(--primary)' }} />
+            <h2 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--text-main)', margin: 0 }}>
+              Tài liệu nguồn (Sources)
+            </h2>
+          </div>
+          {mobileOpen && onCloseMobile ? (
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              className="btn-academic btn-subtle"
+              style={{ width: '28px', height: '28px', padding: 0 }}
+              title="Đóng bảng nguồn"
+              aria-label="Đóng bảng nguồn"
+            >
+              <X size={16} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              className="btn-academic btn-subtle"
+              style={{ width: '28px', height: '28px', padding: 0 }}
+              title="Thu gọn bảng nguồn"
+              aria-label="Thu gọn bảng nguồn"
+            >
+              <ChevronLeft size={16} />
+            </button>
+          )}
         </div>
-        <button
-          type="button"
-          onClick={onToggleCollapse}
-          className="btn-academic btn-subtle"
-          style={{ width: '28px', height: '28px', padding: 0 }}
-          title="Thu gọn bảng nguồn"
-          aria-label="Thu gọn bảng nguồn"
-        >
-          <ChevronLeft size={16} />
-        </button>
-      </div>
 
       {/* Source Selection & Counter Bar */}
       <div style={{
@@ -247,7 +272,7 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
         </button>
 
         <span
-          className="font-mono text-[11.5px] px-2 py-0.5 rounded font-medium"
+          className="font-mono sources-count-badge"
           style={{
             backgroundColor: selectedDocIds.size > 0 ? 'var(--primary-subtle)' : 'var(--guardrail-bg)',
             color: selectedDocIds.size > 0 ? 'var(--primary)' : 'var(--guardrail-text)',
@@ -471,6 +496,7 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
 
       <div style={{
         padding: '10px 14px',
+        paddingBottom: 'max(10px, env(safe-area-inset-bottom))',
         borderTop: '1px solid var(--border-color)',
         fontSize: '11.5px',
         color: 'var(--text-dim)',
@@ -479,5 +505,6 @@ export const SourcesPanel: React.FC<SourcesPanelProps> = ({
         Chỉ các tài liệu đã lập chỉ mục và được tích chọn mới đưa vào ngữ cảnh RAG Chat & Quiz.
       </div>
     </aside>
+    </>
   );
 };

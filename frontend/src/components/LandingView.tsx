@@ -285,6 +285,7 @@ export const LandingView: React.FC<LandingViewProps> = ({
         <header className="topbar">
           <a href="#top" className="brand" aria-label="SmartStudy AI Trang chủ">
             <BrandMark className="brand-svg" />
+            <span className="brand-word">SmartStudy</span>
           </a>
 
           <nav className="links" aria-label="Điều hướng chính">

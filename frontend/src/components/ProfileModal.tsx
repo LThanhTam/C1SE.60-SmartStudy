@@ -3,8 +3,6 @@ import {
   X,
   User as UserIcon,
   KeyRound,
-  Eye,
-  EyeOff,
   AlertCircle,
   CheckCircle2,
   Save,
@@ -14,6 +12,7 @@ import {
 } from 'lucide-react';
 import { authApi, userApi } from '../services/api';
 import type { RoleName, User } from '../types/auth';
+import { PasswordInput } from './PasswordInput';
 
 export type ProfileModalTab = 'profile' | 'password';
 
@@ -68,9 +67,6 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [showCurrent, setShowCurrent] = useState(false);
-  const [showNew, setShowNew] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
   const [pwdError, setPwdError] = useState<string | null>(null);
   const [pwdSuccess, setPwdSuccess] = useState<string | null>(null);
   const [isSavingPwd, setIsSavingPwd] = useState(false);
@@ -91,9 +87,6 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     setCurrentPassword('');
     setNewPassword('');
     setConfirmPassword('');
-    setShowCurrent(false);
-    setShowNew(false);
-    setShowConfirm(false);
 
     let cancelled = false;
     userApi
@@ -514,104 +507,41 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             <form onSubmit={handleSavePassword} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>
                 <label className="form-label" htmlFor="pm-current">Mật khẩu hiện tại *</label>
-                <div style={{ position: 'relative' }}>
-                  <input
-                    id="pm-current"
-                    type={showCurrent ? 'text' : 'password'}
-                    className="form-input"
-                    style={{ paddingRight: '40px' }}
-                    placeholder="Nhập mật khẩu hiện tại"
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    required
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowCurrent((v) => !v)}
-                    aria-label={showCurrent ? 'Ẩn mật khẩu hiện tại' : 'Hiện mật khẩu hiện tại'}
-                    style={{
-                      position: 'absolute',
-                      right: '10px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      background: 'none',
-                      border: 'none',
-                      color: 'var(--text-dim)',
-                      cursor: 'pointer',
-                      padding: '2px',
-                    }}
-                  >
-                    {showCurrent ? <EyeOff size={15} /> : <Eye size={15} />}
-                  </button>
-                </div>
+                <PasswordInput
+                  id="pm-current"
+                  placeholder="Nhập mật khẩu hiện tại"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  showLabel="Hiện mật khẩu hiện tại"
+                  hideLabel="Ẩn mật khẩu hiện tại"
+                  required
+                />
               </div>
 
               <div>
                 <label className="form-label" htmlFor="pm-new">Mật khẩu mới *</label>
-                <div style={{ position: 'relative' }}>
-                  <input
-                    id="pm-new"
-                    type={showNew ? 'text' : 'password'}
-                    className="form-input"
-                    style={{ paddingRight: '40px' }}
-                    placeholder="Tối thiểu 8 ký tự"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    required
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowNew((v) => !v)}
-                    aria-label={showNew ? 'Ẩn mật khẩu mới' : 'Hiện mật khẩu mới'}
-                    style={{
-                      position: 'absolute',
-                      right: '10px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      background: 'none',
-                      border: 'none',
-                      color: 'var(--text-dim)',
-                      cursor: 'pointer',
-                      padding: '2px',
-                    }}
-                  >
-                    {showNew ? <EyeOff size={15} /> : <Eye size={15} />}
-                  </button>
-                </div>
+                <PasswordInput
+                  id="pm-new"
+                  placeholder="Tối thiểu 8 ký tự"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  showLabel="Hiện mật khẩu mới"
+                  hideLabel="Ẩn mật khẩu mới"
+                  required
+                />
               </div>
 
               <div>
                 <label className="form-label" htmlFor="pm-confirm">Xác nhận mật khẩu mới *</label>
-                <div style={{ position: 'relative' }}>
-                  <input
-                    id="pm-confirm"
-                    type={showConfirm ? 'text' : 'password'}
-                    className="form-input"
-                    style={{ paddingRight: '40px' }}
-                    placeholder="Nhập lại mật khẩu mới"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    required
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirm((v) => !v)}
-                    aria-label={showConfirm ? 'Ẩn xác nhận mật khẩu' : 'Hiện xác nhận mật khẩu'}
-                    style={{
-                      position: 'absolute',
-                      right: '10px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      background: 'none',
-                      border: 'none',
-                      color: 'var(--text-dim)',
-                      cursor: 'pointer',
-                      padding: '2px',
-                    }}
-                  >
-                    {showConfirm ? <EyeOff size={15} /> : <Eye size={15} />}
-                  </button>
-                </div>
+                <PasswordInput
+                  id="pm-confirm"
+                  placeholder="Nhập lại mật khẩu mới"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  showLabel="Hiện xác nhận mật khẩu"
+                  hideLabel="Ẩn xác nhận mật khẩu"
+                  required
+                />
               </div>
 
               <button

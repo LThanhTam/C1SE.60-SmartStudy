@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     API_V1_STR: str = "/api/v1"
     ENVIRONMENT: str = "development"
     SEED_DEMO_USERS: bool = True
+    INITIAL_ADMIN_EMAIL: str = ""
+    INITIAL_ADMIN_PASSWORD: str = ""
 
     SECRET_KEY: str = DEFAULT_DEV_SECRET_KEY
     ALGORITHM: str = "HS256"
@@ -32,15 +34,19 @@ class Settings(BaseSettings):
 
     # AI & RAG Configuration
     OPENAI_API_KEY: str = ""
+    OPENAI_BASE_URL: str = "https://api.openai.com/v1"
     OPENAI_MODEL: str = "gpt-4o-mini"
     GEMINI_API_KEY: str = ""
-    GEMINI_MODEL: str = "gemini-2.0-flash"
-    EMBEDDING_PROVIDER: str = "local"  # "local", "openai", "gemini"
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
+    EMBEDDING_PROVIDER: str = "local"  # "local", "openai"
     LLM_PROVIDER: str = "mock"        # "mock", "openai", "gemini"
     
+    CHROMA_HOST: str = ""
+    CHROMA_PORT: int = 8000
     CHROMA_PERSIST_DIR: str = os.path.join("data", "chroma_db")
     UPLOAD_DIR: str = "uploads"
     MAX_UPLOAD_SIZE_MB: int = 25
+    AUTO_SEED_ON_EMPTY: bool = False
     
     CHUNK_SIZE: int = 600
     CHUNK_OVERLAP: int = 100

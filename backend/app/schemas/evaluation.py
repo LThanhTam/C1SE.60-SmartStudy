@@ -30,10 +30,14 @@ class BenchmarkMetricItem(BaseModel):
     cited_docs: List[str] = []
     cited_pages: List[int] = []
     top_similarity_score: float = 0.0
+    raw_top_similarity_score: float = 0.0
     recall_hit: bool
     citation_accuracy: bool
     is_unanswerable: bool
     correctly_flagged_unanswerable: bool
+    guardrail_triggered: bool = False
+    guardrail_outcome: str = "grounded_answer"
+    trap_category: Optional[str] = None
     latency_ms: float
     answer_preview: str
 
@@ -42,7 +46,8 @@ class EvaluationSummaryReport(BaseModel):
     course_id: Optional[int] = None
     course_code: Optional[str] = None
     course_title: Optional[str] = None
-    dataset_name: str = "CMU-SE 450 Ground-Truth (25 câu)"
+    dataset_name: str = "CMU-SE 450 Ground-Truth (58 câu)"
+    evaluation_mode: str = "mock"
     indexed_documents_count: int = 0
     indexed_chunks_count: int = 0
     indexed_document_names: List[str] = []
@@ -53,10 +58,29 @@ class EvaluationSummaryReport(BaseModel):
     missing_reference_docs: List[str] = []
     warning_message: Optional[str] = None
     total_questions: int
+    answerable_questions: int = 0
+    unanswerable_questions: int = 0
+    out_of_domain_traps_total: int = 0
+    out_of_domain_traps_blocked: int = 0
+    near_domain_traps_total: int = 0
+    near_domain_traps_blocked: int = 0
+    guardrail_true_rejects: int = 0
+    guardrail_false_answers: int = 0
+    guardrail_false_refusals: int = 0
+    ungrounded_citation_count: int = 0
     recall_at_k: float  # Percentage, e.g. 92.5%
     citation_accuracy: float  # Percentage, e.g. 95.0%
     hallucination_rate: float  # Percentage, e.g. 2.5%
     unanswerable_detection_rate: float  # Percentage, e.g. 100.0%
+    false_refusal_rate: float = 0.0
+    guardrail_precision: float = 100.0
+    guardrail_f1_score: float = 100.0
+    avg_in_scope_similarity: float = 0.0
+    min_in_scope_similarity: float = 0.0
+    max_in_scope_similarity: float = 0.0
+    avg_trap_similarity: float = 0.0
+    max_trap_similarity: float = 0.0
+    cosine_safety_margin: float = 0.0
     mean_latency_ms: float
     median_latency_ms: float
     p95_latency_ms: float

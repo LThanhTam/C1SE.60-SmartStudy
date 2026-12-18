@@ -1,15 +1,29 @@
 import os
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Tuple
 import chromadb
 from app.config import settings
 from app.rag.chunker import PageAwareChunk
 
 
 class ChromaVectorStore:
-    def __init__(self, persist_dir: Optional[str] = None):
-        self.persist_dir = persist_dir or settings.CHROMA_PERSIST_DIR
-        os.makedirs(self.persist_dir, exist_ok=True)
-        self.client = chromadb.PersistentClient(path=self.persist_dir)
+    def __init__(
+        self,
+        persist_dir: Optional[str] = None,
+        host: Optional[str] = None,
+        port: Optional[int] = None,
+    ):
+        resolved_host = "" if persist_dir is not None else (host if host is not None else settings.CHROMA_HOST).strip()
+        if resolved_host:
+            resolved_port = int(port if port is not None else settings.CHROMA_PORT)
+            self.mode = "http"
+            self.persist_dir = f"http://{resolved_host}:{resolved_port}"
+            self.client = chromadb.HttpClient(host=resolved_host, port=resolved_port)
+        else:
+            self.mode = "persistent"
+            self.persist_dir = persist_dir or settings.CHROMA_PERSIST_DIR
+            os.makedirs(self.persist_dir, exist_ok=True)
+            self.client = chromadb.PersistentClient(path=self.persist_dir)
+
         self.collection = self.client.get_or_create_collection(
             name="smartstudy_course_chunks",
             metadata={"hnsw:space": "cosine"}
@@ -123,6 +137,24 @@ class ChromaVectorStore:
     def count_course_chunks(self, course_id: int) -> int:
         res = self.collection.get(where={"course_id": int(course_id)})
         return len(res["ids"]) if res and "ids" in res else 0
+
+    def count_document_chunks(self, document_id: int) -> int:
+        res = self.collection.get(where={"document_id": int(document_id)})
+        return len(res["ids"]) if res and "ids" in res else 0
+
+    def get_all_metadatas(self) -> Tuple[List[str], List[Dict[str, Any]]]:
+        res = self.collection.get(include=["metadatas"])
+        ids = list(res.get("ids") or []) if res else []
+        metas = list(res.get("metadatas") or []) if res else []
+        return ids, metas
+
+    def health_check(self) -> Dict[str, Any]:
+        count = int(self.collection.count())
+        return {
+            "status": "ok",
+            "mode": self.mode,
+            "vector_count": count,
+        }
 
 
 _vector_store_instance: Optional[ChromaVectorStore] = None

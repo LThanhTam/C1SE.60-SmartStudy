@@ -154,4 +154,69 @@ describe('CitationDrawer full-page content, PDF preview, and fallback states', (
     await user.click(backdrop);
     expect(onClose).toHaveBeenCalledTimes(4);
   });
+
+  it('supports PyMuPDF rendered page mode, zoom controls, page navigation, tabs, and fullscreen toggle', async () => {
+    const user = userEvent.setup();
+    const citation = makeCitation({ page: 2 });
+
+    const pageSpy = vi
+      .spyOn(documentApi, 'getDocumentPageContent')
+      .mockImplementation(async (_docId, pageNum) => ({
+        document_id: 42,
+        document_name: citation.doc,
+        page_number: pageNum,
+        total_pages: 5,
+        full_text:
+          pageNum === 2
+            ? `Header. ${citation.snippet} Footer.`
+            : `Content of page ${pageNum}.`,
+        char_count: 40,
+        source: 'pdf',
+      }));
+    vi.spyOn(documentApi, 'fetchDocumentBlobUrl').mockResolvedValue('blob:http://localhost/doc-42');
+    const renderSpy = vi
+      .spyOn(documentApi, 'fetchRenderedPageImageUrl')
+      .mockImplementation(async (_docId, pageNum) => `blob:http://localhost/render-p${pageNum}`);
+    vi.spyOn(window.URL, 'revokeObjectURL').mockImplementation(() => {});
+
+    render(<CitationDrawer citation={citation} onClose={vi.fn()} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Trang 2 / 5')).toBeInTheDocument();
+    });
+    expect(renderSpy).not.toHaveBeenCalled();
+
+    // Switch to PyMuPDF rendered page mode -> fetches page 2 PNG
+    await user.click(screen.getByRole('button', { name: 'Ảnh trang (PyMuPDF)' }));
+    await waitFor(() => {
+      expect(renderSpy).toHaveBeenCalledWith(42, 2, 150);
+    });
+    const img = screen.getByAltText(`${citation.doc} - Trang 2`) as HTMLImageElement;
+    expect(img.src).toBe('blob:http://localhost/render-p2');
+
+    // Zoom in & out
+    await user.click(screen.getByRole('button', { name: 'Phóng to' }));
+    expect(screen.getByText('125%')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Thu nhỏ' }));
+    expect(screen.getByText('100%')).toBeInTheDocument();
+
+    // Navigate to next page (Trang 3)
+    await user.click(screen.getByRole('button', { name: 'Trang sau' }));
+    await waitFor(() => {
+      expect(screen.getByText('Trang 3 / 5')).toBeInTheDocument();
+    });
+    expect(pageSpy).toHaveBeenCalledWith(42, 3);
+    expect(renderSpy).toHaveBeenCalledWith(42, 3, 150);
+
+    // Switch tabs (Trích đoạn hides PDF panel; Xem trọn trang PDF shows only PDF panel)
+    await user.click(screen.getByRole('button', { name: 'Trích đoạn' }));
+    expect(screen.queryByAltText(`${citation.doc} - Trang 3`)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Xem trọn trang PDF' }));
+    expect(screen.getByAltText(`${citation.doc} - Trang 3`)).toBeInTheDocument();
+    expect(screen.queryByText('Toàn bộ nội dung Trang 3')).not.toBeInTheDocument();
+
+    // Fullscreen toggle
+    await user.click(screen.getByRole('button', { name: 'Mở toàn màn hình' }));
+    expect(screen.getByRole('button', { name: 'Thu gọn khung xem' })).toBeInTheDocument();
+  });
 });

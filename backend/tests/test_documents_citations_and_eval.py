@@ -3,7 +3,7 @@ import json
 import os
 from pathlib import Path
 import uuid
-import fitz  # PyMuPDF
+import pymupdf
 import pytest
 
 from app.models.document import Document, DocumentChunk
@@ -19,10 +19,10 @@ def _auth_headers(client, email: str, password: str) -> dict:
 
 
 def _make_multipage_pdf_bytes(page1_text: str, page2_text: str) -> bytes:
-    doc = fitz.open()
+    doc = pymupdf.open()
     for page_text in (page1_text, page2_text):
         page = doc.new_page()
-        page.insert_textbox(fitz.Rect(40, 40, 550, 780), page_text, fontsize=10)
+        page.insert_textbox(pymupdf.Rect(40, 40, 550, 780), page_text, fontsize=10)
     pdf_bytes = doc.tobytes()
     doc.close()
     return pdf_bytes
@@ -262,14 +262,19 @@ def test_evaluation_run_endpoint_rbac_errors_and_success(client, tmp_path):
     adm_headers = _auth_headers(client, "admin@smartstudy.edu.vn", "Admin@123456")
 
     course_id = _create_course_and_enroll(client, lec_headers, stu_headers, "CMU-EVAL-HTTP")
-    sample_pdf_path = os.path.join("data", "sample_pdfs", "Software_Engineering_Requirements_CMU.pdf")
-    with open(sample_pdf_path, "rb") as f:
-        up_res = client.post(
-            f"/api/v1/courses/{course_id}/documents",
-            files={"file": ("Software_Engineering_Requirements_CMU.pdf", f, "application/pdf")},
-            headers=lec_headers,
-        )
-    assert up_res.status_code == 201
+    for sample_name in (
+        "Software_Engineering_Requirements_CMU.pdf",
+        "CMU_SE450_System_Design_and_Deployment.pdf",
+        "CMU_SE450_AI_RAG_and_Prompt_Engineering.pdf",
+    ):
+        sample_pdf_path = os.path.join("data", "sample_pdfs", sample_name)
+        with open(sample_pdf_path, "rb") as f:
+            up_res = client.post(
+                f"/api/v1/courses/{course_id}/documents",
+                files={"file": (sample_name, f, "application/pdf")},
+                headers=lec_headers,
+            )
+        assert up_res.status_code == 201
 
     outside_ds = tmp_path / "outside_eval.json"
     outside_ds.write_text("[]", encoding="utf-8")
@@ -345,7 +350,7 @@ def test_evaluation_run_endpoint_rbac_errors_and_success(client, tmp_path):
         adm_eval = client.post(f"/api/v1/evaluation/run?course_id={course_id}&top_k=4", headers=adm_headers)
         assert adm_eval.status_code == 200
         report = adm_eval.json()
-        assert report["total_questions"] == 25
+        assert report["total_questions"] >= 50
         assert report["recall_at_k"] >= 85.0
         assert report["citation_accuracy"] >= 90.0
         assert report["hallucination_rate"] <= 5.0

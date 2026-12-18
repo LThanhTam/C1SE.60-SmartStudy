@@ -2,7 +2,8 @@ import secrets
 from typing import List, Optional
 from fastapi import HTTPException, status
 from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.security import get_password_hash
 from app.models.user import User
@@ -92,7 +93,14 @@ class UserService:
             is_active=user_in.is_active,
         )
         db.add(new_user)
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Email '{clean_email}' đã tồn tại trong hệ thống.",
+            )
         db.refresh(new_user)
 
         resp = AdminCreateUserResponse.model_validate(new_user)
@@ -107,7 +115,7 @@ class UserService:
         role_name: Optional[str] = None,
         search: Optional[str] = None,
     ) -> List[UserResponse]:
-        query = db.query(User)
+        query = db.query(User).options(joinedload(User.role))
         if role_name:
             query = query.join(Role).filter(Role.name == role_name.upper())
         if search:
@@ -198,4 +206,51 @@ class UserService:
         return {
             "status": "success",
             "message": f"Đã đặt lại mật khẩu thành công cho {user.email}.",
+        }
+
+    @staticmethod
+    def delete_user(
+        db: Session,
+        user_id: str,
+        acting_admin_id: Optional[str] = None,
+    ) -> dict:
+        from app.models.chat import ChatSession
+        from app.models.course import Course, CourseEnrollment
+        from app.models.document import Document
+        from app.models.quiz import Quiz, QuizAttempt
+
+        user = db.query(User).filter(User.id == user_id).first()
+        if not user:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="User not found",
+            )
+
+        if acting_admin_id and str(user.id) == str(acting_admin_id):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Không thể tự xóa tài khoản Quản trị viên đang đăng nhập.",
+            )
+
+        owns_course = db.query(Course.id).filter(Course.creator_id == user.id).first() is not None
+        owns_doc = db.query(Document.id).filter(Document.uploader_id == user.id).first() is not None
+        owns_quiz = db.query(Quiz.id).filter(Quiz.creator_id == user.id).first() is not None
+        if owns_course or owns_doc or owns_quiz:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Không thể xóa người dùng đang sở hữu môn học, tài liệu hoặc đề kiểm tra. Hãy vô hiệu hóa tài khoản thay thế.",
+            )
+
+        for att in db.query(QuizAttempt).filter(QuizAttempt.user_id == user.id).all():
+            db.delete(att)
+        for sess in db.query(ChatSession).filter(ChatSession.user_id == user.id).all():
+            db.delete(sess)
+        db.query(CourseEnrollment).filter(CourseEnrollment.user_id == user.id).delete()
+
+        deleted_email = user.email
+        db.delete(user)
+        db.commit()
+        return {
+            "status": "success",
+            "message": f"Đã xóa tài khoản {deleted_email} thành công.",
         }

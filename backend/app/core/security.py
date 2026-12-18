@@ -4,6 +4,16 @@ import bcrypt
 import jwt
 from app.config import settings
 
+MAX_BCRYPT_PASSWORD_BYTES = 72
+
+
+def validate_password_byte_length(password: str) -> str:
+    if len(password.encode("utf-8")) > MAX_BCRYPT_PASSWORD_BYTES:
+        raise ValueError(
+            "Mật khẩu không được vượt quá 72 byte (tối đa 72 ký tự ASCII hoặc ngắn hơn nếu có dấu tiếng Việt)."
+        )
+    return password
+
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     try:

@@ -1,6 +1,6 @@
 import io
 import os
-import fitz
+import pymupdf
 import pytest
 
 from app.models.document import Document
@@ -16,9 +16,9 @@ def _auth_headers(client, email: str, password: str) -> dict:
 
 
 def _make_pdf_bytes(text: str) -> bytes:
-    doc = fitz.open()
+    doc = pymupdf.open()
     page = doc.new_page()
-    page.insert_textbox(fitz.Rect(40, 40, 550, 780), text, fontsize=10)
+    page.insert_textbox(pymupdf.Rect(40, 40, 550, 780), text, fontsize=10)
     data = doc.tobytes()
     doc.close()
     return data

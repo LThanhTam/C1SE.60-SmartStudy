@@ -3,6 +3,7 @@ import logging
 import time
 from typing import List, Optional, Generator
 from fastapi import HTTPException, status
+from sqlalchemy.engine import Connection
 from sqlalchemy.orm import Session
 
 from app.models.course import Course, CourseEnrollment
@@ -86,11 +87,26 @@ class ChatService:
         # Enforce RBAC course enrollment check
         CourseService.get_course_by_id(db=db, course_id=course_id, user=user)
 
-        sessions = db.query(ChatSession).filter(
-            ChatSession.course_id == course_id,
-            ChatSession.user_id == user.id,
-        ).order_by(ChatSession.created_at.desc()).all()
-        return [ChatSessionResponse.model_validate(s) for s in sessions]
+        sessions = (
+            db.query(ChatSession)
+            .filter(
+                ChatSession.course_id == course_id,
+                ChatSession.user_id == user.id,
+            )
+            .order_by(ChatSession.created_at.desc())
+            .all()
+        )
+        return [
+            ChatSessionResponse(
+                id=s.id,
+                course_id=s.course_id,
+                user_id=s.user_id,
+                title=s.title,
+                created_at=s.created_at,
+                messages=[],
+            )
+            for s in sessions
+        ]
 
     @staticmethod
     def get_session_messages(
@@ -245,18 +261,28 @@ class ChatService:
         rag_cfg = RAGConfigService.get_config(db)
         effective_top_k = query_req.top_k if query_req.top_k is not None else rag_cfg.top_k
         effective_threshold = rag_cfg.cosine_threshold
+        session_id_val = session.id
+        course_id_val = session.course_id
+        needs_auto_title = session.title == "Cuộc trò chuyện mới"
+
+        # Release pooled DB connection before long-lived SSE generation in production;
+        # keep Connection-bound test sessions (e.g. pytest transactional fixture) intact.
+        bind = db.get_bind()
+        use_existing_session = isinstance(bind, Connection)
+        if not use_existing_session:
+            db.close()
 
         def _event_generator() -> Generator[str, None, None]:
             retriever = CourseScopedRetriever()
             chunks = retriever.retrieve(
                 query=query_req.query,
-                course_id=session.course_id,
+                course_id=course_id_val,
                 top_k=effective_top_k,
                 threshold=effective_threshold,
                 selected_document_ids=valid_doc_ids,
             ) if valid_doc_ids else []
 
-            start_payload = json.dumps({"session_id": session.id, "query": query_req.query}, ensure_ascii=False)
+            start_payload = json.dumps({"session_id": session_id_val, "query": query_req.query}, ensure_ascii=False)
             yield f"event: start\ndata: {start_payload}\n\n"
 
             generator = GroundedAnswerGenerator()
@@ -281,46 +307,53 @@ class ChatService:
             if not final_res:
                 return
 
+            write_db = db if use_existing_session else Session(bind=bind, autocommit=False, autoflush=False)
             try:
                 user_msg = ChatMessage(
-                    session_id=session.id,
+                    session_id=session_id_val,
                     role="user",
                     content=query_req.query.strip(),
                     citations=[],
                     has_insufficient_info=False,
                 )
-                db.add(user_msg)
+                write_db.add(user_msg)
 
-                if session.title == "Cuộc trò chuyện mới":
-                    words = query_req.query.strip().split()
-                    session.title = " ".join(words[:6]) + ("..." if len(words) > 6 else "")
+                if needs_auto_title:
+                    session_row = write_db.query(ChatSession).filter(ChatSession.id == session_id_val).first()
+                    if session_row and session_row.title == "Cuộc trò chuyện mới":
+                        words = query_req.query.strip().split()
+                        session_row.title = " ".join(words[:6]) + ("..." if len(words) > 6 else "")
 
                 assistant_msg = ChatMessage(
-                    session_id=session.id,
+                    session_id=session_id_val,
                     role="assistant",
                     content=final_res["text"],
                     citations=final_res["citations"],
                     has_insufficient_info=final_res["has_insufficient_info"],
                 )
-                db.add(assistant_msg)
-                db.commit()
-                db.refresh(assistant_msg)
+                write_db.add(assistant_msg)
+                write_db.commit()
+                write_db.refresh(assistant_msg)
+
+                done_payload = json.dumps({
+                    "id": assistant_msg.id,
+                    "session_id": session_id_val,
+                    "role": "assistant",
+                    "content": assistant_msg.content,
+                    "citations": assistant_msg.citations,
+                    "has_insufficient_info": assistant_msg.has_insufficient_info,
+                    "created_at": assistant_msg.created_at.isoformat(),
+                }, ensure_ascii=False)
             except Exception as exc:
-                db.rollback()
+                write_db.rollback()
                 logger.warning("Failed to persist streamed chat messages: %s", exc)
                 err_payload = json.dumps({"error_code": "DB_ERROR", "message": "Không thể lưu lịch sử cuộc trò chuyện."}, ensure_ascii=False)
                 yield f"event: error\ndata: {err_payload}\n\n"
                 return
+            finally:
+                if not use_existing_session:
+                    write_db.close()
 
-            done_payload = json.dumps({
-                "id": assistant_msg.id,
-                "session_id": session.id,
-                "role": "assistant",
-                "content": assistant_msg.content,
-                "citations": assistant_msg.citations,
-                "has_insufficient_info": assistant_msg.has_insufficient_info,
-                "created_at": assistant_msg.created_at.isoformat(),
-            }, ensure_ascii=False)
             yield f"event: done\ndata: {done_payload}\n\n"
 
         return _event_generator()

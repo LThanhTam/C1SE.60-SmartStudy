@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.user import User
-from app.schemas.course import CourseCreate, CourseUpdate, CourseResponse, CourseEnroll
+from app.schemas.course import CourseCreate, CourseUpdate, CourseResponse, CourseEnroll, CourseCodeVerifyResponse
 from app.services.course_service import CourseService
 from app.services.analytics_service import AnalyticsService
 from app.core.rbac import get_current_active_user, require_roles
@@ -35,6 +35,17 @@ def get_courses(
     Get all courses accessible by current user.
     """
     return CourseService.get_user_courses(db=db, user=current_user)
+
+
+@router.post("/verify-code", response_model=CourseCodeVerifyResponse)
+def verify_enrollment_code(
+    enroll_in: CourseEnroll,
+    db: Session = Depends(get_db),
+):
+    """
+    Public endpoint for Landing Page EnrollModal to validate a 6-character enrollment code before login.
+    """
+    return CourseService.verify_enrollment_code(db=db, enrollment_code=enroll_in.enrollment_code)
 
 
 @router.get("/{course_id}", response_model=CourseResponse)

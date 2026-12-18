@@ -85,21 +85,21 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
   const [retryingId, setRetryingId] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const loadDocuments = useCallback(async (silent: boolean = false) => {
+  const loadDocuments = useCallback(async (silent: boolean = false, isCancelled?: () => boolean) => {
     if (!courseId) return;
     if (!silent) setIsLoading(true);
     try {
       const data = await documentApi.getDocuments(courseId);
-      if (Array.isArray(data)) {
+      if (!isCancelled?.() && Array.isArray(data)) {
         setDocs(data.map(mapApiDocToRow));
       }
     } catch (err: any) {
-      if (!silent) {
+      if (!isCancelled?.() && !silent) {
         const detail = err.response?.data?.detail;
         setErrorBanner(typeof detail === 'string' ? detail : 'Không thể tải danh sách tài liệu của môn học.');
       }
     } finally {
-      if (!silent) setIsLoading(false);
+      if (!isCancelled?.() && !silent) setIsLoading(false);
     }
   }, [courseId]);
 
@@ -110,28 +110,11 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
     setNotice(null);
 
     let cancelled = false;
-    const initialFetch = async () => {
-      if (!courseId) return;
-      setIsLoading(true);
-      try {
-        const data = await documentApi.getDocuments(courseId);
-        if (!cancelled && Array.isArray(data)) {
-          setDocs(data.map(mapApiDocToRow));
-        }
-      } catch (err: any) {
-        if (!cancelled) {
-          const detail = err.response?.data?.detail;
-          setErrorBanner(typeof detail === 'string' ? detail : 'Không thể tải danh sách tài liệu của môn học.');
-        }
-      } finally {
-        if (!cancelled) setIsLoading(false);
-      }
-    };
-    initialFetch();
+    loadDocuments(false, () => cancelled);
     return () => {
       cancelled = true;
     };
-  }, [courseId]);
+  }, [courseId, loadDocuments]);
 
   // Conditional polling every 2s ONLY while there are documents in uploading/processing state
   const hasInProgressDocs = docs.some((d) => d.status === 'uploading' || d.status === 'processing');
@@ -313,7 +296,7 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
   const indexedCount = docs.filter((d) => d.status === 'indexed').length;
 
   return (
-    <div style={{ flex: 1, overflowY: 'auto', padding: '24px 16px' }}>
+    <div className="ws-page-scroll">
       <div className="chat-container-max" style={{ maxWidth: '960px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
         <input
           ref={fileInputRef}
@@ -491,9 +474,9 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
                   border: '1px solid var(--border-color)',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                  <strong style={{ fontSize: '12.5px', color: 'var(--text-main)' }}>{item.filename}</strong>
-                  <span className="font-mono" style={{ fontSize: '11.5px', color: 'var(--primary)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '4px' }}>
+                  <strong style={{ fontSize: '12.5px', color: 'var(--text-main)', wordBreak: 'break-word', minWidth: 0 }}>{item.filename}</strong>
+                  <span className="font-mono" style={{ fontSize: '11.5px', color: 'var(--primary)', flexShrink: 0 }}>
                     {item.progress}%
                   </span>
                 </div>
@@ -516,9 +499,9 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
                   border: '1px solid var(--danger-border)',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                  <strong style={{ fontSize: '12.5px', color: 'var(--text-main)' }}>{item.filename}</strong>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '4px' }}>
+                  <strong style={{ fontSize: '12.5px', color: 'var(--text-main)', wordBreak: 'break-word', minWidth: 0 }}>{item.filename}</strong>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
                     <span className="font-mono" style={{ fontSize: '11.5px', color: 'var(--danger-text)' }}>
                       THẤT BẠI
                     </span>
@@ -561,8 +544,8 @@ export const DocumentsView: React.FC<DocumentsViewProps> = ({
               {isLoading ? 'Đang tải danh sách tài liệu từ máy chủ...' : 'Chưa có tài liệu PDF nào được tải lên môn học này.'}
             </div>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+            <div className="ws-table-scroll">
+              <table style={{ width: '100%', minWidth: '640px', borderCollapse: 'collapse', fontSize: '13px' }}>
                 <thead>
                   <tr style={{
                     borderBottom: '1px solid var(--border-color)',

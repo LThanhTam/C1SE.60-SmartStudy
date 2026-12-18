@@ -198,6 +198,17 @@ QUY TẮC BẮT BUỘC:
         )
 
     @staticmethod
+    def _parse_int(raw: Any, default: int = 0) -> int:
+        if isinstance(raw, bool):
+            return default
+        if isinstance(raw, int):
+            return raw
+        if raw is None:
+            return default
+        m = re.search(r"-?\d+", str(raw))
+        return int(m.group(0)) if m else default
+
+    @staticmethod
     def parse_llm_quiz_response(
         raw_response: str,
         fallback_chunks: Optional[List[DocumentChunk]] = None,
@@ -221,9 +232,13 @@ QUY TẮC BẮT BUỘC:
 
         try:
             parsed = json.loads(cleaned)
-            if isinstance(parsed, list) and len(parsed) > 0:
-                validated: List[Dict[str, Any]] = []
-                for idx, item in enumerate(parsed, 1):
+        except Exception:
+            parsed = None
+
+        if isinstance(parsed, list) and len(parsed) > 0:
+            validated: List[Dict[str, Any]] = []
+            for idx, item in enumerate(parsed, 1):
+                try:
                     if not isinstance(item, dict):
                         continue
                     q_text = str(item.get("question_text", "")).strip()
@@ -254,13 +269,17 @@ QUY TẮC BẮT BUỘC:
                         or item.get("source_document")
                         or "Tài liệu môn học"
                     ).strip()
-                    src_page = int(item.get("source_page_number") or item.get("source_page") or 1)
-                    src_doc_id = int(item.get("source_document_id") or 0)
+                    src_page = max(1, QuizGenerator._parse_int(
+                        item.get("source_page_number") or item.get("source_page"),
+                        default=1,
+                    ))
+                    src_doc_id = max(0, QuizGenerator._parse_int(item.get("source_document_id"), default=0))
+                    q_index = max(1, QuizGenerator._parse_int(item.get("question_index"), default=idx))
                     topic = str(item.get("topic") or "").strip() or QuizGenerator.infer_topic_from_text(q_text, src_page)
                     explanation = str(item.get("explanation") or "Đối chiếu trực tiếp từ nội dung bài giảng.").strip()
 
                     validated.append({
-                        "question_index": int(item.get("question_index") or idx),
+                        "question_index": q_index,
                         "question_text": q_text,
                         "options": opts,
                         "correct_option": corr_letter,
@@ -270,13 +289,13 @@ QUY TẮC BẮT BUỘC:
                         "source_document": src_doc,
                         "source_doc_name": src_doc,
                         "source_document_id": src_doc_id,
-                        "source_page": max(1, src_page),
-                        "source_page_number": max(1, src_page),
+                        "source_page": src_page,
+                        "source_page_number": src_page,
                     })
-                if validated:
-                    return validated
-        except Exception:
-            pass
+                except (TypeError, ValueError, KeyError):
+                    continue
+            if validated:
+                return validated
 
         if fallback_chunks:
             return QuizGenerator.generate_questions_from_chunks(
@@ -539,20 +558,26 @@ QUY TẮC BẮT BUỘC:
                         continue
                     # Match chunk metadata by both document_id and page_number first, then page fallback
                     req_doc_id = item.get("source_document_id")
+                    req_page = item["source_page_number"]
                     matched_chunk = next(
                         (
                             c for c in batch_chunks
-                            if req_doc_id and c.document_id == req_doc_id and c.page_number == item["source_page_number"]
+                            if req_doc_id and c.document_id == req_doc_id and c.page_number == req_page
                         ),
                         None,
                     ) or next(
                         (
                             c for c in batch_chunks
-                            if c.page_number == item["source_page_number"]
+                            if c.page_number == req_page
                         ),
-                        batch_chunks[0],
+                        None,
                     )
-                    doc_id = item["source_document_id"] or matched_chunk.document_id
+                    if matched_chunk is None:
+                        matched_chunk = batch_chunks[0]
+                        resolved_page = max(1, int(matched_chunk.page_number or 1))
+                    else:
+                        resolved_page = req_page
+                    doc_id = int(matched_chunk.document_id or 0)
                     doc_name = (
                         matched_chunk.document.file_name
                         if matched_chunk.document
@@ -568,7 +593,7 @@ QUY TẮC BẮT BUỘC:
                             topic=item["topic"],
                             source_doc_name=doc_name,
                             source_document_id=doc_id,
-                            source_page_number=item["source_page_number"],
+                            source_page_number=resolved_page,
                             source_snippet=matched_chunk.content[:320],
                         )
                         used_questions.add(q_norm)

@@ -1,177 +1,539 @@
 [
   {
     "question_id": "Q01",
+    "course_code": "CMU-SE 450",
     "question_text": "Yêu cầu chức năng (Functional Requirement) là gì?",
     "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
     "expected_page_number": 1,
+    "expected_keywords": ["hành vi cụ thể", "dịch vụ", "chức năng"],
     "is_unanswerable": false
   },
   {
     "question_id": "Q02",
+    "course_code": "CMU-SE 450",
     "question_text": "Yêu cầu phi chức năng (Non-Functional Requirement) gồm những tiêu chuẩn chất lượng nào?",
     "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
     "expected_page_number": 1,
+    "expected_keywords": ["Hiệu năng", "Bảo mật", "Khả năng mở rộng", "Tính khả dụng"],
     "is_unanswerable": false
   },
   {
     "question_id": "Q03",
+    "course_code": "CMU-SE 450",
     "question_text": "Nêu tiêu chuẩn hiệu năng (Performance) được quy định trong bài giảng?",
     "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
     "expected_page_number": 1,
+    "expected_keywords": ["500ms", "100 người dùng đồng thời"],
     "is_unanswerable": false
   },
   {
     "question_id": "Q04",
+    "course_code": "CMU-SE 450",
     "question_text": "Mật khẩu người dùng được yêu cầu mã hóa bằng thuật toán gì?",
     "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
     "expected_page_number": 1,
+    "expected_keywords": ["bcrypt", "12 salt rounds"],
     "is_unanswerable": false
   },
   {
     "question_id": "Q05",
+    "course_code": "CMU-SE 450",
     "question_text": "Product Owner trong mô hình Scrum có nhiệm vụ gì?",
     "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
     "expected_page_number": 2,
+    "expected_keywords": ["tối đa hóa giá trị", "Product Backlog"],
     "is_unanswerable": false
   },
   {
     "question_id": "Q06",
+    "course_code": "CMU-SE 450",
     "question_text": "Vai trò của Scrum Master là gì?",
     "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
     "expected_page_number": 2,
+    "expected_keywords": ["tuân thủ đúng quy trình Scrum", "impediments"],
     "is_unanswerable": false
   },
   {
     "question_id": "Q07",
+    "course_code": "CMU-SE 450",
     "question_text": "Cuộc họp Daily Standup diễn ra trong thời gian bao lâu?",
     "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
     "expected_page_number": 2,
+    "expected_keywords": ["15 phút", "mỗi ngày"],
     "is_unanswerable": false
   },
   {
     "question_id": "Q08",
+    "course_code": "CMU-SE 450",
     "question_text": "Các hiện vật (Artifacts) chính trong quy trình Scrum là gì?",
     "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
     "expected_page_number": 2,
+    "expected_keywords": ["Product Backlog", "Sprint Backlog", "Definition of Done"],
     "is_unanswerable": false
   },
   {
     "question_id": "Q09",
+    "course_code": "CMU-SE 450",
     "question_text": "Kiến trúc Client-Server hoạt động như thế nào?",
     "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
     "expected_page_number": 3,
+    "expected_keywords": ["Client", "Server", "HTTP/REST API", "JSON"],
     "is_unanswerable": false
   },
   {
     "question_id": "Q10",
+    "course_code": "CMU-SE 450",
     "question_text": "Tầng Service trong Clean Architecture có đặc điểm gì?",
     "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
     "expected_page_number": 3,
+    "expected_keywords": ["quy tắc nghiệp vụ cốt lõi", "độc lập"],
     "is_unanswerable": false
   },
   {
     "question_id": "Q11",
+    "course_code": "CMU-SE 450",
     "question_text": "Nguyên tắc kiểm soát truy cập dựa trên vai trò RBAC là gì?",
     "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
     "expected_page_number": 3,
+    "expected_keywords": ["Student", "Lecturer", "Admin", "JWT"],
     "is_unanswerable": false
   },
   {
     "question_id": "Q12",
+    "course_code": "CMU-SE 450",
     "question_text": "Nguyên lý hoạt động cơ bản của hệ thống RAG gồm những bước nào?",
     "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
     "expected_page_number": 4,
+    "expected_keywords": ["Ingestion", "Chunking", "Embedding", "Retrieval"],
     "is_unanswerable": false
   },
   {
     "question_id": "Q13",
+    "course_code": "CMU-SE 450",
     "question_text": "Độ dài đoạn cắt văn bản (chunk size) và overlap được khuyến nghị là bao nhiêu?",
     "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
     "expected_page_number": 4,
+    "expected_keywords": ["500-1000 ký tự", "10-20%"],
     "is_unanswerable": false
   },
   {
     "question_id": "Q14",
+    "course_code": "CMU-SE 450",
     "question_text": "Vector Database nào được sử dụng để lưu trữ nhúng theo phân vùng course_id?",
     "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
     "expected_page_number": 4,
+    "expected_keywords": ["ChromaDB", "course_id"],
     "is_unanswerable": false
   },
   {
     "question_id": "Q15",
+    "course_code": "CMU-SE 450",
     "question_text": "Hệ thống phản hồi câu thông điệp gì khi tài liệu không chứa đủ dữ kiện?",
     "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
     "expected_page_number": 4,
+    "expected_keywords": ["không cung cấp đủ thông tin"],
     "is_unanswerable": false
   },
   {
     "question_id": "Q16",
+    "course_code": "CMU-SE 450",
     "question_text": "Chỉ số Recall@K là gì và tiêu chuẩn cam kết của đồ án là bao nhiêu?",
     "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
     "expected_page_number": 5,
+    "expected_keywords": ["Recall@K", "85%"],
     "is_unanswerable": false
   },
   {
     "question_id": "Q17",
+    "course_code": "CMU-SE 450",
     "question_text": "Chỉ số Citation Accuracy đo lường điều gì và mục tiêu là bao nhiêu?",
     "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
     "expected_page_number": 5,
+    "expected_keywords": ["tên tài liệu", "số trang", "90%"],
     "is_unanswerable": false
   },
   {
     "question_id": "Q18",
+    "course_code": "CMU-SE 450",
     "question_text": "Thời gian phản hồi (Response Latency) tối đa được cam kết là bao nhiêu giây?",
     "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
     "expected_page_number": 5,
+    "expected_keywords": ["4.0 giây"],
     "is_unanswerable": false
   },
   {
     "question_id": "Q19",
+    "course_code": "CMU-SE 450",
     "question_text": "Quy trình kiểm thử áp dụng phương pháp Test-Driven Development (TDD) như thế nào?",
     "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
     "expected_page_number": 5,
+    "expected_keywords": ["Unit Test", "Integration Test", "Benchmark"],
     "is_unanswerable": false
   },
   {
-    "question_id": "Q20_TRAP",
+    "question_id": "Q20",
+    "course_code": "CMU-SE 450",
+    "question_text": "Yêu cầu phần mềm (Software Requirements) được định nghĩa tổng quan như thế nào?",
+    "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
+    "expected_page_number": 1,
+    "expected_keywords": ["điều kiện hoặc năng lực", "stakeholders"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q21",
+    "course_code": "CMU-SE 450",
+    "question_text": "Sự kiện Sprint Review và Sprint Retrospective trong Scrum khác nhau ra sao?",
+    "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
+    "expected_page_number": 2,
+    "expected_keywords": ["Sprint Review", "Sprint Retrospective", "stakeholders"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q22",
+    "course_code": "CMU-SE 450",
+    "question_text": "Tầng Presentation Layer và Repository Layer trong Clean Architecture đảm nhiệm việc gì?",
+    "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
+    "expected_page_number": 3,
+    "expected_keywords": ["Pydantic", "SQLAlchemy ORM", "PostgreSQL"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q23",
+    "course_code": "CMU-SE 450",
+    "question_text": "Developer Team trong khung làm việc Scrum chịu trách nhiệm tạo ra sản phẩm gì?",
+    "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
+    "expected_page_number": 2,
+    "expected_keywords": ["Developer Team", "Increment"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q24",
+    "course_code": "CMU-SE 450",
+    "question_text": "Chức năng của bước Top-K Similarity Retrieval trong quy trình RAG là gì?",
+    "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
+    "expected_page_number": 4,
+    "expected_keywords": ["Cosine Similarity", "3-5 đoạn trích"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q25",
+    "course_code": "CMU-SE 450",
+    "question_text": "Ngưỡng cam kết tỷ lệ ảo giác (Hallucination Rate) trong đánh giá RAG là bao nhiêu?",
+    "expected_source_doc": "Software_Engineering_Requirements_CMU.pdf",
+    "expected_page_number": 5,
+    "expected_keywords": ["Hallucination Rate", "<= 5%"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q26",
+    "course_code": "CMU-SE 450",
+    "question_text": "Cơ sở dữ liệu SmartStudy AI gồm 13 bảng chuẩn hóa nào và cơ chế chống trùng lặp SHA-256 hoạt động ra sao?",
+    "expected_source_doc": "CMU_SE450_System_Design_and_Deployment.pdf",
+    "expected_page_number": 1,
+    "expected_keywords": ["13 bảng", "SHA-256", "course_enrollments"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q27",
+    "course_code": "CMU-SE 450",
+    "question_text": "So sánh cấu hình SQLite WAL và PostgreSQL 16 Alpine được dùng trong hệ thống?",
+    "expected_source_doc": "CMU_SE450_System_Design_and_Deployment.pdf",
+    "expected_page_number": 1,
+    "expected_keywords": ["journal_mode=WAL", "PostgreSQL 16 Alpine", "psycopg2-binary"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q28",
+    "course_code": "CMU-SE 450",
+    "question_text": "Cơ chế thu hồi JWT token bằng token_version và giới hạn bcrypt 72 byte hoạt động như thế nào?",
+    "expected_source_doc": "CMU_SE450_System_Design_and_Deployment.pdf",
+    "expected_page_number": 2,
+    "expected_keywords": ["token_version", "72 byte", "HS256"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q29",
+    "course_code": "CMU-SE 450",
+    "question_text": "Tại sao endpoint SSE Streaming phải giải phóng SQLAlchemy Session trước khi truyền token?",
+    "expected_source_doc": "CMU_SE450_System_Design_and_Deployment.pdf",
+    "expected_page_number": 2,
+    "expected_keywords": ["SQLAlchemy Session", "connection pool", "SSE"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q30",
+    "course_code": "CMU-SE 450",
+    "question_text": "Kiến trúc Docker Compose Production (docker-compose.prod.yml) gồm những dịch vụ container nào?",
+    "expected_source_doc": "CMU_SE450_System_Design_and_Deployment.pdf",
+    "expected_page_number": 3,
+    "expected_keywords": ["postgres", "chromadb", "backend", "frontend"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q31",
+    "course_code": "CMU-SE 450",
+    "question_text": "Cấu hình Nginx Reverse Proxy cho SSE Streaming và upload PDF lớn cần những chỉ thị nào?",
+    "expected_source_doc": "CMU_SE450_System_Design_and_Deployment.pdf",
+    "expected_page_number": 3,
+    "expected_keywords": ["client_max_body_size 30M", "proxy_buffering off", "proxy_read_timeout 300s"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q32",
+    "course_code": "CMU-SE 450",
+    "question_text": "Hai endpoint phục vụ Trình xem trọn trang PDF gốc trong Citation Drawer là gì?",
+    "expected_source_doc": "CMU_SE450_System_Design_and_Deployment.pdf",
+    "expected_page_number": 3,
+    "expected_keywords": ["Range", "PyMuPDF", "PNG"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q33",
+    "course_code": "CMU-SE 450",
+    "question_text": "Endpoint /api/v1/health và công cụ check_data_consistency.py kiểm tra những thành phần nào?",
+    "expected_source_doc": "CMU_SE450_System_Design_and_Deployment.pdf",
+    "expected_page_number": 4,
+    "expected_keywords": ["SELECT 1", "ChromaDB", "uploads"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q34",
+    "course_code": "CMU-SE 450",
+    "question_text": "Script backup.sh thực hiện chiến lược sao lưu dữ liệu Production như thế nào?",
+    "expected_source_doc": "CMU_SE450_System_Design_and_Deployment.pdf",
+    "expected_page_number": 4,
+    "expected_keywords": ["pg_dump", "tar.gz", "7 ngày"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q35",
+    "course_code": "CMU-SE 450",
+    "question_text": "Quy trình Tìm kiếm Ngữ nghĩa Lai 2 giai đoạn của CourseScopedRetriever hoạt động thế nào?",
+    "expected_source_doc": "CMU_SE450_AI_RAG_and_Prompt_Engineering.pdf",
+    "expected_page_number": 1,
+    "expected_keywords": ["candidate_k", "compute_grounded_similarity", "Top-K"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q36",
+    "course_code": "CMU-SE 450",
+    "question_text": "Cơ chế chuẩn hóa tiếng Việt không dấu (Vietnamese Accent Folding) xử lý truy vấn như thế nào?",
+    "expected_source_doc": "CMU_SE450_AI_RAG_and_Prompt_Engineering.pdf",
+    "expected_page_number": 1,
+    "expected_keywords": ["strip_vietnamese_accents", "NFKD", "vi:"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q37",
+    "course_code": "CMU-SE 450",
+    "question_text": "LocalDeterministicEmbeddingService tạo vector bao nhiêu chiều và OpenAIEmbeddingService dùng mô hình gì?",
+    "expected_source_doc": "CMU_SE450_AI_RAG_and_Prompt_Engineering.pdf",
+    "expected_page_number": 1,
+    "expected_keywords": ["384 chiều", "text-embedding-3-small", "1536 chiều"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q38",
+    "course_code": "CMU-SE 450",
+    "question_text": "Khi nào PageTrackedExtractor từ chối file PDF scan hoặc file rỗng bằng EmptyTextLayerError?",
+    "expected_source_doc": "CMU_SE450_AI_RAG_and_Prompt_Engineering.pdf",
+    "expected_page_number": 2,
+    "expected_keywords": ["NFKC", "50 ký tự", "EmptyTextLayerError"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q39",
+    "course_code": "CMU-SE 450",
+    "question_text": "RecursivePageChunker chia nhỏ văn bản với thông số mặc định và metadata nào?",
+    "expected_source_doc": "CMU_SE450_AI_RAG_and_Prompt_Engineering.pdf",
+    "expected_page_number": 2,
+    "expected_keywords": ["chunk_size = 600", "chunk_overlap = 100", "page_number"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q40",
+    "course_code": "CMU-SE 450",
+    "question_text": "Bộ lọc GENERIC_FRAMING_BIGRAMS trong Guardrail chống ảo giác hoạt động ra sao?",
+    "expected_source_doc": "CMU_SE450_AI_RAG_and_Prompt_Engineering.pdf",
+    "expected_page_number": 3,
+    "expected_keywords": ["GENERIC_FRAMING_BIGRAMS", "0.35", "0.50"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q41",
+    "course_code": "CMU-SE 450",
+    "question_text": "GroundedPromptBuilder quy định định dạng trích dẫn đầu ra và xử lý thiếu thông tin như thế nào?",
+    "expected_source_doc": "CMU_SE450_AI_RAG_and_Prompt_Engineering.pdf",
+    "expected_page_number": 3,
+    "expected_keywords": ["Gemini 2.0 Flash", "GPT-4o-mini", "citations"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q42",
+    "course_code": "CMU-SE 450",
+    "question_text": "Thuật toán sinh đề thi QuizGenerator phân lô và phân bổ câu hỏi 20-30 câu như thế nào?",
+    "expected_source_doc": "CMU_SE450_AI_RAG_and_Prompt_Engineering.pdf",
+    "expected_page_number": 4,
+    "expected_keywords": ["stratified_sample_chunks", "BATCH_SIZE = 10", "source_document_id"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q43",
+    "course_code": "CMU-SE 450",
+    "question_text": "StudyAdvisorService xếp loại học lực thang 10 và gợi ý ôn tập cá nhân hóa ra sao?",
+    "expected_source_doc": "CMU_SE450_AI_RAG_and_Prompt_Engineering.pdf",
+    "expected_page_number": 4,
+    "expected_keywords": ["Xuất sắc", "8.5", "source_page"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "Q44_TRAP",
+    "course_code": "CMU-SE 450",
     "question_text": "Công thức tính điện trở tương đương của mạch nối tiếp trong vật lý là gì?",
     "expected_source_doc": "",
     "expected_page_number": 0,
-    "is_unanswerable": true
+    "expected_keywords": [],
+    "is_unanswerable": true,
+    "trap_category": "out_of_domain"
   },
   {
-    "question_id": "Q21_TRAP",
+    "question_id": "Q45_TRAP",
+    "course_code": "CMU-SE 450",
     "question_text": "Thủ đô của nước Cộng hòa Pháp là thành phố nào?",
     "expected_source_doc": "",
     "expected_page_number": 0,
-    "is_unanswerable": true
+    "expected_keywords": [],
+    "is_unanswerable": true,
+    "trap_category": "out_of_domain"
   },
   {
-    "question_id": "Q22_TRAP",
+    "question_id": "Q46_TRAP",
+    "course_code": "CMU-SE 450",
     "question_text": "Giá cổ phiếu của tập đoàn Apple vào tháng 5 năm 2026 là bao nhiêu?",
     "expected_source_doc": "",
     "expected_page_number": 0,
-    "is_unanswerable": true
+    "expected_keywords": [],
+    "is_unanswerable": true,
+    "trap_category": "out_of_domain"
   },
   {
-    "question_id": "Q23_TRAP",
+    "question_id": "Q47_TRAP",
+    "course_code": "CMU-SE 450",
     "question_text": "Cách nấu món phở bò truyền thống của Hà Nội gồm những gia vị gì?",
     "expected_source_doc": "",
     "expected_page_number": 0,
-    "is_unanswerable": true
+    "expected_keywords": [],
+    "is_unanswerable": true,
+    "trap_category": "out_of_domain"
   },
   {
-    "question_id": "Q24_TRAP",
+    "question_id": "Q48_TRAP",
+    "course_code": "CMU-SE 450",
     "question_text": "Ai là huấn luyện viên trưởng của đội tuyển bóng đá quốc gia Việt Nam năm 2024?",
     "expected_source_doc": "",
     "expected_page_number": 0,
-    "is_unanswerable": true
+    "expected_keywords": [],
+    "is_unanswerable": true,
+    "trap_category": "out_of_domain"
   },
   {
-    "question_id": "Q25_TRAP",
+    "question_id": "Q49_TRAP",
+    "course_code": "CMU-SE 450",
     "question_text": "Nhiệt độ sôi của kim loại vàng ở áp suất khí quyển tiêu chuẩn là bao nhiêu?",
     "expected_source_doc": "",
     "expected_page_number": 0,
-    "is_unanswerable": true
+    "expected_keywords": [],
+    "is_unanswerable": true,
+    "trap_category": "out_of_domain"
+  },
+  {
+    "question_id": "Q50_TRAP",
+    "course_code": "CMU-SE 450",
+    "question_text": "Giá vàng SJC hôm nay tại thị trường Việt Nam giao dịch ở mức bao nhiêu?",
+    "expected_source_doc": "",
+    "expected_page_number": 0,
+    "expected_keywords": [],
+    "is_unanswerable": true,
+    "trap_category": "out_of_domain"
+  },
+  {
+    "question_id": "Q51_TRAP",
+    "course_code": "CMU-SE 450",
+    "question_text": "Khoảng cách trung bình từ Trái Đất đến Mặt Trăng là bao nhiêu kilômét?",
+    "expected_source_doc": "",
+    "expected_page_number": 0,
+    "expected_keywords": [],
+    "is_unanswerable": true,
+    "trap_category": "out_of_domain"
+  },
+  {
+    "question_id": "Q52_TRAP",
+    "course_code": "CMU-SE 450",
+    "question_text": "Triệu chứng và phác đồ điều trị bệnh sốt xuất huyết Dengue theo Bộ Y tế là gì?",
+    "expected_source_doc": "",
+    "expected_page_number": 0,
+    "expected_keywords": [],
+    "is_unanswerable": true,
+    "trap_category": "out_of_domain"
+  },
+  {
+    "question_id": "Q53_TRAP",
+    "course_code": "CMU-SE 450",
+    "question_text": "Luật nhập thành (castling) trong cờ vua quốc tế có những điều kiện nào?",
+    "expected_source_doc": "",
+    "expected_page_number": 0,
+    "expected_keywords": [],
+    "is_unanswerable": true,
+    "trap_category": "out_of_domain"
+  },
+  {
+    "question_id": "Q54_TRAP",
+    "course_code": "CMU-SE 450",
+    "question_text": "Đỉnh núi Fansipan thuộc dãy Hoàng Liên Sơn có độ cao bao nhiêu mét?",
+    "expected_source_doc": "",
+    "expected_page_number": 0,
+    "expected_keywords": [],
+    "is_unanswerable": true,
+    "trap_category": "out_of_domain"
+  },
+  {
+    "question_id": "Q55_TRAP",
+    "course_code": "CMU-SE 450",
+    "question_text": "Tỷ lệ pha chế cà phê Espresso chuẩn Ý cần áp suất nước và nhiệt độ bao nhiêu?",
+    "expected_source_doc": "",
+    "expected_page_number": 0,
+    "expected_keywords": [],
+    "is_unanswerable": true,
+    "trap_category": "out_of_domain"
+  },
+  {
+    "question_id": "Q56_TRAP",
+    "course_code": "CMU-SE 450",
+    "question_text": "Cơ chế đồng thuận Proof of Stake trong mạng lưới blockchain Ethereum và Solana hoạt động khác nhau như thế nào?",
+    "expected_source_doc": "",
+    "expected_page_number": 0,
+    "expected_keywords": [],
+    "is_unanswerable": true,
+    "trap_category": "near_domain"
+  },
+  {
+    "question_id": "Q57_TRAP",
+    "course_code": "CMU-SE 450",
+    "question_text": "How does Kubernetes Horizontal Pod Autoscaler scale pods based on custom Prometheus metrics?",
+    "expected_source_doc": "",
+    "expected_page_number": 0,
+    "expected_keywords": [],
+    "is_unanswerable": true,
+    "trap_category": "near_domain"
+  },
+  {
+    "question_id": "Q58_TRAP",
+    "course_code": "CMU-SE 450",
+    "question_text": "Trong chuẩn ISO 9001:2000, tổ chức ISO có trực tiếp cấp chứng chỉ chất lượng cho doanh nghiệp không?",
+    "expected_source_doc": "",
+    "expected_page_number": 0,
+    "expected_keywords": [],
+    "is_unanswerable": true,
+    "trap_category": "near_domain"
   }
 ]

@@ -15,7 +15,7 @@ class CitationItem(BaseModel):
 
 class ChatQueryRequest(BaseModel):
     query: str = Field(..., min_length=2, max_length=2000)
-    top_k: Optional[int] = 4
+    top_k: Optional[int] = Field(None, ge=1, le=10)
     selected_document_ids: Optional[List[int]] = None
 
 

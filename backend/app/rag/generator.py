@@ -90,9 +90,16 @@ class GroundedMockLLMService(BaseLLMService):
 
 
 class OpenAILLMService(BaseLLMService):
-    def __init__(self, api_key: str, model: Optional[str] = None):
+    def __init__(
+        self,
+        api_key: str,
+        model: Optional[str] = None,
+        base_url: Optional[str] = None,
+    ):
         self.api_key = api_key
         self.model = model or settings.OPENAI_MODEL or "gpt-4o-mini"
+        raw_base = (base_url or settings.OPENAI_BASE_URL or "https://api.openai.com/v1").strip().rstrip("/")
+        self.chat_url = raw_base if raw_base.endswith("/chat/completions") else f"{raw_base}/chat/completions"
 
     def generate_response(
         self,
@@ -100,9 +107,9 @@ class OpenAILLMService(BaseLLMService):
         user_prompt: str,
         temperature: float = 0.1,
         max_tokens: Optional[int] = None,
-        timeout: float = 45.0,
+        timeout: float = 60.0,
     ) -> str:
-        url = "https://api.openai.com/v1/chat/completions"
+        url = self.chat_url
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json"
@@ -128,7 +135,11 @@ class OpenAILLMService(BaseLLMService):
                         status_code=502
                     )
                 data = res.json()
-                return data["choices"][0]["message"]["content"] or ""
+                choices = data.get("choices") or []
+                if not choices:
+                    return ""
+                message = choices[0].get("message") or {}
+                return message.get("content") or ""
         except httpx.RequestError as e:
             logger.warning("OpenAI API request error: %s", type(e).__name__)
             raise LLMServiceError(
@@ -142,9 +153,9 @@ class OpenAILLMService(BaseLLMService):
         system_instruction: str,
         user_prompt: str,
         temperature: float = 0.1,
-        timeout: float = 45.0,
+        timeout: float = 60.0,
     ) -> Generator[str, None, None]:
-        url = "https://api.openai.com/v1/chat/completions"
+        url = self.chat_url
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
@@ -193,7 +204,7 @@ class OpenAILLMService(BaseLLMService):
 class GeminiLLMService(BaseLLMService):
     def __init__(self, api_key: str, model: Optional[str] = None):
         self.api_key = api_key
-        self.model = model or settings.GEMINI_MODEL or "gemini-2.0-flash"
+        self.model = model or settings.GEMINI_MODEL or "gemini-3.5-flash-lite"
 
     def generate_response(
         self,
@@ -224,9 +235,10 @@ class GeminiLLMService(BaseLLMService):
                         status_code=502
                     )
                 data = res.json()
-                candidates = data.get("candidates", [])
-                if candidates and "content" in candidates[0] and "parts" in candidates[0]["content"]:
-                    return candidates[0]["content"]["parts"][0].get("text", "")
+                candidates = data.get("candidates") or []
+                if candidates:
+                    parts = (candidates[0].get("content") or {}).get("parts") or []
+                    return "".join(p.get("text", "") for p in parts if isinstance(p, dict))
                 return ""
         except httpx.RequestError as e:
             logger.warning("Gemini API request error: %s", type(e).__name__)

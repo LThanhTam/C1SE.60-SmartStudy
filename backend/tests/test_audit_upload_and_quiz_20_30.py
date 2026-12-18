@@ -1,6 +1,6 @@
 import io
 import os
-import fitz  # PyMuPDF
+import pymupdf
 import pytest
 
 from app.models.document import Document, DocumentChunk
@@ -10,7 +10,7 @@ from app.rag.vector_store import get_vector_store
 
 def _make_blank_or_scanned_pdf_bytes() -> bytes:
     """Creates a valid %PDF- binary with 2 pages containing zero text (simulates scanned/empty PDF)."""
-    doc = fitz.open()
+    doc = pymupdf.open()
     doc.new_page()
     doc.new_page()
     pdf_bytes = doc.tobytes()
@@ -79,7 +79,7 @@ def test_part1_and_part2_upload_validation_reindex_and_cascading_delete(client, 
     )
     assert outsider_up.status_code == 403
 
-    stu_doc_pdf = fitz.open()
+    stu_doc_pdf = pymupdf.open()
     stu_page = stu_doc_pdf.new_page()
     stu_page.insert_text(
         (50, 72),
@@ -400,7 +400,66 @@ def test_part3_and_part4_quiz_20_and_30_grading_and_study_advisor(client, db_ses
     assert perf_data["study_advice"]["is_perfect_score"] is True
     assert perf_data["study_advice"]["weak_topics"] == []
 
-    # 6. Verify Course Analytics Dashboard API (Class scope for Lecturer, Personal scope for Student)
+    # 6. Verify Course Analytics Dashboard API (Personal scope sees self-practice; Class scope excludes self-practice)
+    stu_analytics = client.get(f"/api/v1/courses/{course_id}/analytics", headers=stu_headers)
+    assert stu_analytics.status_code == 200
+    assert stu_analytics.json()["scope"] == "personal"
+    assert stu_analytics.json()["overview"]["total_attempts"] >= 2
+
+    lec_analytics_before = client.get(f"/api/v1/courses/{course_id}/analytics", headers=lec_headers)
+    assert lec_analytics_before.status_code == 200
+    assert lec_analytics_before.json()["scope"] == "class"
+    assert lec_analytics_before.json()["overview"]["total_attempts"] == 0
+
+    lec_q20_res = client.post(
+        "/api/v1/quizzes/generate",
+        json={
+            "course_id": course_id,
+            "selected_document_ids": [doc_id],
+            "num_questions": 20,
+            "difficulty": "mixed",
+        },
+        headers=lec_headers,
+    )
+    assert lec_q20_res.status_code == 201
+    lec_quiz_id = lec_q20_res.json()["id"]
+    lec_questions = (
+        db_session.query(QuizQuestion)
+        .filter(QuizQuestion.quiz_id == lec_quiz_id)
+        .order_by(QuizQuestion.question_index.asc())
+        .all()
+    )
+    assert len(lec_questions) == 20
+
+    lec_wrong_answers = [
+        {
+            "question_id": q.id,
+            "selected_option": [lt for lt in letters if lt != q.correct_option][0],
+        }
+        for q in lec_questions
+    ]
+    assert (
+        client.post(
+            f"/api/v1/quizzes/{lec_quiz_id}/submit",
+            json={"answers": lec_wrong_answers, "duration_seconds": 180},
+            headers=stu_headers,
+        ).status_code
+        == 200
+    )
+
+    lec_right_answers = [
+        {"question_id": q.id, "selected_option": q.correct_option}
+        for q in lec_questions
+    ]
+    assert (
+        client.post(
+            f"/api/v1/quizzes/{lec_quiz_id}/submit",
+            json={"answers": lec_right_answers, "duration_seconds": 150},
+            headers=stu_headers,
+        ).status_code
+        == 200
+    )
+
     lec_analytics = client.get(f"/api/v1/courses/{course_id}/analytics", headers=lec_headers)
     assert lec_analytics.status_code == 200
     a_data = lec_analytics.json()
@@ -410,10 +469,6 @@ def test_part3_and_part4_quiz_20_and_30_grading_and_study_advisor(client, db_ses
     assert len(a_data["grade_distribution"]) == 4
     assert len(a_data["top_weak_topics"]) >= 1
     assert len(a_data["student_progress"]) >= 1
-
-    stu_analytics = client.get(f"/api/v1/courses/{course_id}/analytics", headers=stu_headers)
-    assert stu_analytics.status_code == 200
-    assert stu_analytics.json()["scope"] == "personal"
 
     # 7. Verify Security Headers, Inline PDF Viewer header & Unaccented Vietnamese Hybrid RAG Search
     inline_dl = client.get(f"/api/v1/documents/{doc_id}/download?inline=true", headers=stu_headers)

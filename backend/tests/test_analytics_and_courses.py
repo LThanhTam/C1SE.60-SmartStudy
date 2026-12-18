@@ -1,6 +1,6 @@
 import io
 import os
-import fitz  # PyMuPDF
+import pymupdf
 import pytest
 
 from app.config import settings
@@ -47,9 +47,9 @@ def _register_and_login(client, email: str, full_name: str, role_name: str = "ST
 
 
 def _make_pdf_bytes(text: str) -> bytes:
-    doc = fitz.open()
+    doc = pymupdf.open()
     page = doc.new_page()
-    page.insert_textbox(fitz.Rect(40, 40, 550, 780), text, fontsize=10)
+    page.insert_textbox(pymupdf.Rect(40, 40, 550, 780), text, fontsize=10)
     data = doc.tobytes()
     doc.close()
     return data

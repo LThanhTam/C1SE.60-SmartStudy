@@ -1,12 +1,15 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, LogIn, AlertCircle } from 'lucide-react';
 import { authApi, courseApi } from '../services/api';
+import { PasswordInput } from './PasswordInput';
 
 interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
   onLogin: (email: string, role: 'STUDENT' | 'LECTURER' | 'ADMIN', name: string) => void;
   onOpenRegister: () => void;
+  initialEnrollCode?: string;
+  initialEnrollCourseLabel?: string;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({
@@ -14,13 +17,25 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onClose,
   onLogin,
   onOpenRegister,
+  initialEnrollCode,
+  initialEnrollCourseLabel,
 }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showEnrollInput, setShowEnrollInput] = useState(false);
-  const [enrollCode, setEnrollCode] = useState('');
+  const [showEnrollInput, setShowEnrollInput] = useState(Boolean(initialEnrollCode));
+  const [enrollCode, setEnrollCode] = useState(initialEnrollCode ? initialEnrollCode.trim().toUpperCase() : '');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setErrorMsg(null);
+      if (initialEnrollCode && initialEnrollCode.trim()) {
+        setEnrollCode(initialEnrollCode.trim().toUpperCase());
+        setShowEnrollInput(true);
+      }
+    }
+  }, [isOpen, initialEnrollCode]);
 
   if (!isOpen) return null;
 
@@ -36,7 +51,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       localStorage.setItem('smartstudy_user', JSON.stringify(tokenRes.user));
       window.dispatchEvent(new Event('auth-updated'));
 
-      if (enrollCode.trim()) {
+      const actualRole = (tokenRes.user?.role?.name || 'STUDENT') as 'STUDENT' | 'LECTURER' | 'ADMIN';
+      const actualName = tokenRes.user?.full_name || email.trim();
+
+      if (enrollCode.trim() && actualRole === 'STUDENT') {
         try {
           await courseApi.enroll(enrollCode.trim().toUpperCase());
         } catch {
@@ -44,8 +62,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         }
       }
 
-      const actualRole = (tokenRes.user?.role?.name || 'STUDENT') as 'STUDENT' | 'LECTURER' | 'ADMIN';
-      const actualName = tokenRes.user?.full_name || email.trim();
       onLogin(tokenRes.user.email, actualRole, actualName);
       onClose();
     } catch (err: any) {
@@ -89,6 +105,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </p>
         </div>
 
+        {initialEnrollCode && (
+          <div style={{
+            padding: '10px 12px',
+            borderRadius: '8px',
+            backgroundColor: 'var(--primary-subtle)',
+            border: '1px solid var(--citation-border)',
+            color: 'var(--text-main)',
+            fontSize: '12.5px',
+            lineHeight: 1.5,
+            marginBottom: '14px'
+          }}>
+            Mã ghi danh <strong className="font-mono">{initialEnrollCode}</strong>
+            {initialEnrollCourseLabel ? ` (${initialEnrollCourseLabel})` : ''} đã sẵn sàng. Hãy đăng nhập tài khoản Sinh viên (hoặc bấm đăng ký bên dưới) để tự động tham gia lớp học.
+          </div>
+        )}
+
         {errorMsg && (
           <div style={{
             padding: '10px 14px',
@@ -121,13 +153,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
 
           <div>
-            <label className="form-label">Mật Khẩu</label>
-            <input
-              type="password"
-              className="form-input"
+            <label className="form-label" htmlFor="auth-password">Mật Khẩu</label>
+            <PasswordInput
+              id="auth-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••••••"
+              autoComplete="current-password"
               required
             />
           </div>

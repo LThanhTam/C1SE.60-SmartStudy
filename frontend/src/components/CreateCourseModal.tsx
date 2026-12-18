@@ -1,11 +1,27 @@
 import React, { useState } from 'react';
 import { X, BookPlus, AlertCircle } from 'lucide-react';
 import { courseApi } from '../services/api';
+import {
+  DEFAULT_ACADEMIC_YEAR,
+  DEFAULT_SEMESTER_TERM,
+  SEMESTER_TERMS,
+  formatSemesterString,
+  getAcademicYears,
+  type SemesterTerm,
+} from '../utils/semester';
 
 interface CreateCourseModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onCreateSuccess: (course: { id: number; code: string; title: string; count: number; collection: string; enrollmentCode?: string }) => void;
+  onCreateSuccess: (course: {
+    id: number;
+    code: string;
+    title: string;
+    count: number;
+    collection: string;
+    enrollmentCode?: string;
+    semester?: string;
+  }) => void;
 }
 
 export const CreateCourseModal: React.FC<CreateCourseModalProps> = ({
@@ -15,6 +31,8 @@ export const CreateCourseModal: React.FC<CreateCourseModalProps> = ({
 }) => {
   const [code, setCode] = useState('');
   const [title, setTitle] = useState('');
+  const [semesterYear, setSemesterYear] = useState<number>(DEFAULT_ACADEMIC_YEAR);
+  const [semesterTerm, setSemesterTerm] = useState<SemesterTerm>(DEFAULT_SEMESTER_TERM);
   const [description, setDescription] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -27,11 +45,14 @@ export const CreateCourseModal: React.FC<CreateCourseModalProps> = ({
     setErrorMsg(null);
     setIsSubmitting(true);
 
+    const formattedSemester = formatSemesterString(semesterTerm, semesterYear);
+
     try {
       const created = await courseApi.createCourse({
         course_code: code.trim().toUpperCase(),
         title: title.trim(),
         description: description.trim() || undefined,
+        semester: formattedSemester,
       });
 
       const newCourse = {
@@ -41,11 +62,14 @@ export const CreateCourseModal: React.FC<CreateCourseModalProps> = ({
         count: 0,
         collection: `course_${created.id}`,
         enrollmentCode: created.enrollment_code,
+        semester: created.semester || formattedSemester,
       };
 
       onCreateSuccess(newCourse);
       setCode('');
       setTitle('');
+      setSemesterYear(DEFAULT_ACADEMIC_YEAR);
+      setSemesterTerm(DEFAULT_SEMESTER_TERM);
       setDescription('');
       onClose();
     } catch (err: any) {
@@ -127,6 +151,36 @@ export const CreateCourseModal: React.FC<CreateCourseModalProps> = ({
               onChange={(e) => setTitle(e.target.value)}
               required
             />
+          </div>
+
+          <div>
+            <label className="form-label">Năm học &amp; Học kỳ</label>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.2fr', gap: '10px' }}>
+              <select
+                aria-label="Chọn năm học"
+                className="form-input"
+                value={semesterYear}
+                onChange={(e) => setSemesterYear(Number(e.target.value))}
+              >
+                {getAcademicYears(semesterYear).map((y) => (
+                  <option key={y} value={y}>
+                    Năm {y}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Chọn học kỳ"
+                className="form-input"
+                value={semesterTerm}
+                onChange={(e) => setSemesterTerm(e.target.value as SemesterTerm)}
+              >
+                {SEMESTER_TERMS.map((term) => (
+                  <option key={term} value={term}>
+                    {term}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div>

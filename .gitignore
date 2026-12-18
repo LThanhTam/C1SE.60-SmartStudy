@@ -1,6 +1,7 @@
 # Environment files
 .env
 .env.local
+.env.production
 *.env
 
 # Python & Virtual Environments
@@ -14,7 +15,10 @@ venv/
 .venv/
 ENV/
 *.db
+*.db-shm
+*.db-wal
 *.sqlite3
+backups/
 
 # Temporary & Lock files
 .~lock.*#
@@ -35,6 +39,7 @@ backend/data/eval_test_chroma*
 backend/data/uploaded_pdfs/*
 !backend/data/sample_pdfs/
 !data/sample_pdfs/
+!demo_assets/
 
 # Node & Frontend
 node_modules/

@@ -25,6 +25,14 @@ class CourseEnroll(BaseModel):
     enrollment_code: str = Field(..., min_length=1, max_length=50)
 
 
+class CourseCodeVerifyResponse(BaseModel):
+    valid: bool = True
+    enrollment_code: str
+    course_code: str
+    title: str
+    semester: str
+
+
 class CourseResponse(CourseBase):
     id: int
     enrollment_code: str

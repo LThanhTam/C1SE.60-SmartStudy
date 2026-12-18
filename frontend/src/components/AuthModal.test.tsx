@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AuthModal } from './AuthModal';
+import { RegisterModal } from './RegisterModal';
 import { authApi, courseApi } from '../services/api';
 
 describe('AuthModal streamlined login without role switcher', () => {
@@ -104,5 +105,59 @@ describe('AuthModal streamlined login without role switcher', () => {
     await user.click(screen.getByRole('button', { name: 'Đăng Nhập Vào Không Gian Học' }));
 
     expect(await screen.findByText('Tài khoản đã bị vô hiệu hóa.')).toBeInTheDocument();
+  });
+
+  it('toggles password visibility between hidden and plain text in AuthModal and RegisterModal', async () => {
+    const user = userEvent.setup();
+
+    const { unmount } = render(
+      <AuthModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onLogin={vi.fn()}
+        onOpenRegister={vi.fn()}
+      />
+    );
+
+    const loginPwdInput = screen.getByLabelText('Mật Khẩu') as HTMLInputElement;
+    expect(loginPwdInput.type).toBe('password');
+
+    const toggleLoginBtn = screen.getByRole('button', { name: 'Hiện mật khẩu' });
+    expect(toggleLoginBtn).toHaveAttribute('aria-pressed', 'false');
+    await user.click(toggleLoginBtn);
+    expect(loginPwdInput.type).toBe('text');
+
+    const hideLoginBtn = screen.getByRole('button', { name: 'Ẩn mật khẩu' });
+    expect(hideLoginBtn).toHaveAttribute('aria-pressed', 'true');
+    await user.click(hideLoginBtn);
+    expect(loginPwdInput.type).toBe('password');
+
+    unmount();
+
+    render(
+      <RegisterModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onRegisterSuccess={vi.fn()}
+        onOpenLogin={vi.fn()}
+      />
+    );
+
+    const regPwd = screen.getByLabelText('Mật Khẩu *') as HTMLInputElement;
+    const regConfirm = screen.getByLabelText('Xác Nhận Mật Khẩu *') as HTMLInputElement;
+    expect(regPwd.type).toBe('password');
+    expect(regConfirm.type).toBe('password');
+
+    await user.click(screen.getByRole('button', { name: 'Hiện mật khẩu' }));
+    expect(regPwd.type).toBe('text');
+    expect(regConfirm.type).toBe('password');
+
+    await user.click(screen.getByRole('button', { name: 'Hiện xác nhận mật khẩu' }));
+    expect(regConfirm.type).toBe('text');
+
+    await user.click(screen.getByRole('button', { name: 'Ẩn mật khẩu' }));
+    await user.click(screen.getByRole('button', { name: 'Ẩn xác nhận mật khẩu' }));
+    expect(regPwd.type).toBe('password');
+    expect(regConfirm.type).toBe('password');
   });
 });

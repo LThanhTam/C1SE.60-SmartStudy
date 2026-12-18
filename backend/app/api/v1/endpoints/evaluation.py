@@ -5,12 +5,14 @@ from typing import Dict, List, Optional
 from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database import get_db
 from app.models.user import User
 from app.models.course import Course
 from app.models.document import Document, DocumentStatus
-from app.schemas.evaluation import EvaluationSummaryReport, RAGConfigResponse, RAGConfigUpdate
+from app.schemas.evaluation import EvaluationSummaryReport
 from app.rag.evaluator import BenchmarkEvaluator, docs_match, normalize_doc_name
+from app.rag.generator import GroundedAnswerGenerator, GroundedMockLLMService
 from app.services.rag_config_service import RAGConfigService
 from app.core.rbac import require_role
 
@@ -59,29 +61,17 @@ def _resolve_dataset_path(dataset_path: Optional[str]) -> str:
     return resolved
 
 
-@router.get("/config", response_model=RAGConfigResponse)
-def get_evaluation_rag_config(
-    db: Session = Depends(get_db),
-    admin: User = Depends(require_role("admin")),
-):
-    return RAGConfigService.get_config(db)
-
-
-@router.put("/config", response_model=RAGConfigResponse)
-def update_evaluation_rag_config(
-    req: RAGConfigUpdate,
-    db: Session = Depends(get_db),
-    admin: User = Depends(require_role("admin")),
-):
-    return RAGConfigService.update_config(db=db, req=req)
-
-
 @router.post("/run", response_model=EvaluationSummaryReport)
 def run_benchmark_evaluation(
     course_id: int = Query(..., description="ID of the course with ingested materials"),
     dataset_path: Optional[str] = Query(None, description="Custom ground-truth JSON path"),
     top_k: Optional[int] = Query(None, ge=1, le=10),
     cosine_threshold: Optional[float] = Query(None, ge=0.0, le=1.0),
+    llm_mode: str = Query(
+        "extractive",
+        pattern="^(extractive|live)$",
+        description="Use 'extractive' for deterministic bulk benchmark without burning external RPM quota, or 'live' to call external LLM",
+    ),
     db: Session = Depends(get_db),
     admin: User = Depends(require_role("admin")),
 ):
@@ -99,12 +89,19 @@ def run_benchmark_evaluation(
     effective_top_k = top_k if top_k is not None else rag_cfg.top_k
     effective_threshold = cosine_threshold if cosine_threshold is not None else rag_cfg.cosine_threshold
 
-    path_to_use = _resolve_dataset_path(dataset_path)
-    dataset_name = (
-        os.path.basename(path_to_use)
-        if dataset_path
-        else "CMU-SE 450 Ground-Truth (25 câu)"
-    )
+    auto_course_datasets = {
+        "CMU-SE 403": "ground_truth_eval_se403.json",
+        "CMU-SE 433": "ground_truth_eval_se433.json",
+    }
+    resolved_auto_ds = None
+    if not dataset_path:
+        candidate_rel = auto_course_datasets.get((course.course_code or "").strip().upper())
+        if candidate_rel:
+            candidate_path = _resolve_dataset_path(candidate_rel)
+            if os.path.exists(candidate_path):
+                resolved_auto_ds = candidate_path
+
+    path_to_use = resolved_auto_ds or _resolve_dataset_path(dataset_path)
 
     if not os.path.exists(path_to_use):
         raise HTTPException(
@@ -133,18 +130,20 @@ def run_benchmark_evaluation(
 
     # Check compatibility between dataset expected_source_doc and course's actual INDEXED documents
     required_docs = list(dict.fromkeys(
-        str(item.get("expected_source_doc", "") or "").strip()
+        str(item.get("expected_source_doc") or item.get("expected_doc") or "").strip()
         for item in test_data
-        if not item.get("is_unanswerable") and str(item.get("expected_source_doc", "") or "").strip()
+        if not item.get("is_unanswerable") and str(item.get("expected_source_doc") or item.get("expected_doc") or "").strip()
     ))
 
     doc_alias_map: Dict[str, str] = {}
     mapped_notes: List[str] = []
+    matched_docs: set[str] = set()
     missing_docs: List[str] = []
 
     course_doc_hashes: Dict[int, Optional[str]] = {}
     for req_doc in required_docs:
         if any(docs_match(req_doc, name) for name in active_doc_names):
+            matched_docs.add(req_doc)
             continue
 
         # Attempt SHA-256 content match against sample_pdfs/{req_doc} (handles renamed uploads like SE.pdf)
@@ -161,13 +160,31 @@ def run_benchmark_evaluation(
 
         if matched_doc is not None:
             doc_alias_map[normalize_doc_name(req_doc)] = matched_doc.file_name
+            matched_docs.add(req_doc)
             mapped_notes.append(
                 f"Tài liệu '{matched_doc.file_name}' trong môn {course.course_code} trùng mã SHA-256 với tài liệu chuẩn '{req_doc}' nên đã được ánh xạ tự động để chấm Citation."
             )
         else:
             missing_docs.append(req_doc)
 
-    if len(indexed_docs) == 0 or (missing_docs and not dataset_path):
+    effective_test_data = test_data
+    if not dataset_path and matched_docs and missing_docs:
+        # Partial course benchmark: scope evaluation to matched reference documents + trap questions
+        effective_test_data = [
+            item
+            for item in test_data
+            if item.get("is_unanswerable")
+            or str(item.get("expected_source_doc") or item.get("expected_doc") or "").strip() in matched_docs
+        ]
+
+    if dataset_path:
+        dataset_name = os.path.basename(path_to_use)
+    elif resolved_auto_ds:
+        dataset_name = f"{course.course_code} Ground-Truth ({len(effective_test_data)} câu)"
+    else:
+        dataset_name = f"CMU-SE 450 Ground-Truth ({len(effective_test_data)} câu)"
+
+    if len(indexed_docs) == 0 or (not dataset_path and len(matched_docs) == 0 and len(required_docs) > 0):
         if len(indexed_docs) == 0:
             warn_msg = (
                 f"Môn học {course.course_code} ({course.title}) chưa có tài liệu PDF nào ở trạng thái Đã lập chỉ mục (INDEXED). "
@@ -186,6 +203,7 @@ def run_benchmark_evaluation(
             course_code=course.course_code,
             course_title=course.title,
             dataset_name=dataset_name,
+            evaluation_mode=settings.LLM_PROVIDER.lower(),
             indexed_documents_count=len(indexed_docs),
             indexed_chunks_count=total_chunks,
             indexed_document_names=active_doc_names,
@@ -206,9 +224,15 @@ def run_benchmark_evaluation(
             details=[],
         )
 
-    evaluator = BenchmarkEvaluator()
+    use_live = llm_mode.lower() == "live" and settings.LLM_PROVIDER.lower() != "mock"
+    bench_generator = (
+        GroundedAnswerGenerator()
+        if use_live
+        else GroundedAnswerGenerator(llm_service=GroundedMockLLMService())
+    )
+    evaluator = BenchmarkEvaluator(generator=bench_generator)
     report = evaluator.run_benchmark(
-        test_dataset=test_data,
+        test_dataset=effective_test_data,
         course_id=course_id,
         top_k=effective_top_k,
         threshold=effective_threshold,
@@ -219,6 +243,7 @@ def run_benchmark_evaluation(
     report.course_code = course.course_code
     report.course_title = course.title
     report.dataset_name = dataset_name
+    report.evaluation_mode = settings.LLM_PROVIDER.lower() if use_live else "mock"
     report.indexed_documents_count = len(indexed_docs)
     report.indexed_chunks_count = total_chunks
     report.indexed_document_names = active_doc_names

@@ -17,23 +17,29 @@ def test_rag_benchmark_metrics_evaluation(tmp_path):
     vs = ChromaVectorStore(persist_dir=chroma_dir)
     embedder = LocalDeterministicEmbeddingService()
 
-    # Ingest sample lecture PDF
-    pdf_path = os.path.join("data", "sample_pdfs", "Software_Engineering_Requirements_CMU.pdf")
-    pages = PageTrackedExtractor.extract_pages(pdf_path)
-    chunker = RecursivePageChunker(chunk_size=400, chunk_overlap=50)
-    chunks = chunker.chunk_pages(
-        pages=pages,
-        course_id=77,
-        document_id=1,
-        doc_name="Software_Engineering_Requirements_CMU.pdf",
-    )
-    embeddings = embedder.embed_documents([c.text for c in chunks])
-    vs.add_chunks(chunks, embeddings)
+    # Ingest all 3 CMU-SE 450 reference PDFs
+    chunker = RecursivePageChunker(chunk_size=600, chunk_overlap=100)
+    for doc_id, pdf_name in enumerate([
+        "Software_Engineering_Requirements_CMU.pdf",
+        "CMU_SE450_System_Design_and_Deployment.pdf",
+        "CMU_SE450_AI_RAG_and_Prompt_Engineering.pdf",
+    ], 1):
+        pdf_path = os.path.join("data", "sample_pdfs", pdf_name)
+        pages = PageTrackedExtractor.extract_pages(pdf_path)
+        chunks = chunker.chunk_pages(
+            pages=pages,
+            course_id=77,
+            document_id=doc_id,
+            doc_name=pdf_name,
+        )
+        embeddings = embedder.embed_documents([c.text for c in chunks])
+        vs.add_chunks(chunks, embeddings)
 
-    # Load ground truth questions
+    # Load ground truth questions (55 questions)
     eval_path = os.path.join("data", "ground_truth_eval.json")
     with open(eval_path, "r", encoding="utf-8") as f:
         test_dataset = json.load(f)
+    assert len(test_dataset) >= 50
 
     retriever = CourseScopedRetriever(vector_store=vs, embedder=embedder)
     generator = GroundedAnswerGenerator()
@@ -156,3 +162,62 @@ def test_citation_accuracy_independent_from_recall():
     ).run_benchmark(dataset, course_id=1, top_k=4)
     assert report_valid_cite.recall_at_k == 100.0
     assert report_valid_cite.citation_accuracy == 100.0
+
+
+def test_benchmark_anti_hallucination_and_false_refusal_diagnostics(tmp_path):
+    chroma_dir = str(tmp_path / "eval_guardrail_chroma")
+    vs = ChromaVectorStore(persist_dir=chroma_dir)
+    embedder = LocalDeterministicEmbeddingService()
+    chunker = RecursivePageChunker(chunk_size=600, chunk_overlap=100)
+
+    for doc_id, pdf_name in enumerate([
+        "Software_Engineering_Requirements_CMU.pdf",
+        "CMU_SE450_System_Design_and_Deployment.pdf",
+        "CMU_SE450_AI_RAG_and_Prompt_Engineering.pdf",
+    ], 1):
+        pdf_path = os.path.join("data", "sample_pdfs", pdf_name)
+        pages = PageTrackedExtractor.extract_pages(pdf_path)
+        chunks = chunker.chunk_pages(
+            pages=pages,
+            course_id=88,
+            document_id=doc_id,
+            doc_name=pdf_name,
+        )
+        embeddings = embedder.embed_documents([c.text for c in chunks])
+        vs.add_chunks(chunks, embeddings)
+
+    with open(os.path.join("data", "ground_truth_eval.json"), "r", encoding="utf-8") as f:
+        test_dataset = json.load(f)
+
+    evaluator = BenchmarkEvaluator(
+        retriever=CourseScopedRetriever(vector_store=vs, embedder=embedder),
+        generator=GroundedAnswerGenerator(),
+    )
+
+    # 1. Standard threshold (0.50): verifies out-of-domain + near-domain traps & Cosine separation
+    report = evaluator.run_benchmark(test_dataset=test_dataset, course_id=88, top_k=4, threshold=0.50)
+    assert report.total_questions == 58
+    assert report.answerable_questions == 43
+    assert report.unanswerable_questions == 15
+    assert report.out_of_domain_traps_total == 12
+    assert report.near_domain_traps_total == 3
+    assert report.guardrail_true_rejects == 15
+    assert report.guardrail_false_answers == 0
+    assert report.guardrail_false_refusals == 0
+    assert report.false_refusal_rate == 0.0
+    assert report.guardrail_precision == 100.0
+    assert report.guardrail_f1_score == 100.0
+    assert report.cosine_safety_margin > 0.30
+    assert report.min_in_scope_similarity > report.max_trap_similarity
+
+    trap_items = [d for d in report.details if d.is_unanswerable]
+    assert len(trap_items) == 15
+    assert all(d.guardrail_triggered and d.guardrail_outcome == "true_reject" for d in trap_items)
+    assert any(d.trap_category == "near_domain" and d.raw_top_similarity_score >= 0.0 for d in trap_items)
+
+    # 2. Extreme threshold (0.99): verifies False Refusal & Guardrail Precision degradation tracking
+    strict_report = evaluator.run_benchmark(test_dataset=test_dataset, course_id=88, top_k=4, threshold=0.99)
+    assert strict_report.guardrail_false_refusals > 0
+    assert strict_report.false_refusal_rate > 0.0
+    assert strict_report.guardrail_precision < 100.0
+    assert any(d.guardrail_outcome == "false_refusal" and d.guardrail_triggered for d in strict_report.details)

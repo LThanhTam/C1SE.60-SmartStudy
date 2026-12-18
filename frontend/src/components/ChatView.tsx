@@ -10,12 +10,68 @@ import {
   Paperclip,
   PlusCircle,
   AlertTriangle,
-  RotateCcw
+  RotateCcw,
+  Layers
 } from 'lucide-react';
 import type { CitationData } from './CitationDrawer';
 import { chatApi } from '../services/api';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000/api/v1';
+
+interface QuickPromptOption {
+  label: string;
+  query: string;
+}
+
+const COURSE_QUICK_PROMPTS: Record<string, [QuickPromptOption, QuickPromptOption]> = {
+  'CMU-SE 450': [
+    {
+      label: 'Tiêu chuẩn Vấn đề Kỹ thuật Phức tạp (CMU-SE 450)',
+      query: 'Các tiêu chuẩn bắt buộc của một Vấn đề Kỹ thuật Phức tạp (Complex Engineering Problem) là gì?',
+    },
+    {
+      label: 'Quy trình Grounded RAG & chống ảo giác bằng ngưỡng Cosine',
+      query: 'Quy trình Grounded RAG với ChromaDB và ngưỡng Cosine chống ảo giác hoạt động ra sao?',
+    },
+  ],
+  'CMU-SE 403': [
+    {
+      label: '3 nhóm Architectural Drivers trong thiết kế kiến trúc (CMU-SE 403)',
+      query: 'What are the three categories of Architectural Drivers that shape software architecture?',
+    },
+    {
+      label: 'Architectural Alignment và cách cấu trúc hỗ trợ bối cảnh nghiệp vụ',
+      query: 'What is Architectural Alignment and how does structure support business context?',
+    },
+  ],
+  'CMU-SE 433': [
+    {
+      label: 'Định nghĩa Software, Process và Quality trong SPQM (CMU-SE 433)',
+      query: 'How are Software, Process, and Quality defined in Software Process and Quality Management?',
+    },
+    {
+      label: 'Tiêu chuẩn nào trong họ ISO 9000 dùng để cấp chứng nhận?',
+      query: 'Which standard in the ISO 9000 family is the only one that can be used for certification?',
+    },
+  ],
+};
+
+function getQuickPromptsForCourse(courseCode: string): [QuickPromptOption, QuickPromptOption] {
+  const normalized = (courseCode || '').trim().toUpperCase();
+  if (COURSE_QUICK_PROMPTS[normalized]) {
+    return COURSE_QUICK_PROMPTS[normalized];
+  }
+  return [
+    {
+      label: `Tóm tắt khái niệm cốt lõi trong giáo trình (${courseCode})`,
+      query: 'Hãy tóm tắt các khái niệm chính và mục tiêu cốt lõi trong tài liệu môn học này.',
+    },
+    {
+      label: 'Liệt kê các nguyên lý và quy trình quan trọng trong tài liệu',
+      query: 'Liệt kê các nguyên lý hoặc quy trình quan trọng nhất được trình bày trong tài liệu bài giảng.',
+    },
+  ];
+}
 
 export interface ChatMessage {
   id: string;
@@ -34,6 +90,7 @@ interface ChatViewProps {
   courseCode: string;
   courseTitle: string;
   onOpenCitation: (c: CitationData) => void;
+  onOpenMobileSources?: () => void;
   activeSessionTitle?: string;
   selectedDocIds?: Set<string>;
   totalDocsCount?: number;
@@ -49,6 +106,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
   courseCode,
   courseTitle,
   onOpenCitation,
+  onOpenMobileSources,
   activeSessionTitle,
   selectedDocIds = new Set(),
   totalDocsCount = 0,
@@ -234,6 +292,12 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
       // Handle 401 token refresh for native fetch SSE
       if (response.status === 401) {
+        const clearSessionAndLogout = () => {
+          localStorage.removeItem('smartstudy_access_token');
+          localStorage.removeItem('smartstudy_refresh_token');
+          localStorage.removeItem('smartstudy_user');
+          window.dispatchEvent(new Event('auth-logout'));
+        };
         const refreshToken = localStorage.getItem('smartstudy_refresh_token');
         if (refreshToken) {
           try {
@@ -247,11 +311,19 @@ export const ChatView: React.FC<ChatViewProps> = ({
               token = refreshJson.access_token;
               localStorage.setItem('smartstudy_access_token', refreshJson.access_token);
               localStorage.setItem('smartstudy_refresh_token', refreshJson.refresh_token);
+              window.dispatchEvent(new Event('auth-updated'));
               response = await doStreamFetch(token);
+              if (response.status === 401) {
+                clearSessionAndLogout();
+              }
+            } else {
+              clearSessionAndLogout();
             }
           } catch {
-            // fall through to standard error handling
+            clearSessionAndLogout();
           }
+        } else {
+          clearSessionAndLogout();
         }
       }
 
@@ -546,21 +618,34 @@ export const ChatView: React.FC<ChatViewProps> = ({
   return (
     <div className="grounded-chat-pane">
       {/* Top Header / Context Info */}
-      <div style={{
-        padding: '10px 20px',
-        borderBottom: '1px solid var(--border-color)',
-        backgroundColor: 'var(--bg-surface)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexShrink: 0
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-main)' }}>
+      <div className="chat-toolbar">
+        <div className="chat-toolbar-left">
+          {onOpenMobileSources && (
+            <button
+              type="button"
+              onClick={onOpenMobileSources}
+              className="btn-academic btn-outline mobile-sources-btn"
+              style={
+                isZeroSources
+                  ? {
+                      borderColor: 'var(--guardrail-border)',
+                      backgroundColor: 'var(--guardrail-bg)',
+                      color: 'var(--guardrail-text)',
+                    }
+                  : undefined
+              }
+              title="Mở danh sách tài liệu nguồn"
+              aria-label={`Mở bảng tài liệu nguồn (${selectedCount}/${totalDocsCount})`}
+            >
+              <Layers size={14} />
+              <span>Nguồn ({selectedCount}/{totalDocsCount})</span>
+            </button>
+          )}
+          <span className="chat-session-title">
             {activeSessionTitle || 'Phiên hỏi đáp bài giảng'}
           </span>
           <span
-            className="font-mono text-[11px] px-2 py-0.5 rounded font-medium"
+            className="font-mono chat-context-badge"
             style={{
               backgroundColor: isZeroSources ? 'var(--guardrail-bg)' : 'var(--primary-subtle)',
               color: isZeroSources ? 'var(--guardrail-text)' : 'var(--primary)',
@@ -571,12 +656,12 @@ export const ChatView: React.FC<ChatViewProps> = ({
           </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
           {onNewSession && (
             <button
               type="button"
               onClick={onNewSession}
-              className="btn-academic btn-outline"
+              className="btn-academic btn-outline chat-new-btn"
               style={{ padding: '4px 10px', fontSize: '12px' }}
               title="Bắt đầu phiên trò chuyện mới"
             >
@@ -597,13 +682,29 @@ export const ChatView: React.FC<ChatViewProps> = ({
           fontSize: '13px',
           display: 'flex',
           alignItems: 'center',
+          flexWrap: 'wrap',
           gap: '10px',
           flexShrink: 0
         }}>
           <AlertTriangle size={18} style={{ flexShrink: 0 }} />
-          <span>
+          <span style={{ flex: '1 1 220px' }}>
             <strong>Bạn chưa chọn tài liệu nguồn nào.</strong> Vui lòng tick chọn ít nhất 1 tài liệu ở Bảng Nguồn (cột trái) để SmartStudy AI đưa vào ngữ cảnh trả lời câu hỏi.
           </span>
+          {onOpenMobileSources && (
+            <button
+              type="button"
+              onClick={onOpenMobileSources}
+              className="btn-academic btn-outline mobile-sources-btn"
+              style={{
+                borderColor: 'var(--guardrail-border)',
+                color: 'var(--guardrail-text)',
+                backgroundColor: 'transparent',
+              }}
+            >
+              <Layers size={13} />
+              <span>Chọn nguồn</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -647,7 +748,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
               <div className="ws-mini-flow" aria-label="Quy trình truy xuất RAG">
                 <span className="ws-mini-flow-chip">{selectedCount}/{totalDocsCount} PDF nguồn</span>
                 <span>→</span>
-                <span className="ws-mini-flow-chip ws-mini-flow-chip--hub">ChromaDB • Cosine ≥ 0.55</span>
+                <span className="ws-mini-flow-chip ws-mini-flow-chip--hub">ChromaDB • Cosine ≥ 0.50</span>
                 <span>→</span>
                 <span className="ws-mini-flow-chip ws-mini-flow-chip--ok">✓ Trích dẫn trang &amp; Guardrail</span>
               </div>
@@ -662,27 +763,31 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   💡 Gợi ý câu hỏi bắt đầu nhanh:
                 </span>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <button
-                    type="button"
-                    disabled={isZeroSources}
-                    onClick={() => handleSendMessage('Các tiêu chuẩn bắt buộc của một Vấn đề Kỹ thuật Phức tạp (Complex Engineering Problem) là gì?')}
-                    className="btn-academic btn-outline"
-                    style={{ textAlign: 'left', padding: '8px 12px', fontSize: '12.5px', justifyContent: 'flex-start', borderRadius: '8px' }}
-                  >
-                    <BookOpen size={14} style={{ color: 'var(--primary)' }} />
-                    <span>Tiêu chuẩn Vấn đề Kỹ thuật Phức tạp (CMU-SE 450)</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={isZeroSources}
-                    onClick={() => handleSendMessage('Giải thích quy trình hoạt động của Citation Mapping Engine.')}
-                    className="btn-academic btn-outline"
-                    style={{ textAlign: 'left', padding: '8px 12px', fontSize: '12.5px', justifyContent: 'flex-start', borderRadius: '8px' }}
-                  >
-                    <Paperclip size={14} style={{ color: 'var(--primary)' }} />
-                    <span>Quy trình hoạt động của Citation Mapping Engine</span>
-                  </button>
+                  {getQuickPromptsForCourse(courseCode).map((prompt, idx) => (
+                    <button
+                      key={prompt.label}
+                      type="button"
+                      disabled={isZeroSources}
+                      onClick={() => handleSendMessage(prompt.query)}
+                      className="btn-academic btn-outline"
+                      style={{
+                        textAlign: 'left',
+                        padding: '8px 12px',
+                        fontSize: '12.5px',
+                        justifyContent: 'flex-start',
+                        borderRadius: '8px',
+                        whiteSpace: 'normal',
+                        lineHeight: 1.45,
+                      }}
+                    >
+                      {idx === 0 ? (
+                        <BookOpen size={14} style={{ color: 'var(--primary)', flexShrink: 0 }} />
+                      ) : (
+                        <Paperclip size={14} style={{ color: 'var(--primary)', flexShrink: 0 }} />
+                      )}
+                      <span>{prompt.label}</span>
+                    </button>
+                  ))}
 
                   <button
                     type="button"
@@ -696,11 +801,13 @@ export const ChatView: React.FC<ChatViewProps> = ({
                       justifyContent: 'flex-start',
                       borderRadius: '8px',
                       borderColor: 'var(--guardrail-border)',
-                      color: 'var(--guardrail-text)'
+                      color: 'var(--guardrail-text)',
+                      whiteSpace: 'normal',
+                      lineHeight: 1.45,
                     }}
                     title="Thử nghiệm câu hỏi ngoài phạm vi để kiểm tra chốt chặn chống ảo giác"
                   >
-                    <ShieldAlert size={14} className="text-amber-500" />
+                    <ShieldAlert size={14} className="text-amber-500" style={{ flexShrink: 0 }} />
                     <span>⚠️ Giá cổ phiếu Apple (Thử nghiệm chốt chặn từ chối trả lời)</span>
                   </button>
                 </div>
@@ -944,16 +1051,19 @@ export const ChatView: React.FC<ChatViewProps> = ({
             </div>
           </div>
 
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginTop: '6px',
-            fontSize: '11px',
-            color: 'var(--text-dim)'
-          }}>
+          <div
+            className="chat-input-hint"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginTop: '6px',
+              fontSize: '11px',
+              color: 'var(--text-dim)'
+            }}
+          >
             <span>Nhấn <strong>Enter</strong> để gửi, <strong>Shift + Enter</strong> để xuống dòng.</span>
-            <span>Mô hình RAG: CourseScopedRetriever + ChromaDB (Cosine &gt;= 0.55)</span>
+            <span>Mô hình RAG: CourseScopedRetriever + ChromaDB (Cosine &gt;= 0.50)</span>
           </div>
         </div>
       </div>

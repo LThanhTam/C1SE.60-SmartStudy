@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import {
   Shield,
   MessageSquare,
@@ -21,7 +21,8 @@ import {
   Sliders,
   UserPlus,
   Settings,
-  User as UserIcon
+  User as UserIcon,
+  X
 } from 'lucide-react';
 import { BrandMark } from './BrandMark';
 
@@ -106,19 +107,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onNewSession,
   onDeleteSession,
 }) => {
-  const [expandedRole, setExpandedRole] = useState<RoleType | null>(() =>
-    activeModule === 'chat' ? null : user.role
-  );
-
-  // Sync expanded state if user role changes or activeModule moves into a role-specific view
-  useEffect(() => {
-    if (activeModule === 'chat') {
-      setExpandedRole((prev) => (prev && prev !== user.role ? null : prev));
-    } else {
-      setExpandedRole(user.role);
-    }
-  }, [user.role, activeModule]);
-
   const handleSelectNav = (mod: ActiveModuleType) => {
     onSelectModule(mod);
     if (onCloseMobile) onCloseMobile();
@@ -129,16 +117,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
       if (onRoleAccessDenied) {
         onRoleAccessDenied(targetRole);
       }
-      return;
     }
-    setExpandedRole((prev) => (prev === targetRole ? null : targetRole));
   };
 
   const currentRoleVi = ROLE_LABEL_VI[user.role] || 'Sinh viên';
   const deniedTooltip = `Tài khoản của bạn thuộc vai trò ${currentRoleVi}, không có quyền mở chức năng này.`;
-
-  const isSystemAdminScreen =
-    user.role === 'ADMIN' && (activeModule === 'admin_users' || activeModule === 'rag_config');
 
   const roleGroups: Array<{
     key: RoleType;
@@ -151,7 +134,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { key: 'ADMIN', shortLabel: 'Admin', fullLabel: 'Quản trị viên (Admin)', icon: <Shield size={14} /> },
   ];
 
+  const isCollapsed = collapsed && !mobileOpen;
+
   const handleOpenProfileTab = (tab: 'profile' | 'password') => {
+    if (onCloseMobile) onCloseMobile();
     if (tab === 'password' && onOpenChangePassword && !onOpenProfile) {
       onOpenChangePassword();
       return;
@@ -171,145 +157,71 @@ export const Sidebar: React.FC<SidebarProps> = ({
         className={`sidebar-mobile-backdrop ${mobileOpen ? 'open' : ''}`}
         onClick={onCloseMobile}
       />
-      <aside className={`app-sidebar ${collapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}>
+      <aside className={`app-sidebar ${isCollapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}>
         {/* Sidebar Header */}
         <div className="sidebar-header">
-          {!collapsed && (
-            <div className="brand-badge">
+          {!isCollapsed && (
+            <div className="brand-badge" style={{ minWidth: 0, flex: 1 }}>
               <BrandMark size={30} />
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <span style={{ fontSize: '15px', fontWeight: 600, letterSpacing: '-0.015em', color: 'var(--text-main)', display: 'block', lineHeight: 1.2 }}>
                   SmartStudy AI
                 </span>
-                <span style={{ fontSize: '11.5px', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
-                  CMU-SE 450
+                <span
+                  title={selectedCourse ? `${selectedCourse.code}: ${selectedCourse.title}` : undefined}
+                  style={{
+                    fontSize: '11.5px',
+                    fontFamily: 'var(--font-mono)',
+                    color: 'var(--text-muted)',
+                    display: 'block',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {selectedCourse ? selectedCourse.code : 'Chưa chọn môn'}
                 </span>
               </div>
             </div>
           )}
 
-          {collapsed && (
+          {isCollapsed && (
             <div style={{ margin: '0 auto', color: 'var(--text-main)' }}>
               <BrandMark size={28} />
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            className="btn-academic btn-subtle"
-            style={{ width: '28px', height: '28px', padding: 0 }}
-            title={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-            aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
-          >
-            {collapsed ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
-          </button>
+          {mobileOpen && onCloseMobile ? (
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              className="btn-academic btn-subtle"
+              style={{ width: '28px', height: '28px', padding: 0 }}
+              title="Đóng thanh điều hướng"
+              aria-label="Đóng thanh điều hướng"
+            >
+              <X size={16} />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              className="btn-academic btn-subtle"
+              style={{ width: '28px', height: '28px', padding: 0 }}
+              title={isCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+              aria-label={isCollapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
+            >
+              {isCollapsed ? <ChevronRight size={15} /> : <ChevronLeft size={15} />}
+            </button>
+          )}
         </div>
 
         {/* Sidebar Body */}
-        <div style={{ flex: 1, overflowY: 'auto', padding: collapsed ? '12px 6px' : '14px 12px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          {/* Course Selection Dropdown (hidden on Admin system-wide screens) */}
-          {!collapsed && !isSystemAdminScreen && (
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', padding: '0 2px' }}>
-                <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--text-muted)' }}>
-                  Phân vùng môn học
-                </span>
-                {user.role === 'STUDENT' ? (
-                  <button
-                    type="button"
-                    onClick={onOpenEnrollModal}
-                    style={{ background: 'none', border: 'none', color: 'var(--primary)', fontSize: '12px', fontWeight: 600, cursor: 'pointer', padding: 0 }}
-                    title="Tham gia môn học bằng mã"
-                  >
-                    + Ghi danh
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={onOpenCreateCourseModal}
-                    style={{ background: 'none', border: 'none', color: 'var(--primary)', fontSize: '12px', fontWeight: 600, cursor: 'pointer', padding: 0 }}
-                    title="Tạo môn học mới"
-                  >
-                    + Thêm môn
-                  </button>
-                )}
-              </div>
-
-              {courses.length > 0 && selectedCourse ? (
-                <select
-                  className="form-input"
-                  value={selectedCourse.id}
-                  onChange={(e) => {
-                    const found = courses.find((c) => c.id === Number(e.target.value));
-                    if (found) onSelectCourse(found);
-                  }}
-                  style={{ fontSize: '13px', padding: '6px 10px', cursor: 'pointer' }}
-                >
-                  {courses.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.code}: {c.title}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <div style={{
-                  padding: '8px 10px',
-                  borderRadius: '8px',
-                  backgroundColor: 'var(--bg-main)',
-                  border: '1px dashed var(--border-color)',
-                  fontSize: '12px',
-                  color: 'var(--text-muted)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '8px',
-                }}>
-                  <span>Chưa tham gia môn học nào</span>
-                  <button
-                    type="button"
-                    onClick={user.role === 'STUDENT' ? onOpenEnrollModal : onOpenCreateCourseModal}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: 'var(--primary)',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      padding: 0,
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {user.role === 'STUDENT' ? 'Ghi danh' : 'Tạo môn'}
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Navigation: Shared RAG Chatbot + 3 Strict Role-Gated Sections */}
-          <nav style={{ display: 'flex', flexDirection: 'column', gap: '10px' }} aria-label="Điều hướng chính">
-            {/* 1. SHARED CHATBOT AREA (Always accessible for all authenticated roles) */}
-            <div>
-              {!collapsed && (
-                <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.04em', padding: '0 6px 6px' }}>
-                  Trợ lý dùng chung
-                </div>
-              )}
-              <button
-                type="button"
-                className={`nav-tab-btn ${activeModule === 'chat' ? 'active' : ''}`}
-                onClick={() => handleSelectNav('chat')}
-                title={collapsed ? 'Trợ lý AI (RAG Chat)' : undefined}
-              >
-                <MessageSquare size={16} />
-                {!collapsed && <span>Trợ lý AI (RAG Chat)</span>}
-              </button>
-            </div>
-
-            {/* 2. HORIZONTAL 3-ROLE SEGMENTED TABS (Locked/Unlocked strictly by real JWT user.role) */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingTop: '6px', borderTop: '1px solid var(--border-subtle)' }}>
-              {!collapsed ? (
+        <div style={{ flex: 1, overflowY: 'auto', padding: isCollapsed ? '12px 6px' : '14px 12px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          {/* Main Menu: 3 Strict Role-Gated Sections with Course Selector & RAG Chat inside active role */}
+          <nav style={{ display: 'flex', flexDirection: 'column', gap: '10px' }} aria-label="Menu chính">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {!isCollapsed ? (
                 <>
                   <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '0.04em', padding: '0 6px' }}>
                     Chức năng theo vai trò
@@ -319,18 +231,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <div className="role-segmented-tabs grid grid-cols-3 gap-1" role="group" aria-label="Chức năng theo vai trò">
                     {roleGroups.map((group) => {
                       const isOwnRole = user.role === group.key;
-                      const isExpanded = isOwnRole && expandedRole === group.key;
                       return (
                         <button
                           key={group.key}
                           type="button"
                           onClick={() => handleRoleGroupClick(group.key)}
-                          aria-expanded={isOwnRole ? isExpanded : false}
+                          aria-expanded={isOwnRole}
                           aria-disabled={!isOwnRole}
                           data-role-group={group.key}
                           data-locked={!isOwnRole ? 'true' : 'false'}
                           title={!isOwnRole ? deniedTooltip : group.fullLabel}
-                          className={`role-tab-pill ${isOwnRole ? 'is-own' : 'is-locked'} ${isExpanded ? 'is-expanded' : ''}`}
+                          className={`role-tab-pill ${isOwnRole ? 'is-own is-expanded' : 'is-locked'}`}
                         >
                           <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {group.shortLabel}
@@ -343,146 +254,275 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     })}
                   </div>
 
-                  {/* Submenu ONLY rendered directly below the horizontal bar when expandedRole === user.role */}
-                  {expandedRole === user.role && (
-                    <div style={{
+                  {/* Submenu ONLY rendered directly below the horizontal bar for user.role */}
+                  <div
+                    data-role-submenu={user.role}
+                    style={{
                       display: 'flex',
                       flexDirection: 'column',
-                      gap: '3px',
+                      gap: '4px',
                       paddingLeft: '10px',
                       marginLeft: '4px',
                       borderLeft: '2px solid var(--border-color)',
+                    }}
+                  >
+                    {/* 1. Chọn môn học inside role submenu */}
+                    <div style={{
+                      padding: '8px 9px',
+                      borderRadius: '8px',
+                      backgroundColor: 'var(--bg-main)',
+                      border: '1px solid var(--border-color)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '5px',
+                      marginBottom: '2px',
                     }}>
-                      {user.role === 'STUDENT' && (
-                        <>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 2px' }}>
+                        <span style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--text-muted)' }}>
+                          Chọn môn học
+                        </span>
+                        {user.role === 'STUDENT' ? (
                           <button
                             type="button"
-                            className="nav-tab-btn"
                             onClick={() => {
                               onOpenEnrollModal();
                               if (onCloseMobile) onCloseMobile();
                             }}
-                            style={{ fontSize: '12.5px', padding: '7px 10px' }}
+                            style={{ background: 'none', border: 'none', color: 'var(--primary)', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+                            title="Tham gia môn học bằng mã"
                           >
-                            <UserPlus size={14} />
-                            <span>Ghi danh môn học</span>
+                            + Ghi danh
                           </button>
+                        ) : (
                           <button
                             type="button"
-                            className={`nav-tab-btn ${activeModule === 'quiz' ? 'active' : ''}`}
-                            onClick={() => handleSelectNav('quiz')}
-                            style={{ fontSize: '12.5px', padding: '7px 10px' }}
+                            onClick={() => {
+                              onOpenCreateCourseModal();
+                              if (onCloseMobile) onCloseMobile();
+                            }}
+                            style={{ background: 'none', border: 'none', color: 'var(--primary)', fontSize: '11.5px', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+                            title="Tạo môn học mới"
                           >
-                            <HelpCircle size={14} />
-                            <span>Ôn tập Trắc nghiệm</span>
+                            + Thêm môn
                           </button>
-                          <button
-                            type="button"
-                            className={`nav-tab-btn ${activeModule === 'quiz_history' ? 'active' : ''}`}
-                            onClick={() => handleSelectNav('quiz_history')}
-                            style={{ fontSize: '12.5px', padding: '7px 10px' }}
-                          >
-                            <History size={14} />
-                            <span>Lịch sử làm bài</span>
-                          </button>
-                          <button
-                            type="button"
-                            className={`nav-tab-btn ${activeModule === 'docs' ? 'active' : ''}`}
-                            onClick={() => handleSelectNav('docs')}
-                            style={{ fontSize: '12.5px', padding: '7px 10px' }}
-                          >
-                            <FileText size={14} />
-                            <span>Giáo trình môn học</span>
-                          </button>
-                        </>
-                      )}
+                        )}
+                      </div>
 
-                      {user.role === 'LECTURER' && (
-                        <>
+                      {courses.length > 0 && selectedCourse ? (
+                        <select
+                          aria-label="Chọn môn học"
+                          className="form-input"
+                          value={selectedCourse.id}
+                          onChange={(e) => {
+                            const found = courses.find((c) => c.id === Number(e.target.value));
+                            if (found) onSelectCourse(found);
+                          }}
+                          style={{ fontSize: '12.5px', padding: '5px 8px', cursor: 'pointer' }}
+                        >
+                          {courses.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.code}: {c.title}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <div style={{
+                          padding: '6px 8px',
+                          borderRadius: '6px',
+                          backgroundColor: 'var(--bg-surface)',
+                          border: '1px dashed var(--border-color)',
+                          fontSize: '11.5px',
+                          color: 'var(--text-muted)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '6px',
+                        }}>
+                          <span>Chưa tham gia môn học nào</span>
                           <button
                             type="button"
-                            className={`nav-tab-btn ${activeModule === 'students' ? 'active' : ''}`}
-                            onClick={() => handleSelectNav('students')}
-                            style={{ fontSize: '12.5px', padding: '7px 10px' }}
+                            onClick={() => {
+                              if (user.role === 'STUDENT') onOpenEnrollModal();
+                              else onOpenCreateCourseModal();
+                              if (onCloseMobile) onCloseMobile();
+                            }}
+                            style={{
+                              background: 'none',
+                              border: 'none',
+                              color: 'var(--primary)',
+                              fontSize: '11.5px',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                              padding: 0,
+                              whiteSpace: 'nowrap',
+                            }}
                           >
-                            <Users size={14} />
-                            <span>Quản lý Môn học & Sinh viên</span>
+                            {user.role === 'STUDENT' ? 'Ghi danh' : 'Tạo môn'}
                           </button>
-                          <button
-                            type="button"
-                            className={`nav-tab-btn ${activeModule === 'ingestion' ? 'active' : ''}`}
-                            onClick={() => handleSelectNav('ingestion')}
-                            style={{ fontSize: '12.5px', padding: '7px 10px' }}
-                          >
-                            <Database size={14} />
-                            <span>Giáo trình & Upload PDF</span>
-                          </button>
-                          <button
-                            type="button"
-                            className={`nav-tab-btn ${activeModule === 'quiz' ? 'active' : ''}`}
-                            onClick={() => handleSelectNav('quiz')}
-                            style={{ fontSize: '12.5px', padding: '7px 10px' }}
-                          >
-                            <HelpCircle size={14} />
-                            <span>Quản lý Bài kiểm tra</span>
-                          </button>
-                          <button
-                            type="button"
-                            className={`nav-tab-btn ${activeModule === 'analytics' ? 'active' : ''}`}
-                            onClick={() => handleSelectNav('analytics')}
-                            style={{ fontSize: '12.5px', padding: '7px 10px' }}
-                          >
-                            <TrendingUp size={14} />
-                            <span>Báo cáo môn học</span>
-                          </button>
-                        </>
-                      )}
-
-                      {user.role === 'ADMIN' && (
-                        <>
-                          <button
-                            type="button"
-                            className={`nav-tab-btn ${activeModule === 'admin_users' ? 'active' : ''}`}
-                            onClick={() => handleSelectNav('admin_users')}
-                            style={{ fontSize: '12.5px', padding: '7px 10px' }}
-                          >
-                            <Shield size={14} />
-                            <span>Quản lý Người dùng & Tạo tài khoản GV</span>
-                          </button>
-                          <button
-                            type="button"
-                            className={`nav-tab-btn ${activeModule === 'students' ? 'active' : ''}`}
-                            onClick={() => handleSelectNav('students')}
-                            style={{ fontSize: '12.5px', padding: '7px 10px' }}
-                          >
-                            <Users size={14} />
-                            <span>Quản lý Môn học & Mã ghi danh</span>
-                          </button>
-                          <button
-                            type="button"
-                            className={`nav-tab-btn ${activeModule === 'rag_config' ? 'active' : ''}`}
-                            onClick={() => handleSelectNav('rag_config')}
-                            style={{ fontSize: '12.5px', padding: '7px 10px' }}
-                          >
-                            <Sliders size={14} />
-                            <span>Cấu hình RAG Engine</span>
-                          </button>
-                          <button
-                            type="button"
-                            className={`nav-tab-btn ${activeModule === 'benchmark' ? 'active' : ''}`}
-                            onClick={() => handleSelectNav('benchmark')}
-                            style={{ fontSize: '12.5px', padding: '7px 10px' }}
-                          >
-                            <BarChart3 size={14} />
-                            <span>Đo lường RAG Benchmark</span>
-                          </button>
-                        </>
+                        </div>
                       )}
                     </div>
-                  )}
+
+                    {/* 2. Trợ lý AI (RAG Chat) inside role submenu */}
+                    <button
+                      type="button"
+                      className={`nav-tab-btn ${activeModule === 'chat' ? 'active' : ''}`}
+                      onClick={() => handleSelectNav('chat')}
+                      style={{ fontSize: '12.5px', padding: '7px 10px' }}
+                    >
+                      <MessageSquare size={14} />
+                      <span>Trợ lý AI (RAG Chat)</span>
+                    </button>
+
+                    {/* 3. Role-specific modules */}
+                    {user.role === 'STUDENT' && (
+                      <>
+                        <button
+                          type="button"
+                          className="nav-tab-btn"
+                          onClick={() => {
+                            onOpenEnrollModal();
+                            if (onCloseMobile) onCloseMobile();
+                          }}
+                          style={{ fontSize: '12.5px', padding: '7px 10px' }}
+                        >
+                          <UserPlus size={14} />
+                          <span>Ghi danh môn học</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={`nav-tab-btn ${activeModule === 'quiz' ? 'active' : ''}`}
+                          onClick={() => handleSelectNav('quiz')}
+                          style={{ fontSize: '12.5px', padding: '7px 10px' }}
+                        >
+                          <HelpCircle size={14} />
+                          <span>Ôn tập Trắc nghiệm</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={`nav-tab-btn ${activeModule === 'quiz_history' ? 'active' : ''}`}
+                          onClick={() => handleSelectNav('quiz_history')}
+                          style={{ fontSize: '12.5px', padding: '7px 10px' }}
+                        >
+                          <History size={14} />
+                          <span>Lịch sử làm bài</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={`nav-tab-btn ${activeModule === 'docs' ? 'active' : ''}`}
+                          onClick={() => handleSelectNav('docs')}
+                          style={{ fontSize: '12.5px', padding: '7px 10px' }}
+                        >
+                          <FileText size={14} />
+                          <span>Giáo trình môn học</span>
+                        </button>
+                      </>
+                    )}
+
+                    {user.role === 'LECTURER' && (
+                      <>
+                        <button
+                          type="button"
+                          className={`nav-tab-btn ${activeModule === 'students' ? 'active' : ''}`}
+                          onClick={() => handleSelectNav('students')}
+                          style={{ fontSize: '12.5px', padding: '7px 10px' }}
+                        >
+                          <Users size={14} />
+                          <span>Quản lý Môn học & Sinh viên</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={`nav-tab-btn ${activeModule === 'ingestion' ? 'active' : ''}`}
+                          onClick={() => handleSelectNav('ingestion')}
+                          style={{ fontSize: '12.5px', padding: '7px 10px' }}
+                        >
+                          <Database size={14} />
+                          <span>Giáo trình & Upload PDF</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={`nav-tab-btn ${activeModule === 'quiz' ? 'active' : ''}`}
+                          onClick={() => handleSelectNav('quiz')}
+                          style={{ fontSize: '12.5px', padding: '7px 10px' }}
+                        >
+                          <HelpCircle size={14} />
+                          <span>Quản lý Bài kiểm tra</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={`nav-tab-btn ${activeModule === 'analytics' ? 'active' : ''}`}
+                          onClick={() => handleSelectNav('analytics')}
+                          style={{ fontSize: '12.5px', padding: '7px 10px' }}
+                        >
+                          <TrendingUp size={14} />
+                          <span>Báo cáo môn học</span>
+                        </button>
+                      </>
+                    )}
+
+                    {user.role === 'ADMIN' && (
+                      <>
+                        <button
+                          type="button"
+                          className={`nav-tab-btn ${activeModule === 'admin_users' ? 'active' : ''}`}
+                          onClick={() => handleSelectNav('admin_users')}
+                          style={{ fontSize: '12.5px', padding: '7px 10px' }}
+                        >
+                          <Shield size={14} />
+                          <span>Quản lý Người dùng & Tạo tài khoản GV</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={`nav-tab-btn ${activeModule === 'students' ? 'active' : ''}`}
+                          onClick={() => handleSelectNav('students')}
+                          style={{ fontSize: '12.5px', padding: '7px 10px' }}
+                        >
+                          <Users size={14} />
+                          <span>Quản lý Môn học & Mã ghi danh</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={`nav-tab-btn ${activeModule === 'rag_config' ? 'active' : ''}`}
+                          onClick={() => handleSelectNav('rag_config')}
+                          style={{ fontSize: '12.5px', padding: '7px 10px' }}
+                        >
+                          <Sliders size={14} />
+                          <span>Cấu hình RAG Engine</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={`nav-tab-btn ${activeModule === 'benchmark' ? 'active' : ''}`}
+                          onClick={() => handleSelectNav('benchmark')}
+                          style={{ fontSize: '12.5px', padding: '7px 10px' }}
+                        >
+                          <BarChart3 size={14} />
+                          <span>Đo lường RAG Benchmark</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
                 </>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
+                  <button
+                    type="button"
+                    className="nav-tab-btn"
+                    onClick={onToggleCollapse}
+                    title={`Chọn môn học${selectedCourse ? ` (${selectedCourse.code})` : ''}`}
+                    aria-label="Chọn môn học"
+                    style={{ justifyContent: 'center', padding: '8px' }}
+                  >
+                    <BookOpen size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    className={`nav-tab-btn ${activeModule === 'chat' ? 'active' : ''}`}
+                    onClick={() => handleSelectNav('chat')}
+                    title="Trợ lý AI (RAG Chat)"
+                    style={{ justifyContent: 'center', padding: '8px' }}
+                  >
+                    <MessageSquare size={16} />
+                  </button>
                   {roleGroups.map((group) => {
                     const isOwnRole = user.role === group.key;
                     return (
@@ -514,7 +554,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </nav>
 
           {/* Chat Sessions History (when in chat module & expanded) */}
-          {!collapsed && activeModule === 'chat' && (
+          {!isCollapsed && activeModule === 'chat' && (
             <div style={{
               marginTop: '4px',
               paddingTop: '12px',
@@ -529,7 +569,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 </span>
                 <button
                   type="button"
-                  onClick={onNewSession}
+                  onClick={() => {
+                    onNewSession();
+                    if (onCloseMobile) onCloseMobile();
+                  }}
                   className="btn-academic btn-outline"
                   style={{ padding: '2px 8px', fontSize: '11px', height: '22px' }}
                   title="Tạo phiên hỏi đáp mới"
@@ -545,7 +588,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   return (
                     <div
                       key={s.id}
-                      onClick={() => onSelectSession(s.id)}
+                      onClick={() => {
+                        onSelectSession(s.id);
+                        if (onCloseMobile) onCloseMobile();
+                      }}
                       style={{
                         display: 'flex',
                         alignItems: 'center',
@@ -583,14 +629,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Sidebar Footer with User Profile, Account Modal, Change Password & Logout */}
         <div style={{
-          padding: collapsed ? '12px 6px' : '12px 14px',
+          padding: isCollapsed ? '12px 6px' : '12px 14px',
+          paddingBottom: 'max(12px, env(safe-area-inset-bottom))',
           borderTop: '1px solid var(--border-color)',
           backgroundColor: 'var(--bg-surface)',
           display: 'flex',
           flexDirection: 'column',
           gap: '8px'
         }}>
-          {!collapsed ? (
+          {!isCollapsed ? (
             <>
               <button
                 type="button"
@@ -653,7 +700,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 )}
                 <button
                   type="button"
-                  onClick={onLogout}
+                  onClick={() => {
+                    if (onCloseMobile) onCloseMobile();
+                    onLogout();
+                  }}
                   className="btn-academic btn-subtle"
                   style={{ width: '32px', height: '30px', padding: 0, flexShrink: 0 }}
                   title="Đăng xuất"
@@ -691,7 +741,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
               )}
               <button
                 type="button"
-                onClick={onLogout}
+                onClick={() => {
+                  if (onCloseMobile) onCloseMobile();
+                  onLogout();
+                }}
                 className="btn-academic btn-subtle"
                 style={{ width: '32px', height: '32px', padding: 0 }}
                 title="Đăng xuất"

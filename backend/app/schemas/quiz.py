@@ -96,6 +96,10 @@ class QuizResponse(BaseModel):
     id: int
     course_id: int
     creator_id: str
+    creator_role: Optional[str] = None
+    creator_name: Optional[str] = None
+    is_assigned: bool = False
+    attempts_count: int = 0
     title: str
     description: Optional[str] = None
     difficulty: str = "mixed"
@@ -187,6 +191,10 @@ class QuizAttemptResponse(BaseModel):
     id: str
     quiz_id: int
     quiz_title: str
+    user_id: Optional[str] = None
+    student_name: Optional[str] = None
+    student_email: Optional[str] = None
+    student_mssv: Optional[str] = None
     score: int
     total_questions: int
     percentage: float

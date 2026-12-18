@@ -1,20 +1,23 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, UserPlus, AlertCircle } from 'lucide-react';
 import type { StudentItem } from './StudentsView';
 import { authApi } from '../services/api';
+import { PasswordInput } from './PasswordInput';
 
 interface RegisterModalProps {
   isOpen: boolean;
   onClose: () => void;
   onRegisterSuccess: (newStudent: StudentItem) => void;
   onOpenLogin: () => void;
+  initialEnrollCode?: string;
 }
 
 export const RegisterModal: React.FC<RegisterModalProps> = ({
   isOpen,
   onClose,
   onRegisterSuccess,
-  onOpenLogin
+  onOpenLogin,
+  initialEnrollCode,
 }) => {
   const [fullName, setFullName] = useState('');
   const [mssv, setMssv] = useState('');
@@ -22,9 +25,15 @@ export const RegisterModal: React.FC<RegisterModalProps> = ({
   const [studentClass, setStudentClass] = useState('K28-CMU Kỹ thuật phần mềm');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [enrollCode, setEnrollCode] = useState('SS450A');
+  const [enrollCode, setEnrollCode] = useState(initialEnrollCode ? initialEnrollCode.trim().toUpperCase() : 'SS450A');
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (isOpen && initialEnrollCode && initialEnrollCode.trim()) {
+      setEnrollCode(initialEnrollCode.trim().toUpperCase());
+    }
+  }, [isOpen, initialEnrollCode]);
 
   if (!isOpen) return null;
 
@@ -222,26 +231,30 @@ export const RegisterModal: React.FC<RegisterModalProps> = ({
             />
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+          <div className="modal-two-col">
             <div>
-              <label className="form-label">Mật Khẩu *</label>
-              <input
-                type="password"
-                className="form-input"
+              <label className="form-label" htmlFor="reg-password">Mật Khẩu *</label>
+              <PasswordInput
+                id="reg-password"
                 placeholder="Tối thiểu 8 ký tự"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                showLabel="Hiện mật khẩu"
+                hideLabel="Ẩn mật khẩu"
+                autoComplete="new-password"
                 required
               />
             </div>
             <div>
-              <label className="form-label">Xác Nhận Mật Khẩu *</label>
-              <input
-                type="password"
-                className="form-input"
+              <label className="form-label" htmlFor="reg-confirm-password">Xác Nhận Mật Khẩu *</label>
+              <PasswordInput
+                id="reg-confirm-password"
                 placeholder="Nhập lại mật khẩu"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
+                showLabel="Hiện xác nhận mật khẩu"
+                hideLabel="Ẩn xác nhận mật khẩu"
+                autoComplete="new-password"
                 required
               />
             </div>

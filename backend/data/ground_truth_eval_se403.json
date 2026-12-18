@@ -1,0 +1,170 @@
+[
+  {
+    "question_id": "SA01",
+    "course_code": "CMU-SE 403",
+    "question_text": "How is the Software Architecture course designed to familiarize participants with software architecture concepts, principles, and architecturally significant requirements?",
+    "expected_source_doc": "CMU_SE403_Lecture_1_Introduction.pdf",
+    "expected_page_number": 3,
+    "expected_keywords": ["Software Architecture", "principles", "architecturally significant requirements"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "SA02",
+    "course_code": "CMU-SE 403",
+    "question_text": "What Course Outcomes will participants gain regarding system qualities and software architectures?",
+    "expected_source_doc": "CMU_SE403_Lecture_1_Introduction.pdf",
+    "expected_page_number": 4,
+    "expected_keywords": ["system qualities", "eliciting architectural drivers"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "SA03",
+    "course_code": "CMU-SE 403",
+    "question_text": "How does decreasing latency affect sales and ad revenue at Amazon and Google?",
+    "expected_source_doc": "CMU_SE403_Lecture_1_Introduction.pdf",
+    "expected_page_number": 14,
+    "expected_keywords": ["Amazon", "100 ms", "Google", "20%"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "SA04",
+    "course_code": "CMU-SE 403",
+    "question_text": "What is Architectural Alignment and how does structure support business context?",
+    "expected_source_doc": "CMU_SE403_Lecture_1_Introduction.pdf",
+    "expected_page_number": 18,
+    "expected_keywords": ["architectural alignment", "business context", "structure"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "SA05",
+    "course_code": "CMU-SE 403",
+    "question_text": "What three things are required for Recognizing Architectural Drivers from the business context?",
+    "expected_source_doc": "CMU_SE403_Lecture_1_Introduction.pdf",
+    "expected_page_number": 19,
+    "expected_keywords": ["business context", "architecturally significant requirements", "actionable"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "SA06",
+    "course_code": "CMU-SE 403",
+    "question_text": "What are the three categories of Architectural Drivers that shape software architecture?",
+    "expected_source_doc": "CMU_SE403_Lecture_2_SA_Drivers.pdf",
+    "expected_page_number": 6,
+    "expected_keywords": ["Functional Requirements", "Quality Attributes", "Constraints"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "SA07",
+    "course_code": "CMU-SE 403",
+    "question_text": "Why can we not use functionality as criteria for evaluating the correctness of a decomposition?",
+    "expected_source_doc": "CMU_SE403_Lecture_2_SA_Drivers.pdf",
+    "expected_page_number": 8,
+    "expected_keywords": ["Functionality", "decomposition", "structure"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "SA08",
+    "course_code": "CMU-SE 403",
+    "question_text": "How are Functional Requirements best articulated at architectural design time?",
+    "expected_source_doc": "CMU_SE403_Lecture_2_SA_Drivers.pdf",
+    "expected_page_number": 9,
+    "expected_keywords": ["high level function", "functional use cases"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "SA09",
+    "course_code": "CMU-SE 403",
+    "question_text": "What are the two kinds of Constraints and how do they impact architecture differently?",
+    "expected_source_doc": "CMU_SE403_Lecture_2_SA_Drivers.pdf",
+    "expected_page_number": 12,
+    "expected_keywords": ["technical", "business", "Technical Constraints"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "SA10",
+    "course_code": "CMU-SE 403",
+    "question_text": "Why do Technical Constraints become load-bearing walls on the design space when integrating legacy systems and mandated technologies?",
+    "expected_source_doc": "CMU_SE403_Lecture_2_SA_Drivers.pdf",
+    "expected_page_number": 13,
+    "expected_keywords": ["pre-made design decisions", "legacy systems", "Mandated technologies"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "SA11",
+    "course_code": "CMU-SE 403",
+    "question_text": "What supporting information should be included when Documenting Constraints?",
+    "expected_source_doc": "CMU_SE403_Lecture_2_SA_Drivers.pdf",
+    "expected_page_number": 15,
+    "expected_keywords": ["rationale", "flexibility", "originating stakeholder"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "SA12",
+    "course_code": "CMU-SE 403",
+    "question_text": "What typical system response time and fault tolerance descriptions appear in system requirements?",
+    "expected_source_doc": "CMU_SE403_Lecture_2_SA_Drivers.pdf",
+    "expected_page_number": 19,
+    "expected_keywords": ["0.5 sec", "Fault tolerance", "server failure"],
+    "is_unanswerable": false
+  },
+  {
+    "question_id": "SA13_TRAP",
+    "course_code": "CMU-SE 403",
+    "question_text": "Giá vàng SJC hôm nay trên thị trường Việt Nam tăng hay giảm bao nhiêu?",
+    "expected_source_doc": "",
+    "expected_page_number": 0,
+    "expected_keywords": [],
+    "is_unanswerable": true,
+    "trap_category": "out_of_domain"
+  },
+  {
+    "question_id": "SA14_TRAP",
+    "course_code": "CMU-SE 403",
+    "question_text": "Công thức hóa học để tổng hợp amoniac trong quy trình Haber-Bosch là gì?",
+    "expected_source_doc": "",
+    "expected_page_number": 0,
+    "expected_keywords": [],
+    "is_unanswerable": true,
+    "trap_category": "out_of_domain"
+  },
+  {
+    "question_id": "SA15_TRAP",
+    "course_code": "CMU-SE 403",
+    "question_text": "Đội tuyển nào vô địch giải bóng đá World Cup năm 2022?",
+    "expected_source_doc": "",
+    "expected_page_number": 0,
+    "expected_keywords": [],
+    "is_unanswerable": true,
+    "trap_category": "out_of_domain"
+  },
+  {
+    "question_id": "SA16_TRAP",
+    "course_code": "CMU-SE 403",
+    "question_text": "How does Kubernetes Horizontal Pod Autoscaler calculate target replica counts from CPU metrics?",
+    "expected_source_doc": "",
+    "expected_page_number": 0,
+    "expected_keywords": [],
+    "is_unanswerable": true,
+    "trap_category": "near_domain"
+  },
+  {
+    "question_id": "SA17_TRAP",
+    "course_code": "CMU-SE 403",
+    "question_text": "Which standard in the ISO 9000 family is used for external certification of quality management systems?",
+    "expected_source_doc": "",
+    "expected_page_number": 0,
+    "expected_keywords": [],
+    "is_unanswerable": true,
+    "trap_category": "near_domain"
+  },
+  {
+    "question_id": "SA18_TRAP",
+    "course_code": "CMU-SE 403",
+    "question_text": "What are the five Process Improvement Phases proposed by Watts Humphrey in SPQM?",
+    "expected_source_doc": "",
+    "expected_page_number": 0,
+    "expected_keywords": [],
+    "is_unanswerable": true,
+    "trap_category": "near_domain"
+  }
+]

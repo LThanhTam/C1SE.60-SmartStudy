@@ -46,7 +46,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header className="workspace-topbar">
-      <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
+      <div className="header-left">
         {onToggleMobileSidebar && (
           <button
             type="button"
@@ -60,48 +60,44 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         )}
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-          <div style={{
-            fontFamily: 'var(--font-mono)',
-            fontSize: '13px',
-            fontWeight: 700,
-            color: 'var(--primary)',
-            backgroundColor: 'var(--primary-subtle)',
-            border: '1px solid var(--citation-border)',
-            padding: '3px 8px',
-            borderRadius: '6px',
-            whiteSpace: 'nowrap'
-          }}>
+        <div className="header-course-group">
+          <div
+            className="header-course-code"
+            style={{
+              fontFamily: 'var(--font-mono)',
+              fontSize: '13px',
+              fontWeight: 700,
+              color: 'var(--primary)',
+              backgroundColor: 'var(--primary-subtle)',
+              border: '1px solid var(--citation-border)',
+              padding: '3px 8px',
+              borderRadius: '6px',
+              whiteSpace: 'nowrap'
+            }}
+          >
             {displayCode}
           </div>
 
-          <h1 style={{
-            fontSize: '15px',
-            fontWeight: 600,
-            color: 'var(--text-main)',
-            margin: 0,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap'
-          }}>
+          <h1
+            className="header-course-title"
+            style={{
+              fontSize: '15px',
+              fontWeight: 600,
+              color: 'var(--text-main)',
+              margin: 0,
+            }}
+          >
             {displayTitle}
           </h1>
         </div>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
+      <div className="header-right">
         {userName && (
           <button
             type="button"
             onClick={onOpenProfile}
-            className="btn-academic btn-outline"
-            style={{
-              padding: '4px 10px',
-              fontSize: '12.5px',
-              height: '30px',
-              maxWidth: '200px',
-              gap: '7px',
-            }}
+            className="btn-academic btn-outline header-profile-btn"
             title="Thông tin tài khoản cá nhân"
           >
             <span style={{
@@ -119,23 +115,21 @@ export const Header: React.FC<HeaderProps> = ({
             }}>
               {userName.charAt(0).toUpperCase()}
             </span>
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <span className="header-user-name">
               {userName}
             </span>
           </button>
         )}
 
         {/* Role Badge */}
-        <span style={{
-          fontSize: '12px',
-          fontWeight: 600,
-          padding: '4px 10px',
-          borderRadius: '6px',
-          whiteSpace: 'nowrap',
-          backgroundColor: role === 'ADMIN' ? 'var(--danger-bg)' : role === 'LECTURER' ? 'var(--primary-subtle)' : 'var(--success-bg)',
-          color: role === 'ADMIN' ? 'var(--danger-text)' : role === 'LECTURER' ? 'var(--primary)' : 'var(--success-text)',
-          border: `1px solid ${role === 'ADMIN' ? 'var(--danger-border)' : role === 'LECTURER' ? 'var(--citation-border)' : 'var(--success-border)'}`
-        }}>
+        <span
+          className="header-role-badge"
+          style={{
+            backgroundColor: role === 'ADMIN' ? 'var(--danger-bg)' : role === 'LECTURER' ? 'var(--primary-subtle)' : 'var(--success-bg)',
+            color: role === 'ADMIN' ? 'var(--danger-text)' : role === 'LECTURER' ? 'var(--primary)' : 'var(--success-text)',
+            border: `1px solid ${role === 'ADMIN' ? 'var(--danger-border)' : role === 'LECTURER' ? 'var(--citation-border)' : 'var(--success-border)'}`
+          }}
+        >
           {roleNameMap[role]}
         </span>
 

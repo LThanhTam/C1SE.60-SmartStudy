@@ -1,7 +1,7 @@
 import io
 import os
 from datetime import timedelta
-import fitz  # PyMuPDF
+import pymupdf
 import pytest
 
 from app.core.security import create_refresh_token
@@ -52,9 +52,9 @@ def _make_long_pdf_bytes() -> bytes:
         "and the cross-functional Development Team delivers a potentially shippable Increment at the end of "
         "every time-boxed Sprint while ensuring strict requirements traceability and automated quality gates."
     )
-    doc = fitz.open()
+    doc = pymupdf.open()
     page = doc.new_page()
-    page.insert_textbox(fitz.Rect(40, 40, 550, 780), long_paragraph, fontsize=10)
+    page.insert_textbox(pymupdf.Rect(40, 40, 550, 780), long_paragraph, fontsize=10)
     data = doc.tobytes()
     doc.close()
     return data
@@ -413,3 +413,113 @@ def test_admin_users_filters_rbac_and_not_found(client, db_session):
         assert client.get(f"/api/v1/admin/users/{target_id}", headers=bad_headers).status_code == 403
         assert client.put(f"/api/v1/admin/users/{target_id}/role", json={"role_name": "ADMIN"}, headers=bad_headers).status_code == 403
         assert client.put(f"/api/v1/admin/users/{target_id}/status", json={"is_active": False}, headers=bad_headers).status_code == 403
+
+
+def test_lecturer_only_manages_lecturer_created_class_quizzes_and_attempts(client, db_session):
+    lec1_headers = _auth_headers(client, "lecturer1@duytan.edu.vn", "Password@123")
+    stu1_headers = _auth_headers(client, "student1@duytan.edu.vn", "Password@123")
+    _, stu2_headers = _register_and_login(client, "iso_q_stu2@duytan.edu.vn", "Isolation Stu 2", "STUDENT")
+
+    c_res = client.post(
+        "/api/v1/courses/",
+        json={"course_code": "CMU-LEC-QUIZ", "title": "Lecturer Quiz Management Isolation"},
+        headers=lec1_headers,
+    )
+    assert c_res.status_code == 201
+    course_id = c_res.json()["id"]
+    enroll_code = c_res.json()["enrollment_code"]
+
+    try:
+        assert client.post("/api/v1/courses/enroll", json={"enrollment_code": enroll_code}, headers=stu1_headers).status_code == 200
+        assert client.post("/api/v1/courses/enroll", json={"enrollment_code": enroll_code}, headers=stu2_headers).status_code == 200
+
+        pdf_path = os.path.join("data", "sample_pdfs", "Software_Engineering_Requirements_CMU.pdf")
+        with open(pdf_path, "rb") as f:
+            up_res = client.post(
+                f"/api/v1/courses/{course_id}/documents",
+                files={"file": ("Software_Engineering_Requirements_CMU.pdf", f, "application/pdf")},
+                headers=lec1_headers,
+            )
+        assert up_res.status_code == 201
+
+        # 1. Lecturer creates Quiz A (class quiz for all students)
+        quiz_a_res = client.post(
+            f"/api/v1/courses/{course_id}/quizzes/generate",
+            json={"title": "Bài kiểm tra Giảng viên A", "num_questions": 2},
+            headers=lec1_headers,
+        )
+        assert quiz_a_res.status_code == 201
+        quiz_a_id = quiz_a_res.json()["id"]
+        assert quiz_a_res.json()["is_assigned"] is True
+
+        # 2. Student 1 & Student 2 create private self-practice Quizzes B & C
+        quiz_b_res = client.post(
+            f"/api/v1/courses/{course_id}/quizzes/generate",
+            json={"title": "Tự luyện SV1 B", "num_questions": 2},
+            headers=stu1_headers,
+        )
+        assert quiz_b_res.status_code == 201
+        quiz_b_id = quiz_b_res.json()["id"]
+        assert quiz_b_res.json()["is_assigned"] is False
+
+        quiz_c_res = client.post(
+            f"/api/v1/courses/{course_id}/quizzes/generate",
+            json={"title": "Tự luyện SV2 C", "num_questions": 2},
+            headers=stu2_headers,
+        )
+        assert quiz_c_res.status_code == 201
+        quiz_c_id = quiz_c_res.json()["id"]
+
+        # 3. Verify GET /courses/{id}/quizzes visibility split
+        lec_quizzes = client.get(f"/api/v1/courses/{course_id}/quizzes", headers=lec1_headers).json()
+        assert [q["id"] for q in lec_quizzes] == [quiz_a_id]
+        assert lec_quizzes[0]["is_assigned"] is True
+
+        stu1_quizzes = client.get(f"/api/v1/courses/{course_id}/quizzes", headers=stu1_headers).json()
+        assert {q["id"] for q in stu1_quizzes} == {quiz_a_id, quiz_b_id}
+        assert quiz_c_id not in {q["id"] for q in stu1_quizzes}
+
+        stu2_quizzes = client.get(f"/api/v1/courses/{course_id}/quizzes", headers=stu2_headers).json()
+        assert {q["id"] for q in stu2_quizzes} == {quiz_a_id, quiz_c_id}
+        assert quiz_b_id not in {q["id"] for q in stu2_quizzes}
+
+        # 4. Both students take Quiz A; Student 1 also takes their private Quiz B
+        qa_questions = db_session.query(QuizQuestion).filter(QuizQuestion.quiz_id == quiz_a_id).all()
+        qb_questions = db_session.query(QuizQuestion).filter(QuizQuestion.quiz_id == quiz_b_id).all()
+
+        sub_a_s1 = client.post(
+            f"/api/v1/quizzes/{quiz_a_id}/submit",
+            json={"answers": [{"question_id": q.id, "selected_option": q.correct_option} for q in qa_questions]},
+            headers=stu1_headers,
+        )
+        sub_a_s2 = client.post(
+            f"/api/v1/quizzes/{quiz_a_id}/submit",
+            json={"answers": [{"question_id": q.id, "selected_option": None} for q in qa_questions]},
+            headers=stu2_headers,
+        )
+        sub_b_s1 = client.post(
+            f"/api/v1/quizzes/{quiz_b_id}/submit",
+            json={"answers": [{"question_id": q.id, "selected_option": q.correct_option} for q in qb_questions]},
+            headers=stu1_headers,
+        )
+        assert sub_a_s1.status_code == 200 and sub_a_s2.status_code == 200 and sub_b_s1.status_code == 200
+        att_b_id = sub_b_s1.json()["attempt_id"]
+
+        # 5. Lecturer attempts feed ONLY contains attempts on Quiz A (with student metadata)
+        lec_atts = client.get(f"/api/v1/courses/{course_id}/quiz-attempts", headers=lec1_headers).json()
+        assert len(lec_atts) == 2
+        assert all(att["quiz_id"] == quiz_a_id for att in lec_atts)
+        assert {att["student_email"] for att in lec_atts} == {"student1@duytan.edu.vn", "iso_q_stu2@duytan.edu.vn"}
+        assert all(att["student_name"] for att in lec_atts)
+
+        # 6. Lecturer is blocked from viewing/deleting Student 1's private Quiz B or its attempts
+        assert client.get(f"/api/v1/quizzes/{quiz_b_id}", headers=lec1_headers).status_code == 403
+        assert client.delete(f"/api/v1/quizzes/{quiz_b_id}", headers=lec1_headers).status_code == 403
+        assert client.get(f"/api/v1/quizzes/{quiz_b_id}/attempts", headers=lec1_headers).status_code == 403
+        assert client.get(f"/api/v1/quiz-attempts/{att_b_id}", headers=lec1_headers).status_code == 403
+
+        # Student 2 cannot open Student 1's private Quiz B, but CAN open Lecturer Quiz A
+        assert client.get(f"/api/v1/quizzes/{quiz_b_id}", headers=stu2_headers).status_code == 403
+        assert client.get(f"/api/v1/quizzes/{quiz_a_id}", headers=stu2_headers).status_code == 200
+    finally:
+        get_vector_store().delete_by_course(course_id=course_id)

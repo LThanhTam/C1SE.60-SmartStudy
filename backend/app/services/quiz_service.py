@@ -1,10 +1,12 @@
 from typing import List, Optional, Dict
 from fastapi import HTTPException, status
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import func, or_
+from sqlalchemy.orm import Session, aliased, joinedload
 
 from app.models.course import Course
 from app.models.document import Document, DocumentChunk, DocumentStatus
 from app.models.quiz import Quiz, QuizQuestion, QuizAttempt, QuizAttemptAnswer
+from app.models.role import Role
 from app.models.user import User
 from app.schemas.quiz import (
     PracticeQuizGenerateRequest,
@@ -19,11 +21,70 @@ from app.schemas.quiz import (
     StudyAdviceResponse,
 )
 from app.services.course_service import CourseService
+from app.services.rag_config_service import RAGConfigService
 from app.services.study_advisor_service import StudyAdvisorService
 from app.rag.quiz_generator import QuizGenerator, INDEX_TO_LETTER, LETTER_TO_INDEX
 
 
 class QuizService:
+    @staticmethod
+    def _serialize_quiz(
+        quiz: Quiz,
+        attempts_count: int = 0,
+        include_questions: bool = True,
+    ) -> QuizResponse:
+        creator_role = (
+            quiz.creator.role.name
+            if quiz.creator and quiz.creator.role
+            else None
+        )
+        creator_name = quiz.creator.full_name if quiz.creator else None
+        if include_questions:
+            resp = QuizResponse.model_validate(quiz)
+        else:
+            resp = QuizResponse(
+                id=quiz.id,
+                course_id=quiz.course_id,
+                creator_id=quiz.creator_id,
+                title=quiz.title,
+                description=quiz.description,
+                difficulty=quiz.difficulty,
+                selected_document_ids=quiz.selected_document_ids,
+                total_questions=quiz.total_questions,
+                created_at=quiz.created_at,
+                questions=[],
+            )
+        resp.creator_role = creator_role
+        resp.creator_name = creator_name
+        resp.is_assigned = creator_role in ("LECTURER", "ADMIN")
+        resp.attempts_count = int(attempts_count)
+        return resp
+
+    @staticmethod
+    def _serialize_attempt(att: QuizAttempt, quiz_title: str) -> QuizAttemptResponse:
+        score_10 = (
+            att.score_scale_10
+            if att.score_scale_10 is not None
+            else round((att.score / max(1, att.total_questions)) * 10, 2)
+        )
+        return QuizAttemptResponse(
+            id=att.id,
+            quiz_id=att.quiz_id,
+            quiz_title=quiz_title,
+            user_id=str(att.user_id),
+            student_name=att.user.full_name if att.user else None,
+            student_email=att.user.email if att.user else None,
+            student_mssv=(att.user.student_code or "").strip() or None if att.user else None,
+            score=att.score,
+            total_questions=att.total_questions,
+            percentage=round((att.score / max(1, att.total_questions)) * 100, 2),
+            score_scale_10=score_10,
+            grade_label=att.grade_label or StudyAdvisorService.compute_grade_label(score_10),
+            duration_seconds=att.duration_seconds or 0,
+            study_advice=StudyAdviceResponse.model_validate(att.study_advice) if att.study_advice else None,
+            completed_at=att.completed_at,
+        )
+
     @staticmethod
     def _create_quiz_from_chunks(
         db: Session,
@@ -41,6 +102,8 @@ class QuizService:
             num_questions=num_questions,
             difficulty=difficulty,
         )
+        # Sync persisted RAGConfig singleton (Single Source of Truth)
+        RAGConfigService.get_config(db)
 
         if not raw_questions:
             raise HTTPException(
@@ -89,8 +152,13 @@ class QuizService:
             db.add(q_row)
 
         db.commit()
-        db.refresh(quiz)
-        return QuizResponse.model_validate(quiz)
+        quiz_loaded = (
+            db.query(Quiz)
+            .options(joinedload(Quiz.creator).joinedload(User.role), joinedload(Quiz.questions))
+            .filter(Quiz.id == quiz.id)
+            .first()
+        )
+        return QuizService._serialize_quiz(quiz_loaded or quiz, attempts_count=0)
 
     @staticmethod
     def generate_practice_quiz_strict(
@@ -214,21 +282,85 @@ class QuizService:
     @staticmethod
     def get_course_quizzes(db: Session, course_id: int, user: User) -> List[QuizResponse]:
         CourseService.get_course_by_id(db=db, course_id=course_id, user=user)
-        quizzes = (
+        role_name = (user.role.name if user.role else "STUDENT").strip().upper()
+
+        query = (
             db.query(Quiz)
+            .options(joinedload(Quiz.creator).joinedload(User.role))
+            .join(User, Quiz.creator_id == User.id)
+            .join(Role, User.role_id == Role.id)
             .filter(Quiz.course_id == course_id)
-            .order_by(Quiz.created_at.desc())
-            .all()
         )
-        return [QuizResponse.model_validate(q) for q in quizzes]
+        if role_name == "LECTURER":
+            query = query.filter(Quiz.creator_id == user.id)
+        elif role_name == "ADMIN":
+            query = query.filter(Role.name.in_(["LECTURER", "ADMIN"]))
+        else:
+            query = query.filter(
+                or_(Role.name.in_(["LECTURER", "ADMIN"]), Quiz.creator_id == user.id)
+            )
+
+        quizzes = query.order_by(Quiz.created_at.desc()).all()
+        if not quizzes:
+            return []
+
+        quiz_ids = [q.id for q in quizzes]
+        count_q = db.query(QuizAttempt.quiz_id, func.count(QuizAttempt.id)).filter(
+            QuizAttempt.quiz_id.in_(quiz_ids)
+        )
+        if role_name == "STUDENT":
+            count_q = count_q.filter(QuizAttempt.user_id == user.id)
+        counts_map = dict(count_q.group_by(QuizAttempt.quiz_id).all())
+
+        return [
+            QuizService._serialize_quiz(
+                q,
+                attempts_count=int(counts_map.get(q.id, 0)),
+                include_questions=False,
+            )
+            for q in quizzes
+        ]
+
+    @staticmethod
+    def _enforce_quiz_access(quiz: Quiz, user: User) -> str:
+        role_name = (user.role.name if user.role else "STUDENT").strip().upper()
+        creator_role = (
+            quiz.creator.role.name
+            if quiz.creator and quiz.creator.role
+            else None
+        )
+        if creator_role == "STUDENT":
+            if role_name == "STUDENT" and quiz.creator_id != user.id:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Bạn không có quyền truy cập đề tự ôn tập cá nhân của sinh viên khác.",
+                )
+            if role_name == "LECTURER":
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Giảng viên chỉ quản lý các bài kiểm tra do giảng viên tạo cho lớp.",
+                )
+        return role_name
 
     @staticmethod
     def get_quiz_by_id(db: Session, quiz_id: int, user: User) -> QuizResponse:
-        quiz = db.query(Quiz).filter(Quiz.id == quiz_id).first()
+        quiz = (
+            db.query(Quiz)
+            .options(joinedload(Quiz.creator).joinedload(User.role), joinedload(Quiz.questions))
+            .filter(Quiz.id == quiz_id)
+            .first()
+        )
         if not quiz:
             raise HTTPException(status_code=404, detail="Không tìm thấy bài Quiz.")
         CourseService.get_course_by_id(db=db, course_id=quiz.course_id, user=user)
-        return QuizResponse.model_validate(quiz)
+
+        role_name = QuizService._enforce_quiz_access(quiz=quiz, user=user)
+
+        count_q = db.query(func.count(QuizAttempt.id)).filter(QuizAttempt.quiz_id == quiz.id)
+        if role_name == "STUDENT":
+            count_q = count_q.filter(QuizAttempt.user_id == user.id)
+        attempts_count = int(count_q.scalar() or 0)
+        return QuizService._serialize_quiz(quiz, attempts_count=attempts_count)
 
     @staticmethod
     def submit_attempt(
@@ -237,12 +369,18 @@ class QuizService:
         submit_req: QuizSubmitRequest,
         user: User,
     ) -> QuizResultResponse:
-        quiz = db.query(Quiz).filter(Quiz.id == quiz_id).first()
+        quiz = (
+            db.query(Quiz)
+            .options(joinedload(Quiz.creator).joinedload(User.role))
+            .filter(Quiz.id == quiz_id)
+            .first()
+        )
         if not quiz:
             raise HTTPException(status_code=404, detail="Không tìm thấy bài Quiz.")
 
-        # Enforce RBAC course enrollment
+        # Enforce RBAC course enrollment & private practice quiz ownership
         CourseService.get_course_by_id(db=db, course_id=quiz.course_id, user=user)
+        QuizService._enforce_quiz_access(quiz=quiz, user=user)
 
         questions = (
             db.query(QuizQuestion)
@@ -390,9 +528,14 @@ class QuizService:
             raise HTTPException(status_code=404, detail="Không tìm thấy đề Quiz gốc.")
 
         CourseService.get_course_by_id(db=db, course_id=quiz.course_id, user=user)
-        role_name = user.role.name if user.role else "STUDENT"
+        role_name = (user.role.name if user.role else "STUDENT").strip().upper()
         if role_name == "STUDENT" and attempt.user_id != user.id:
             raise HTTPException(status_code=403, detail="Bạn không có quyền xem lượt làm bài của sinh viên khác.")
+        if role_name == "LECTURER" and quiz.creator_id != user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Giảng viên chỉ được xem kết quả các bài kiểm tra do mình tạo.",
+            )
 
         questions = (
             db.query(QuizQuestion)
@@ -508,8 +651,16 @@ class QuizService:
             quiz.description = req.description
 
         db.commit()
-        db.refresh(quiz)
-        return QuizResponse.model_validate(quiz)
+        quiz_loaded = (
+            db.query(Quiz)
+            .options(joinedload(Quiz.creator).joinedload(User.role), joinedload(Quiz.questions))
+            .filter(Quiz.id == quiz.id)
+            .first()
+        )
+        attempts_count = int(
+            db.query(func.count(QuizAttempt.id)).filter(QuizAttempt.quiz_id == quiz.id).scalar() or 0
+        )
+        return QuizService._serialize_quiz(quiz_loaded or quiz, attempts_count=attempts_count)
 
     @staticmethod
     def delete_quiz(
@@ -521,12 +672,11 @@ class QuizService:
         if not quiz:
             raise HTTPException(status_code=404, detail="Không tìm thấy bài Quiz.")
 
-        course = db.query(Course).filter(Course.id == quiz.course_id).first()
-        role_name = user.role.name if user.role else "STUDENT"
-        if role_name != "ADMIN" and quiz.creator_id != user.id and (not course or course.creator_id != user.id):
+        role_name = (user.role.name if user.role else "STUDENT").strip().upper()
+        if role_name != "ADMIN" and quiz.creator_id != user.id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Chỉ người tạo đề, Giảng viên môn học hoặc Admin mới có quyền xóa bài Quiz.",
+                detail="Chỉ người tạo bài kiểm tra hoặc Admin mới có quyền xóa bài Quiz này.",
             )
 
         db.delete(quiz)
@@ -545,28 +695,23 @@ class QuizService:
 
         CourseService.get_course_by_id(db=db, course_id=quiz.course_id, user=user)
 
-        role_name = user.role.name if user.role else "STUDENT"
-        query = db.query(QuizAttempt).filter(QuizAttempt.quiz_id == quiz_id)
+        role_name = (user.role.name if user.role else "STUDENT").strip().upper()
+        if role_name == "LECTURER" and quiz.creator_id != user.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Giảng viên chỉ xem kết quả của bài kiểm tra do mình tạo.",
+            )
+        query = (
+            db.query(QuizAttempt)
+            .options(joinedload(QuizAttempt.user))
+            .filter(QuizAttempt.quiz_id == quiz_id)
+        )
         if role_name == "STUDENT":
             query = query.filter(QuizAttempt.user_id == user.id)
         attempts = query.order_by(QuizAttempt.completed_at.desc()).all()
 
         return [
-            QuizAttemptResponse(
-                id=att.id,
-                quiz_id=att.quiz_id,
-                quiz_title=quiz.title,
-                score=att.score,
-                total_questions=att.total_questions,
-                percentage=round((att.score / max(1, att.total_questions)) * 100, 2),
-                score_scale_10=att.score_scale_10 or round((att.score / max(1, att.total_questions)) * 10, 2),
-                grade_label=att.grade_label or StudyAdvisorService.compute_grade_label(
-                    att.score_scale_10 or round((att.score / max(1, att.total_questions)) * 10, 2)
-                ),
-                duration_seconds=att.duration_seconds or 0,
-                study_advice=StudyAdviceResponse.model_validate(att.study_advice) if att.study_advice else None,
-                completed_at=att.completed_at,
-            )
+            QuizService._serialize_attempt(att, quiz_title=quiz.title)
             for att in attempts
         ]
 
@@ -578,32 +723,31 @@ class QuizService:
     ) -> List[QuizAttemptResponse]:
         CourseService.get_course_by_id(db=db, course_id=course_id, user=user)
 
-        role_name = user.role.name if user.role else "STUDENT"
+        role_name = (user.role.name if user.role else "STUDENT").strip().upper()
         query = (
             db.query(QuizAttempt)
-            .options(joinedload(QuizAttempt.quiz))
+            .options(joinedload(QuizAttempt.quiz), joinedload(QuizAttempt.user))
             .join(Quiz, QuizAttempt.quiz_id == Quiz.id)
             .filter(Quiz.course_id == course_id)
         )
         if role_name == "STUDENT":
             query = query.filter(QuizAttempt.user_id == user.id)
+        elif role_name == "LECTURER":
+            query = query.filter(Quiz.creator_id == user.id)
+        elif role_name == "ADMIN":
+            creator_user = aliased(User)
+            creator_role = aliased(Role)
+            query = (
+                query.join(creator_user, Quiz.creator_id == creator_user.id)
+                .join(creator_role, creator_user.role_id == creator_role.id)
+                .filter(creator_role.name.in_(["LECTURER", "ADMIN"]))
+            )
         attempts = query.order_by(QuizAttempt.completed_at.desc()).all()
 
         return [
-            QuizAttemptResponse(
-                id=att.id,
-                quiz_id=att.quiz_id,
+            QuizService._serialize_attempt(
+                att,
                 quiz_title=att.quiz.title if att.quiz else "Bài Quiz",
-                score=att.score,
-                total_questions=att.total_questions,
-                percentage=round((att.score / max(1, att.total_questions)) * 100, 2),
-                score_scale_10=att.score_scale_10 or round((att.score / max(1, att.total_questions)) * 10, 2),
-                grade_label=att.grade_label or StudyAdvisorService.compute_grade_label(
-                    att.score_scale_10 or round((att.score / max(1, att.total_questions)) * 10, 2)
-                ),
-                duration_seconds=att.duration_seconds or 0,
-                study_advice=StudyAdviceResponse.model_validate(att.study_advice) if att.study_advice else None,
-                completed_at=att.completed_at,
             )
             for att in attempts
         ]

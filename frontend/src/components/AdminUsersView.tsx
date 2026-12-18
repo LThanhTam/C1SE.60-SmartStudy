@@ -1,18 +1,17 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Shield,
   Search,
   UserPlus,
   KeyRound,
   X,
-  Eye,
-  EyeOff,
   AlertCircle,
   CheckCircle2,
   Copy,
   Check
 } from 'lucide-react';
 import type { AdminCreateUserPayload, AdminCreateUserResult } from '../services/api';
+import { PasswordInput } from './PasswordInput';
 
 export interface AdminUserItem {
   id: string;
@@ -33,6 +32,7 @@ interface AdminUsersViewProps {
   onChangeRole: (userId: string, newRole: 'STUDENT' | 'LECTURER' | 'ADMIN') => void;
   onCreateUser?: (payload: AdminCreateUserPayload) => Promise<AdminCreateUserResult>;
   onResetPassword?: (userId: string, newPassword: string) => Promise<void>;
+  onFilterChange?: (filters: { role: string; search: string }) => void;
 }
 
 export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
@@ -45,16 +45,56 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
   onChangeRole,
   onCreateUser,
   onResetPassword,
+  onFilterChange,
 }) => {
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
+  const didMountRef = useRef(false);
+  const prevRoleRef = useRef(roleFilter);
+  const lastFilterRef = useRef({ role: '', search: '' });
+  const onFilterChangeRef = useRef(onFilterChange);
+
+  useEffect(() => {
+    onFilterChangeRef.current = onFilterChange;
+  }, [onFilterChange]);
+
+  useEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      prevRoleRef.current = roleFilter;
+      return;
+    }
+    if (!onFilterChangeRef.current) return;
+    const trimmedSearch = search.trim();
+    const roleChanged = prevRoleRef.current !== roleFilter;
+    prevRoleRef.current = roleFilter;
+
+    if (
+      roleFilter === lastFilterRef.current.role &&
+      trimmedSearch === lastFilterRef.current.search
+    ) {
+      return;
+    }
+
+    const emitFilter = () => {
+      lastFilterRef.current = { role: roleFilter, search: trimmedSearch };
+      onFilterChangeRef.current?.({ role: roleFilter, search: trimmedSearch });
+    };
+
+    if (roleChanged) {
+      emitFilter();
+      return;
+    }
+
+    const timer = window.setTimeout(emitFilter, 250);
+    return () => window.clearTimeout(timer);
+  }, [search, roleFilter]);
 
   // Create user modal state
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showCreatePwd, setShowCreatePwd] = useState(false);
   const [role, setRole] = useState<'LECTURER' | 'STUDENT' | 'ADMIN'>('LECTURER');
   const [isActive, setIsActive] = useState(true);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -71,17 +111,18 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
   // Reset password modal state
   const [resetTarget, setResetTarget] = useState<AdminUserItem | null>(null);
   const [resetPwd, setResetPwd] = useState('');
-  const [showResetPwd, setShowResetPwd] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
   const [isResetting, setIsResetting] = useState(false);
 
-  const filtered = users.filter((u) => {
-    const matchSearch =
-      u.name.toLowerCase().includes(search.toLowerCase()) ||
-      u.email.toLowerCase().includes(search.toLowerCase());
-    const matchRole = roleFilter ? u.role === roleFilter : true;
-    return matchSearch && matchRole;
-  });
+  const filtered = onFilterChange
+    ? users
+    : users.filter((u) => {
+        const matchSearch =
+          u.name.toLowerCase().includes(search.toLowerCase()) ||
+          u.email.toLowerCase().includes(search.toLowerCase());
+        const matchRole = roleFilter ? u.role === roleFilter : true;
+        return matchSearch && matchRole;
+      });
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -153,8 +194,8 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
   };
 
   return (
-    <div style={{ flex: 1, overflowY: 'auto', padding: '24px 16px' }}>
-      <div className="chat-container-max" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div className="ws-page-scroll">
+      <div className="chat-container-max" style={{ maxWidth: '1240px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
         {/* Header */}
         <div style={{
           backgroundColor: 'var(--bg-surface)',
@@ -286,7 +327,7 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
         )}
 
         {/* Filters */}
-        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+        <div className="admin-filter-bar" style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
           <div style={{ flex: 1, minWidth: '240px', position: 'relative' }}>
             <Search size={15} style={{ position: 'absolute', left: '12px', top: '11px', color: 'var(--text-dim)' }} />
             <input
@@ -319,19 +360,19 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
           borderRadius: '12px',
           overflow: 'hidden'
         }}>
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+          <div className="ws-table-scroll">
+            <table style={{ width: '100%', minWidth: '860px', borderCollapse: 'collapse', fontSize: '13px' }}>
               <thead>
                 <tr style={{
                   borderBottom: '1px solid var(--border-color)',
                   backgroundColor: 'var(--bg-main)',
                   textAlign: 'left'
                 }}>
-                  <th style={{ padding: '12px 18px', color: 'var(--text-muted)', fontWeight: 600 }}>HỌ VÀ TÊN</th>
-                  <th style={{ padding: '12px 18px', color: 'var(--text-muted)', fontWeight: 600 }}>EMAIL TRƯỜNG</th>
-                  <th style={{ padding: '12px 18px', color: 'var(--text-muted)', fontWeight: 600 }}>VAI TRÒ (RBAC)</th>
-                  <th style={{ padding: '12px 18px', color: 'var(--text-muted)', fontWeight: 600 }}>TRẠNG THÁI</th>
-                  <th style={{ padding: '12px 18px', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'right' }}>THAO TÁC</th>
+                  <th style={{ padding: '13px 16px', color: 'var(--text-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>HỌ VÀ TÊN</th>
+                  <th style={{ padding: '13px 16px', color: 'var(--text-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>EMAIL TRƯỜNG</th>
+                  <th style={{ padding: '13px 16px', color: 'var(--text-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>VAI TRÒ (RBAC)</th>
+                  <th style={{ padding: '13px 16px', color: 'var(--text-muted)', fontWeight: 600, whiteSpace: 'nowrap' }}>TRẠNG THÁI</th>
+                  <th style={{ padding: '13px 16px', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'right', whiteSpace: 'nowrap' }}>THAO TÁC</th>
                 </tr>
               </thead>
               <tbody>
@@ -339,7 +380,7 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                   const isSelf = Boolean(currentUserEmail && u.email.toLowerCase() === currentUserEmail.toLowerCase());
                   return (
                     <tr key={u.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-                      <td style={{ padding: '12px 18px', fontWeight: 500, color: 'var(--text-main)' }}>
+                      <td style={{ padding: '13px 16px', fontWeight: 500, color: 'var(--text-main)', whiteSpace: 'nowrap' }}>
                         {u.name}{' '}
                         {isSelf && (
                           <span style={{
@@ -355,10 +396,10 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                           </span>
                         )}
                       </td>
-                      <td style={{ padding: '12px 18px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: '12.5px' }}>
+                      <td style={{ padding: '13px 16px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: '12.5px', whiteSpace: 'nowrap' }}>
                         {u.email}
                       </td>
-                      <td style={{ padding: '12px 18px' }}>
+                      <td style={{ padding: '13px 16px', whiteSpace: 'nowrap' }}>
                         <select
                           value={u.role}
                           disabled={isSelf}
@@ -380,7 +421,7 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                           <option value="ADMIN">Quản trị viên</option>
                         </select>
                       </td>
-                      <td style={{ padding: '12px 18px' }}>
+                      <td style={{ padding: '13px 16px', whiteSpace: 'nowrap' }}>
                         <span style={{
                           display: 'inline-flex',
                           alignItems: 'center',
@@ -392,7 +433,7 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                           ● {u.active ? 'Đang kích hoạt' : 'Đã khóa'}
                         </span>
                       </td>
-                      <td style={{ padding: '12px 18px', textAlign: 'right' }}>
+                      <td style={{ padding: '13px 16px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                         <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
                           {onResetPassword && !isSelf && (
                             <button
@@ -545,35 +586,12 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
 
               <div>
                 <label className="form-label" htmlFor="cu-password">Mật Khẩu Ban Đầu (Tuỳ chọn)</label>
-                <div style={{ position: 'relative' }}>
-                  <input
-                    id="cu-password"
-                    type={showCreatePwd ? 'text' : 'password'}
-                    className="form-input"
-                    style={{ paddingRight: '40px' }}
-                    placeholder="Để trống để hệ thống tự sinh mật khẩu mạnh"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowCreatePwd((v) => !v)}
-                    aria-label={showCreatePwd ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                    style={{
-                      position: 'absolute',
-                      right: '10px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      background: 'none',
-                      border: 'none',
-                      color: 'var(--text-dim)',
-                      cursor: 'pointer',
-                      padding: '2px'
-                    }}
-                  >
-                    {showCreatePwd ? <EyeOff size={15} /> : <Eye size={15} />}
-                  </button>
-                </div>
+                <PasswordInput
+                  id="cu-password"
+                  placeholder="Để trống để hệ thống tự sinh mật khẩu mạnh"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
               </div>
 
               <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: 'var(--text-main)', cursor: 'pointer' }}>
@@ -656,37 +674,14 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
             <form onSubmit={handleResetSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>
                 <label className="form-label" htmlFor="rp-new">Mật Khẩu Mới *</label>
-                <div style={{ position: 'relative' }}>
-                  <input
-                    id="rp-new"
-                    type={showResetPwd ? 'text' : 'password'}
-                    className="form-input"
-                    style={{ paddingRight: '40px' }}
-                    placeholder="Tối thiểu 8 ký tự"
-                    value={resetPwd}
-                    onChange={(e) => setResetPwd(e.target.value)}
-                    required
-                    autoFocus
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowResetPwd((v) => !v)}
-                    aria-label={showResetPwd ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                    style={{
-                      position: 'absolute',
-                      right: '10px',
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      background: 'none',
-                      border: 'none',
-                      color: 'var(--text-dim)',
-                      cursor: 'pointer',
-                      padding: '2px'
-                    }}
-                  >
-                    {showResetPwd ? <EyeOff size={15} /> : <Eye size={15} />}
-                  </button>
-                </div>
+                <PasswordInput
+                  id="rp-new"
+                  placeholder="Tối thiểu 8 ký tự"
+                  value={resetPwd}
+                  onChange={(e) => setResetPwd(e.target.value)}
+                  required
+                  autoFocus
+                />
               </div>
 
               <button

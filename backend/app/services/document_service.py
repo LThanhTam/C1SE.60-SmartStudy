@@ -4,7 +4,7 @@ import os
 import re
 import unicodedata
 import uuid
-from typing import List, Optional
+from typing import List, Optional, Tuple
 from fastapi import HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
 
@@ -131,18 +131,10 @@ class DocumentService:
             if not chunks:
                 raise EmptyTextLayerError(SCANNED_OR_EMPTY_PDF_MSG)
 
-            # Clean any stale chunks before indexing (idempotent for retry/reindex)
-            vector_store = get_vector_store()
-            try:
-                vector_store.delete_by_document(document_id=doc.id)
-            except Exception:
-                pass
-
-            # Step C & D: Batched Embedding Generation + Batched ChromaDB Upsert (32-64 chunks/batch)
+            # Step C: Compute all embeddings before modifying existing ChromaDB vectors
             embedder = get_embedding_service()
             batch_size = max(16, min(64, getattr(settings, "EMBEDDING_BATCH_SIZE", 32)))
-            vector_ids: List[str] = []
-            vectors_upserted = False
+            all_embeddings: List[List[float]] = []
 
             for start in range(0, len(chunks), batch_size):
                 batch_chunks = chunks[start : start + batch_size]
@@ -151,7 +143,20 @@ class DocumentService:
                     batch_embeddings = embedder.embed_documents(batch_texts, batch_size=batch_size)
                 except TypeError:
                     batch_embeddings = embedder.embed_documents(batch_texts)
-                vectors_upserted = True
+                all_embeddings.extend(batch_embeddings)
+
+            # Step D: Clean stale chunks only after embeddings succeed, then upsert in batches
+            vector_store = get_vector_store()
+            try:
+                vector_store.delete_by_document(document_id=doc.id)
+            except Exception:
+                pass
+
+            vector_ids: List[str] = []
+            vectors_upserted = True
+            for start in range(0, len(chunks), batch_size):
+                batch_chunks = chunks[start : start + batch_size]
+                batch_embeddings = all_embeddings[start : start + batch_size]
                 batch_vids = vector_store.add_chunks(
                     chunks=batch_chunks,
                     embeddings=batch_embeddings,
@@ -326,6 +331,21 @@ class DocumentService:
         return DocumentResponse.model_validate(doc)
 
     @staticmethod
+    def resolve_physical_file_path(doc: Document) -> Optional[str]:
+        """Resolve stored PDF path safely, supporting relative paths from backend root."""
+        raw_path = (doc.file_path or "").strip()
+        if not raw_path:
+            return None
+        if os.path.exists(raw_path):
+            return raw_path
+        if not os.path.isabs(raw_path):
+            backend_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+            candidate = os.path.abspath(os.path.join(backend_root, raw_path))
+            if os.path.exists(candidate):
+                return candidate
+        return None
+
+    @staticmethod
     def reindex_document(db: Session, document_id: int, user: User) -> DocumentResponse:
         doc = db.query(Document).filter(Document.id == document_id).first()
         if not doc:
@@ -333,11 +353,13 @@ class DocumentService:
 
         DocumentService._verify_document_manage_permission(db=db, course_id=doc.course_id, user=user)
 
-        if not doc.file_path or not os.path.exists(doc.file_path):
+        resolved_path = DocumentService.resolve_physical_file_path(doc)
+        if not resolved_path:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="File PDF gốc không còn tồn tại trên ổ đĩa. Vui lòng xóa bản ghi và tải lên lại.",
             )
+        doc.file_path = resolved_path
 
         doc = DocumentService._run_ingestion_pipeline(db=db, doc=doc)
         return DocumentResponse.model_validate(doc)
@@ -401,10 +423,11 @@ class DocumentService:
         doc = DocumentService.get_document_by_id(db=db, document_id=document_id, user=user)
 
         # Primary path: extract full page directly from physical PDF on disk
-        if doc.file_path and os.path.exists(doc.file_path):
+        resolved_path = DocumentService.resolve_physical_file_path(doc)
+        if resolved_path:
             try:
                 page_text, total_pages = PageTrackedExtractor.extract_single_page(
-                    file_path=doc.file_path,
+                    file_path=resolved_path,
                     page_number=page_number,
                 )
                 return DocumentPageContentResponse(
@@ -449,6 +472,35 @@ class DocumentService:
         )
 
     @staticmethod
+    def render_document_page_png(
+        db: Session,
+        document_id: int,
+        page_number: int,
+        user: User,
+        dpi: int = 150,
+    ) -> Tuple[bytes, int, str]:
+        if page_number < 1:
+            raise HTTPException(status_code=400, detail="Số trang phải lớn hơn hoặc bằng 1.")
+
+        doc = DocumentService.get_document_by_id(db=db, document_id=document_id, user=user)
+        resolved_path = DocumentService.resolve_physical_file_path(doc)
+        if not resolved_path:
+            raise HTTPException(status_code=404, detail="Tài liệu vật lý không tồn tại trên hệ thống.")
+
+        try:
+            png_bytes, total_pages = PageTrackedExtractor.render_page_png(
+                file_path=resolved_path,
+                page_number=page_number,
+                dpi=dpi,
+            )
+            return png_bytes, total_pages, doc.file_name
+        except PDFExtractionError as exc:
+            msg = str(exc)
+            if "vượt quá tổng số trang" in msg:
+                raise HTTPException(status_code=404, detail=msg)
+            raise HTTPException(status_code=400, detail=msg)
+
+    @staticmethod
     def delete_document(db: Session, document_id: int, user: User) -> None:
         doc = db.query(Document).filter(Document.id == document_id).first()
         if not doc:
@@ -456,20 +508,22 @@ class DocumentService:
 
         DocumentService._verify_document_manage_permission(db=db, course_id=doc.course_id, user=user)
 
-        # 1. Purge all vector chunks for this document_id from ChromaDB
+        file_path = doc.file_path
+
+        # 1. Delete DocumentChunk & Document records in Relational DB first
+        db.query(DocumentChunk).filter(DocumentChunk.document_id == document_id).delete()
+        db.delete(doc)
+        db.commit()
+
+        # 2. Purge all vector chunks for this document_id from ChromaDB
         try:
             get_vector_store().delete_by_document(document_id=document_id)
         except Exception as exc:
             logger.warning("ChromaDB delete_by_document failed for doc %s: %s", document_id, exc)
 
-        # 2. Safely remove physical PDF file on disk (graceful if already deleted)
-        if doc.file_path and os.path.exists(doc.file_path):
+        # 3. Safely remove physical PDF file on disk (graceful if already deleted)
+        if file_path and os.path.exists(file_path):
             try:
-                os.remove(doc.file_path)
-            except OSError:
-                pass
-
-        # 3. Delete DocumentChunk & Document records in Relational DB
-        db.query(DocumentChunk).filter(DocumentChunk.document_id == document_id).delete()
-        db.delete(doc)
-        db.commit()
+                os.remove(file_path)
+            except OSError as exc:
+                logger.warning("Failed to remove file %s: %s", file_path, exc)

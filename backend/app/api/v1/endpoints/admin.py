@@ -108,6 +108,18 @@ def reset_user_password(
     return UserService.reset_user_password(db=db, user_id=user_id, new_password=req.new_password)
 
 
+@router.delete("/users/{user_id}")
+def delete_user_account(
+    user_id: str,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_role("admin")),
+):
+    """
+    Admin endpoint: Delete a non-content-owning user account (e.g., temporary or test accounts).
+    """
+    return UserService.delete_user(db=db, user_id=user_id, acting_admin_id=admin.id)
+
+
 @router.get("/rag-config", response_model=RAGConfigResponse)
 def get_rag_config(
     db: Session = Depends(get_db),

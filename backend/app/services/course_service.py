@@ -7,13 +7,14 @@ import string
 from typing import List, Optional, Dict, Any
 from fastapi import HTTPException, status
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
 from app.config import settings
 from app.models.course import Course, CourseEnrollment
 from app.models.document import Document
 from app.models.user import User
-from app.schemas.course import CourseCreate, CourseUpdate, CourseResponse
+from app.schemas.course import CourseCreate, CourseUpdate, CourseResponse, CourseCodeVerifyResponse
 from app.rag.vector_store import get_vector_store
 
 logger = logging.getLogger(__name__)
@@ -35,34 +36,59 @@ class CourseService:
                 detail=f"Mã môn học '{course_in.course_code}' đã tồn tại trong hệ thống."
             )
 
-        code = generate_enrollment_code()
-        while db.query(Course).filter(Course.enrollment_code == code).first():
+        course = None
+        for _ in range(5):
             code = generate_enrollment_code()
+            while db.query(Course).filter(Course.enrollment_code == code).first():
+                code = generate_enrollment_code()
 
-        course = Course(
-            course_code=course_in.course_code,
-            title=course_in.title,
-            description=course_in.description,
-            semester=course_in.semester or "Học kỳ 1 - 2026",
-            enrollment_code=code,
-            creator_id=creator_id,
-        )
-        db.add(course)
-        db.commit()
-        db.refresh(course)
+            candidate = Course(
+                course_code=course_in.course_code,
+                title=course_in.title,
+                description=course_in.description,
+                semester=course_in.semester or "Học kỳ 1 - 2026",
+                enrollment_code=code,
+                creator_id=creator_id,
+            )
+            db.add(candidate)
+            try:
+                db.commit()
+                db.refresh(candidate)
+                course = candidate
+                break
+            except IntegrityError:
+                db.rollback()
+                if db.query(Course).filter(Course.course_code == course_in.course_code).first():
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail=f"Mã môn học '{course_in.course_code}' đã tồn tại trong hệ thống.",
+                    )
+        if course is None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Không thể khởi tạo mã ghi danh duy nhất cho môn học. Vui lòng thử lại.",
+            )
         return CourseResponse.model_validate(course)
 
     @staticmethod
     def get_user_courses(db: Session, user: User) -> List[CourseResponse]:
         role_name = (user.role.name if user.role else "STUDENT").strip().upper()
+        creator_loader = joinedload(Course.creator).joinedload(User.role)
         if role_name == "ADMIN":
-            courses = db.query(Course).order_by(Course.id.asc()).all()
+            courses = db.query(Course).options(creator_loader).order_by(Course.id.asc()).all()
         elif role_name == "LECTURER":
-            courses = db.query(Course).filter(Course.creator_id == user.id).order_by(Course.id.asc()).all()
+            courses = (
+                db.query(Course)
+                .options(creator_loader)
+                .filter(Course.creator_id == user.id)
+                .order_by(Course.id.asc())
+                .all()
+            )
         else:
             # Student: STRICTLY return only courses where this student has a CourseEnrollment row
             courses = (
                 db.query(Course)
+                .options(creator_loader)
                 .join(CourseEnrollment, CourseEnrollment.course_id == Course.id)
                 .filter(CourseEnrollment.user_id == user.id)
                 .order_by(Course.id.asc())
@@ -118,7 +144,7 @@ class CourseService:
         return course
 
     @staticmethod
-    def enroll_student(db: Session, enrollment_code: str, user_id: str) -> CourseResponse:
+    def _resolve_course_by_enrollment_code(db: Session, enrollment_code: str) -> Course:
         normalized = (enrollment_code or "").strip().upper()
         if not normalized:
             raise HTTPException(
@@ -145,6 +171,22 @@ class CourseService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Mã ghi danh không chính xác. Vui lòng kiểm tra lại với Giảng viên.",
             )
+        return course
+
+    @staticmethod
+    def verify_enrollment_code(db: Session, enrollment_code: str) -> CourseCodeVerifyResponse:
+        course = CourseService._resolve_course_by_enrollment_code(db=db, enrollment_code=enrollment_code)
+        return CourseCodeVerifyResponse(
+            valid=True,
+            enrollment_code=course.enrollment_code,
+            course_code=course.course_code,
+            title=course.title,
+            semester=course.semester,
+        )
+
+    @staticmethod
+    def enroll_student(db: Session, enrollment_code: str, user_id: str) -> CourseResponse:
+        course = CourseService._resolve_course_by_enrollment_code(db=db, enrollment_code=enrollment_code)
 
         # Check if already enrolled
         existing = db.query(CourseEnrollment).filter(
@@ -159,7 +201,14 @@ class CourseService:
 
         enrollment = CourseEnrollment(course_id=course.id, user_id=user_id)
         db.add(enrollment)
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Bạn đã tham gia môn học này rồi."
+            )
         return CourseService._build_course_response(db, course)
 
     @staticmethod
@@ -172,23 +221,24 @@ class CourseService:
         if role_name != "ADMIN" and course.creator_id != user.id:
             raise HTTPException(status_code=403, detail="Chỉ Giảng viên tạo môn hoặc Admin mới có quyền xóa môn học.")
 
-        # 1. Cleanup vector store for this course
+        course_dir = os.path.join(settings.UPLOAD_DIR, f"course_{course_id}")
+
+        # 1. Commit DB deletion first so failures never leave orphan rows with missing disk/vector data
+        db.delete(course)
+        db.commit()
+
+        # 2. Cleanup vector store for this course
         try:
             get_vector_store().delete_by_course(course_id=course_id)
         except Exception as exc:
             logger.warning("ChromaDB delete_by_course failed for course %s: %s", course_id, exc)
 
-        # 2. Cleanup physical uploaded files
-        course_dir = os.path.join(settings.UPLOAD_DIR, f"course_{course_id}")
+        # 3. Cleanup physical uploaded files
         if os.path.exists(course_dir):
             try:
                 shutil.rmtree(course_dir)
-            except OSError:
-                pass
-
-        # 3. Delete database record
-        db.delete(course)
-        db.commit()
+            except OSError as exc:
+                logger.warning("Failed to remove directory %s: %s", course_dir, exc)
 
     @staticmethod
     def get_enrolled_students(db: Session, course_id: int, user: User) -> List[Dict[str, Any]]:
@@ -274,14 +324,25 @@ class CourseService:
                 detail="Chỉ Giảng viên tạo môn hoặc Admin mới có quyền tạo lại mã ghi danh.",
             )
 
-        new_code = generate_enrollment_code()
-        while db.query(Course).filter(Course.enrollment_code == new_code).first():
+        for _ in range(5):
             new_code = generate_enrollment_code()
+            while db.query(Course).filter(Course.enrollment_code == new_code).first():
+                new_code = generate_enrollment_code()
 
-        course.enrollment_code = new_code
-        db.commit()
-        db.refresh(course)
-        return CourseService._build_course_response(db, course)
+            course.enrollment_code = new_code
+            try:
+                db.commit()
+                db.refresh(course)
+                return CourseService._build_course_response(db, course)
+            except IntegrityError:
+                db.rollback()
+                course = db.query(Course).filter(Course.id == course_id).first()
+                if not course:
+                    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Không tìm thấy môn học.")
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Không thể tạo mã ghi danh mới duy nhất. Vui lòng thử lại.",
+        )
 
     @staticmethod
     def remove_enrolled_student(db: Session, course_id: int, student_id: str, user: User) -> dict:

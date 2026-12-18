@@ -136,7 +136,7 @@ describe('UnifiedRAGApp strict RBAC sidebar, route guard, and auth integration',
     ).toBeInTheDocument();
   });
 
-  it('allows ADMIN to navigate into admin_users via role menu and hides course selector', async () => {
+  it('allows ADMIN to navigate into admin_users via role menu while keeping Chọn môn học and RAG Chat in Menu chính', async () => {
     const user = userEvent.setup();
     renderAppWithRoleSession('ADMIN');
 
@@ -155,7 +155,9 @@ describe('UnifiedRAGApp strict RBAC sidebar, route guard, and auth integration',
     ).toBeInTheDocument();
     const header = document.querySelector('header.workspace-topbar') as HTMLElement;
     expect(within(header).getByText('SYSTEM')).toBeInTheDocument();
-    expect(within(appSidebar).queryByText('Phân vùng môn học')).not.toBeInTheDocument();
+    const nav = within(appSidebar).getByRole('navigation', { name: 'Menu chính' });
+    expect(within(nav).getByRole('combobox', { name: 'Chọn môn học' })).toBeInTheDocument();
+    expect(within(nav).getByRole('button', { name: 'Trợ lý AI (RAG Chat)' })).toBeInTheDocument();
   });
 
   it('logs out to LandingView and logs back in as LECTURER cleanly via AuthModal', async () => {

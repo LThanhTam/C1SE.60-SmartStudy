@@ -1,11 +1,13 @@
 from collections import defaultdict
 from typing import Dict, Any, List
+from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.course import CourseEnrollment
 from app.models.document import Document, DocumentStatus
 from app.models.chat import ChatSession, ChatMessage
 from app.models.quiz import Quiz, QuizAttempt, QuizAttemptAnswer
+from app.models.role import Role
 from app.models.user import User
 from app.services.course_service import CourseService
 
@@ -37,8 +39,18 @@ class AnalyticsService:
             else 0
         )
 
-        # 3. Quizzes & Attempts stats
-        quizzes = db.query(Quiz).filter(Quiz.course_id == course_id).all()
+        # 3. Quizzes & Attempts stats (class scope only includes Lecturer/Admin assigned quizzes)
+        quiz_q = (
+            db.query(Quiz)
+            .join(User, Quiz.creator_id == User.id)
+            .join(Role, User.role_id == Role.id)
+            .filter(Quiz.course_id == course_id)
+        )
+        if is_class_scope:
+            quiz_q = quiz_q.filter(Role.name.in_(["LECTURER", "ADMIN"]))
+        else:
+            quiz_q = quiz_q.filter(or_(Role.name.in_(["LECTURER", "ADMIN"]), Quiz.creator_id == user.id))
+        quizzes = quiz_q.all()
         quiz_ids = [q.id for q in quizzes]
         total_quizzes = len(quizzes)
 

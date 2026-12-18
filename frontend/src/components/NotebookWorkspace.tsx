@@ -46,6 +46,7 @@ export const NotebookWorkspace: React.FC<NotebookWorkspaceProps> = ({
   const [documents, setDocuments] = useState<SourceDocumentItem[]>([]);
   const [selectedDocIds, setSelectedDocIds] = useState<Set<string>>(new Set());
   const [leftPaneCollapsed, setLeftPaneCollapsed] = useState(false);
+  const [mobileSourcesOpen, setMobileSourcesOpen] = useState(false);
 
   const [rightPaneOpen, setRightPaneOpen] = useState(false);
   const [activeCitation, setActiveCitation] = useState<CitationData | null>(null);
@@ -67,53 +68,42 @@ export const NotebookWorkspace: React.FC<NotebookWorkspaceProps> = ({
     uploaderId: d.uploader_id ? String(d.uploader_id) : undefined,
   });
 
-  const fetchCourseDocuments = useCallback(async (preserveSelection: boolean = false) => {
-    if (!courseId) return;
-    try {
-      const realDocs = await documentApi.getDocuments(courseId);
-      if (Array.isArray(realDocs)) {
-        const mapped = realDocs.map(mapBackendDoc);
-        setDocuments(mapped);
-        const indexedIds = mapped.filter((d) => d.status === 'indexed').map((d) => d.id);
-        setSelectedDocIds((prev) => {
-          if (!preserveSelection || prev.size === 0) {
-            return new Set(indexedIds);
-          }
-          const validSet = new Set(indexedIds);
-          const kept = Array.from(prev).filter((id) => validSet.has(id));
-          return kept.length > 0 ? new Set(kept) : new Set(indexedIds);
-        });
-      }
-    } catch {
-      setDocuments([]);
-      setSelectedDocIds(new Set());
-    }
-  }, [courseId]);
-
-  useEffect(() => {
-    let cancelled = false;
-    const initDocs = async () => {
+  const fetchCourseDocuments = useCallback(
+    async (preserveSelection: boolean = false, isCancelled?: () => boolean) => {
       if (!courseId) return;
       try {
         const realDocs = await documentApi.getDocuments(courseId);
-        if (!cancelled && Array.isArray(realDocs)) {
+        if (isCancelled?.()) return;
+        if (Array.isArray(realDocs)) {
           const mapped = realDocs.map(mapBackendDoc);
           setDocuments(mapped);
           const indexedIds = mapped.filter((d) => d.status === 'indexed').map((d) => d.id);
-          setSelectedDocIds(new Set(indexedIds));
+          setSelectedDocIds((prev) => {
+            if (!preserveSelection || prev.size === 0) {
+              return new Set(indexedIds);
+            }
+            const validSet = new Set(indexedIds);
+            const kept = Array.from(prev).filter((id) => validSet.has(id));
+            return kept.length > 0 ? new Set(kept) : new Set(indexedIds);
+          });
         }
       } catch {
-        if (!cancelled) {
+        if (!isCancelled?.()) {
           setDocuments([]);
           setSelectedDocIds(new Set());
         }
       }
-    };
-    initDocs();
+    },
+    [courseId]
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchCourseDocuments(false, () => cancelled);
     return () => {
       cancelled = true;
     };
-  }, [courseId, documentsRefreshKey]);
+  }, [fetchCourseDocuments, documentsRefreshKey]);
 
   // Conditional polling every 2s ONLY while any document is uploading/processing
   const hasInProgressDocs = documents.some((d) => d.status === 'uploading' || d.status === 'processing');
@@ -124,6 +114,17 @@ export const NotebookWorkspace: React.FC<NotebookWorkspaceProps> = ({
     }, 2000);
     return () => clearInterval(timer);
   }, [hasInProgressDocs, fetchCourseDocuments]);
+
+  // Auto-close mobile Sources drawer when resizing back to desktop
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth > 960) {
+        setMobileSourcesOpen(false);
+      }
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   const handleToggleDoc = (docId: string) => {
     setSelectedDocIds((prev) => {
@@ -143,6 +144,7 @@ export const NotebookWorkspace: React.FC<NotebookWorkspaceProps> = ({
   };
 
   const handleSelectDocDetails = (doc: SourceDocumentItem) => {
+    setMobileSourcesOpen(false);
     setSelectedDocForDetails(doc);
     setActiveCitation(null);
     setRightPaneOpen(true);
@@ -292,6 +294,8 @@ export const NotebookWorkspace: React.FC<NotebookWorkspaceProps> = ({
         onDeleteDoc={handleDeleteDoc}
         collapsed={leftPaneCollapsed}
         onToggleCollapse={() => setLeftPaneCollapsed(!leftPaneCollapsed)}
+        mobileOpen={mobileSourcesOpen}
+        onCloseMobile={() => setMobileSourcesOpen(false)}
         uploadProgress={uploadProgress}
         uploadStage={uploadStage}
         uploadError={uploadError}
@@ -301,6 +305,7 @@ export const NotebookWorkspace: React.FC<NotebookWorkspaceProps> = ({
         courseCode={courseCode}
         courseTitle={courseTitle}
         onOpenCitation={handleOpenCitation}
+        onOpenMobileSources={() => setMobileSourcesOpen(true)}
         activeSessionTitle={activeSessionTitle}
         selectedDocIds={selectedDocIds}
         totalDocsCount={documents.filter((d) => d.status === 'indexed').length}

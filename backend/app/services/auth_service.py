@@ -1,6 +1,7 @@
 from typing import Optional
 from fastapi import HTTPException, status
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 import jwt
 
@@ -54,7 +55,14 @@ class AuthService:
             is_active=True,
         )
         db.add(new_user)
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Email is already registered"
+            )
         db.refresh(new_user)
         return UserResponse.model_validate(new_user)
 
@@ -95,7 +103,14 @@ class AuthService:
             is_active=True,
         )
         db.add(new_user)
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Email '{clean_email}' đã được đăng ký tài khoản trong hệ thống."
+            )
         db.refresh(new_user)
 
         # Auto-enroll if valid enrollment_code was supplied
@@ -111,7 +126,10 @@ class AuthService:
                 ).first()
                 if not exists:
                     db.add(CourseEnrollment(course_id=course.id, user_id=new_user.id))
-                    db.commit()
+                    try:
+                        db.commit()
+                    except IntegrityError:
+                        db.rollback()
 
         return UserResponse.model_validate(new_user)
 

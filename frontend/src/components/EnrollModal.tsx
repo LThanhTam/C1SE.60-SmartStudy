@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, PlusCircle, AlertCircle } from 'lucide-react';
 import { courseApi } from '../services/api';
 
@@ -6,16 +6,31 @@ interface EnrollModalProps {
   isOpen: boolean;
   onClose: () => void;
   onEnrollSuccess: (code: string, course?: any) => void;
+  isAuthenticated?: boolean;
+  onRequireAuth?: (
+    code: string,
+    courseInfo?: { course_code: string; title: string; semester?: string }
+  ) => void;
 }
 
 export const EnrollModal: React.FC<EnrollModalProps> = ({
   isOpen,
   onClose,
-  onEnrollSuccess
+  onEnrollSuccess,
+  isAuthenticated,
+  onRequireAuth,
 }) => {
   const [code, setCode] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const hasAuth = isAuthenticated ?? Boolean(localStorage.getItem('smartstudy_access_token'));
+
+  useEffect(() => {
+    if (isOpen) {
+      setErrorMsg(null);
+    }
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -27,17 +42,37 @@ export const EnrollModal: React.FC<EnrollModalProps> = ({
     setIsSubmitting(true);
 
     try {
+      if (!hasAuth) {
+        const verified = await courseApi.verifyEnrollCode(cleanedCode);
+        const resolvedCode = (verified?.enrollment_code || cleanedCode).trim().toUpperCase();
+        setCode('');
+        onClose();
+        if (onRequireAuth) {
+          onRequireAuth(resolvedCode, verified);
+        } else {
+          onEnrollSuccess(resolvedCode, verified);
+        }
+        return;
+      }
+
       const enrolledCourse = await courseApi.enroll(cleanedCode);
       onEnrollSuccess(cleanedCode, enrolledCourse);
       setCode('');
       onClose();
     } catch (err: any) {
-      const detail = err.response?.data?.detail;
-      setErrorMsg(
-        typeof detail === 'string'
-          ? detail
-          : 'Không thể ghi danh môn học. Vui lòng kiểm tra mã tham gia hoặc đăng nhập trước.'
-      );
+      const statusCode = err?.response?.status;
+      const detail = err?.response?.data?.detail;
+      if (statusCode === 401 || detail === 'Not authenticated') {
+        setErrorMsg(
+          'Phiên đăng nhập đã hết hạn hoặc bạn chưa đăng nhập. Vui lòng đăng nhập lại để ghi danh môn học.'
+        );
+      } else {
+        setErrorMsg(
+          typeof detail === 'string'
+            ? detail
+            : 'Không thể ghi danh môn học. Vui lòng kiểm tra mã tham gia hoặc đăng nhập trước.'
+        );
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -84,6 +119,11 @@ export const EnrollModal: React.FC<EnrollModalProps> = ({
           marginBottom: '14px'
         }}>
           <strong>Lưu ý phân biệt:</strong> Mã ghi danh gồm <strong>6 ký tự viết hoa</strong> (VD: <code className="font-mono">SS450A</code>), khác với Mã môn học (VD: <code className="font-mono">CMU-SE 450</code>, <code className="font-mono">CMU-SE 433</code>).
+          {!hasAuth && (
+            <div style={{ marginTop: '6px', color: 'var(--text-muted)' }}>
+              Sau khi kiểm tra mã hợp lệ, hệ thống sẽ chuyển sang bước đăng nhập hoặc đăng ký tài khoản sinh viên để hoàn tất ghi danh.
+            </div>
+          )}
         </div>
 
         {errorMsg && (

@@ -76,38 +76,6 @@ const getPathForModule = (mod: ActiveModuleType, role: RoleType): string => {
 export const UnifiedRAGApp: React.FC = () => {
   const { user: authUser, logout, updateUser } = useAuth();
 
-  const [clientUser, setClientUser] = useState<{
-    id?: string;
-    name: string;
-    email: string;
-    role: RoleType;
-    created_at?: string;
-    student_code?: string | null;
-    phone?: string | null;
-    department?: string | null;
-  } | null>(() => {
-    const token = localStorage.getItem('smartstudy_access_token');
-    const saved = localStorage.getItem('smartstudy_user');
-    if (token && saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        return {
-          id: parsed.id ? String(parsed.id) : undefined,
-          name: parsed.full_name || 'Người dùng',
-          email: parsed.email,
-          role: (parsed.role?.name || 'STUDENT') as RoleType,
-          created_at: parsed.created_at,
-          student_code: parsed.student_code,
-          phone: parsed.phone,
-          department: parsed.department,
-        };
-      } catch {
-        // ignore
-      }
-    }
-    return null;
-  });
-
   const activeUser = authUser
     ? {
         id: String(authUser.id),
@@ -119,7 +87,7 @@ export const UnifiedRAGApp: React.FC = () => {
         phone: authUser.phone,
         department: authUser.department,
       }
-    : clientUser;
+    : null;
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -142,6 +110,7 @@ export const UnifiedRAGApp: React.FC = () => {
   const [showRegisterModal, setShowRegisterModal] = useState(false);
   const [showEnrollModal, setShowEnrollModal] = useState(false);
   const [showCreateCourseModal, setShowCreateCourseModal] = useState(false);
+  const [pendingEnrollInfo, setPendingEnrollInfo] = useState<{ code: string; label?: string } | null>(null);
   const [profileModalState, setProfileModalState] = useState<{ open: boolean; tab: ProfileModalTab }>({
     open: false,
     tab: 'profile',
@@ -151,6 +120,10 @@ export const UnifiedRAGApp: React.FC = () => {
   const [adminUsers, setAdminUsers] = useState<AdminUserItem[]>([]);
   const [hasMoreAdminUsers, setHasMoreAdminUsers] = useState(false);
   const [isLoadingMoreUsers, setIsLoadingMoreUsers] = useState(false);
+  const [adminUsersFilter, setAdminUsersFilter] = useState<{ role: string; search: string }>({
+    role: '',
+    search: '',
+  });
 
   const [toastState, setToastState] = useState<{ message: string; tone: 'success' | 'warning' } | null>(null);
   const [backendError, setBackendError] = useState<string | null>(null);
@@ -205,6 +178,11 @@ export const UnifiedRAGApp: React.FC = () => {
   useEffect(() => {
     const token = localStorage.getItem('smartstudy_access_token');
     if (!token || !activeUser) {
+      setCourses([]);
+      setSelectedCourse(null);
+      setChatSessions([]);
+      setActiveSessionId('');
+      setActiveCitation(null);
       setIsAuthReady(false);
       return;
     }
@@ -300,6 +278,9 @@ export const UnifiedRAGApp: React.FC = () => {
       showRoleDeniedToast(activeUser.role);
       return;
     }
+    if (mod === 'admin_users' && activeModule !== 'admin_users') {
+      setAdminUsersFilter({ role: '', search: '' });
+    }
     setActiveModule(mod);
     const nextPath = getPathForModule(mod, activeUser.role);
     if (window.location.pathname !== nextPath) {
@@ -368,22 +349,48 @@ export const UnifiedRAGApp: React.FC = () => {
     createdAt: u.created_at ? new Date(u.created_at).toISOString().split('T')[0] : '2026-09-01',
   });
 
+  const handleAdminUsersFilterChange = useCallback(
+    (next: { role: string; search: string }) => {
+      setAdminUsersFilter((prev) =>
+        prev.role === next.role && prev.search === next.search ? prev : next
+      );
+    },
+    []
+  );
+
   useEffect(() => {
     if (activeModule === 'admin_users' && activeUser?.role === 'ADMIN') {
-      adminApi.getUsers(undefined, undefined, 0, ADMIN_PAGE_SIZE).then((realUsers) => {
-        if (Array.isArray(realUsers)) {
-          setAdminUsers(realUsers.map(mapAdminUser));
-          setHasMoreAdminUsers(realUsers.length === ADMIN_PAGE_SIZE);
-        }
-      }).catch(() => {});
+      let cancelled = false;
+      adminApi
+        .getUsers(
+          adminUsersFilter.role || undefined,
+          adminUsersFilter.search || undefined,
+          0,
+          ADMIN_PAGE_SIZE
+        )
+        .then((realUsers) => {
+          if (!cancelled && Array.isArray(realUsers)) {
+            setAdminUsers(realUsers.map(mapAdminUser));
+            setHasMoreAdminUsers(realUsers.length === ADMIN_PAGE_SIZE);
+          }
+        })
+        .catch(() => {});
+      return () => {
+        cancelled = true;
+      };
     }
-  }, [activeModule, activeUser?.role]);
+  }, [activeModule, activeUser?.role, adminUsersFilter]);
 
   const handleLoadMoreAdminUsers = async () => {
     if (isLoadingMoreUsers) return;
     setIsLoadingMoreUsers(true);
     try {
-      const more = await adminApi.getUsers(undefined, undefined, adminUsers.length, ADMIN_PAGE_SIZE);
+      const more = await adminApi.getUsers(
+        adminUsersFilter.role || undefined,
+        adminUsersFilter.search || undefined,
+        adminUsers.length,
+        ADMIN_PAGE_SIZE
+      );
       if (Array.isArray(more)) {
         const mapped = more.map(mapAdminUser);
         setAdminUsers((prev) => [...prev, ...mapped.filter((m) => !prev.some((p) => p.id === m.id))]);
@@ -397,13 +404,16 @@ export const UnifiedRAGApp: React.FC = () => {
   };
 
   const handleLogout = () => {
-    setClientUser(null);
+    setPendingEnrollInfo(null);
     logout();
     setCourses([]);
     setSelectedCourse(null);
     setChatSessions([]);
     setActiveSessionId('');
     setActiveCitation(null);
+    setAdminUsers([]);
+    setHasMoreAdminUsers(false);
+    setAdminUsersFilter({ role: '', search: '' });
     setActiveModule('chat');
     if (window.location.pathname !== '/') {
       window.history.replaceState(null, '', '/');
@@ -412,16 +422,6 @@ export const UnifiedRAGApp: React.FC = () => {
 
   const handleProfileUpdated = (updated: User) => {
     updateUser(updated);
-    setClientUser({
-      id: String(updated.id),
-      name: updated.full_name,
-      email: updated.email,
-      role: (updated.role?.name || activeUser?.role || 'STUDENT') as RoleType,
-      created_at: updated.created_at,
-      student_code: updated.student_code,
-      phone: updated.phone,
-      department: updated.department,
-    });
   };
 
   const handleDocumentsMutated = () => {
@@ -434,9 +434,39 @@ export const UnifiedRAGApp: React.FC = () => {
     handleSelectModule('chat');
   };
 
+  const toastBanner = toastState ? (
+    <div
+      role="status"
+      className="app-toast"
+      style={{
+        position: 'fixed',
+        bottom: '24px',
+        right: '24px',
+        zIndex: 100,
+        backgroundColor: toastState.tone === 'warning' ? 'var(--guardrail-bg)' : 'var(--success-bg)',
+        border: `1px solid ${toastState.tone === 'warning' ? 'var(--guardrail-border)' : 'var(--success-border)'}`,
+        color: toastState.tone === 'warning' ? 'var(--guardrail-text)' : 'var(--success-text)',
+        borderRadius: '10px',
+        padding: '10px 16px',
+        fontSize: '13.5px',
+        boxShadow: 'var(--shadow-lg)',
+        display: 'flex',
+        alignItems: 'center',
+        gap: '8px',
+        maxWidth: '420px',
+        animation: 'fadeIn 0.2s ease'
+      }}
+    >
+      {toastState.tone === 'warning' ? <AlertTriangle size={16} style={{ flexShrink: 0 }} /> : <CheckCircle2 size={16} style={{ flexShrink: 0 }} />}
+      <span>{toastState.message}</span>
+    </div>
+  ) : null;
+
   if (!activeUser) {
     return (
       <>
+        {toastBanner}
+
         <LandingView
           onOpenLogin={() => setShowAuthModal(true)}
           onOpenRegister={() => setShowRegisterModal(true)}
@@ -446,8 +476,10 @@ export const UnifiedRAGApp: React.FC = () => {
         <AuthModal
           isOpen={showAuthModal}
           onClose={() => setShowAuthModal(false)}
-          onLogin={async (email, role, name) => {
-            setClientUser({ email, role, name });
+          initialEnrollCode={pendingEnrollInfo?.code}
+          initialEnrollCourseLabel={pendingEnrollInfo?.label}
+          onLogin={async (_, __, name) => {
+            setPendingEnrollInfo(null);
             setActiveModule('chat');
             window.history.replaceState(null, '', '/chat');
             await refreshCourses();
@@ -463,12 +495,9 @@ export const UnifiedRAGApp: React.FC = () => {
         <RegisterModal
           isOpen={showRegisterModal}
           onClose={() => setShowRegisterModal(false)}
+          initialEnrollCode={pendingEnrollInfo?.code}
           onRegisterSuccess={async (newStudent) => {
-            setClientUser({
-              name: `${newStudent.name} (Sinh viên)`,
-              email: newStudent.email,
-              role: 'STUDENT'
-            });
+            setPendingEnrollInfo(null);
             setActiveModule('chat');
             window.history.replaceState(null, '', '/chat');
             await refreshCourses();
@@ -484,7 +513,18 @@ export const UnifiedRAGApp: React.FC = () => {
         <EnrollModal
           isOpen={showEnrollModal}
           onClose={() => setShowEnrollModal(false)}
+          isAuthenticated={false}
+          onRequireAuth={(code, info) => {
+            const label = info ? `${info.course_code} - ${info.title}` : undefined;
+            setPendingEnrollInfo({ code, label });
+            setShowEnrollModal(false);
+            setShowAuthModal(true);
+            showToast(
+              `Mã ghi danh ${code} hợp lệ${info?.course_code ? ` (${info.course_code})` : ''}. Vui lòng đăng nhập hoặc đăng ký sinh viên để hoàn tất tham gia môn học!`
+            );
+          }}
           onEnrollSuccess={(code) => {
+            setPendingEnrollInfo({ code });
             showToast(`Ghi danh thành công vào môn học với mã ${code}!`);
             setShowAuthModal(true);
           }}
@@ -495,32 +535,7 @@ export const UnifiedRAGApp: React.FC = () => {
 
   return (
     <div className="app-container">
-      {toastState && (
-        <div
-          role="status"
-          style={{
-            position: 'fixed',
-            bottom: '24px',
-            right: '24px',
-            zIndex: 100,
-            backgroundColor: toastState.tone === 'warning' ? 'var(--guardrail-bg)' : 'var(--success-bg)',
-            border: `1px solid ${toastState.tone === 'warning' ? 'var(--guardrail-border)' : 'var(--success-border)'}`,
-            color: toastState.tone === 'warning' ? 'var(--guardrail-text)' : 'var(--success-text)',
-            borderRadius: '10px',
-            padding: '10px 16px',
-            fontSize: '13.5px',
-            boxShadow: 'var(--shadow-lg)',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            maxWidth: '420px',
-            animation: 'fadeIn 0.2s ease'
-          }}
-        >
-          {toastState.tone === 'warning' ? <AlertTriangle size={16} style={{ flexShrink: 0 }} /> : <CheckCircle2 size={16} style={{ flexShrink: 0 }} />}
-          <span>{toastState.message}</span>
-        </div>
-      )}
+      {toastBanner}
 
       <Sidebar
         collapsed={sidebarCollapsed}
@@ -720,6 +735,7 @@ export const UnifiedRAGApp: React.FC = () => {
               hasMore={hasMoreAdminUsers}
               isLoadingMore={isLoadingMoreUsers}
               onLoadMore={handleLoadMoreAdminUsers}
+              onFilterChange={handleAdminUsersFilterChange}
               onToggleStatus={async (userId) => {
                 const target = adminUsers.find((u) => u.id === userId);
                 if (!target) return;
@@ -804,47 +820,10 @@ export const UnifiedRAGApp: React.FC = () => {
         onSuccess={(msg) => showToast(msg)}
       />
 
-      <AuthModal
-        isOpen={showAuthModal}
-        onClose={() => setShowAuthModal(false)}
-        onLogin={async (email, role, name) => {
-          setClientUser({ email, role, name });
-          setActiveModule('chat');
-          window.history.replaceState(null, '', '/chat');
-          await refreshCourses();
-          setIsAuthReady(true);
-          showToast(`Chào mừng ${name} đã đăng nhập!`);
-        }}
-        onOpenRegister={() => {
-          setShowAuthModal(false);
-          setShowRegisterModal(true);
-        }}
-      />
-
-      <RegisterModal
-        isOpen={showRegisterModal}
-        onClose={() => setShowRegisterModal(false)}
-        onRegisterSuccess={async (newStudent) => {
-          setClientUser({
-            name: `${newStudent.name} (Sinh viên)`,
-            email: newStudent.email,
-            role: 'STUDENT'
-          });
-          setActiveModule('chat');
-          window.history.replaceState(null, '', '/chat');
-          await refreshCourses();
-          setIsAuthReady(true);
-          showToast(`Đăng ký thành công! Chào mừng sinh viên ${newStudent.name}!`);
-        }}
-        onOpenLogin={() => {
-          setShowRegisterModal(false);
-          setShowAuthModal(true);
-        }}
-      />
-
       <EnrollModal
         isOpen={showEnrollModal}
         onClose={() => setShowEnrollModal(false)}
+        isAuthenticated={true}
         onEnrollSuccess={async (code, enrolledCourse) => {
           await refreshCourses(enrolledCourse?.id);
           setDocumentsRefreshKey((k) => k + 1);
